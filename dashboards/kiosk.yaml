@@ -190,6 +190,7 @@ button_card_templates:
 
   camera_card:
     show_entity_picture: false
+
     show_icon: false
     show_name: true
     styles:
@@ -1209,7 +1210,12 @@ button_card_templates:
       }
 
   weather_footer_bar:
-    triggers_update: all
+    triggers_update:
+      - weather.forecast_home_2
+      - sensor.thermometer_garden_temperatur
+      - sensor.thermometer_garden_luftfeuchtigkeit
+      - sensor.sun_next_rising
+      - sensor.sun_next_setting
     show_icon: false
     show_name: false
     styles:
@@ -1494,7 +1500,6 @@ button_card_templates:
 
   energy_node_card:
     template: nav_base
-    triggers_update: all
     show_name: true
     show_label: true
     styles:
@@ -2480,7 +2485,19 @@ button_card_templates:
             path: energie
 
   energy_flow_section:
-    triggers_update: all
+    triggers_update:
+      - sensor.waschmaschine_leistung_2
+      - sensor.geschirrspuler_leistung
+      - sensor.tz3000_2putqrmw_ts011f_leistung
+      - sensor.heisswasser_pv_leistung
+      - sensor.scb_dc1_power
+      - sensor.scb_dc2_power
+      - sensor.scb_sum_power_of_all_pv_dc_inputs
+      - sensor.scb_home_power_from_grid
+      - sensor.scb_home_power
+      - sensor.scb_battery_power
+      - sensor.scb_battery_soc
+      - sensor.goe_297534_nrg_11
     show_icon: false
     show_name: false
     styles:
@@ -2717,6 +2734,11 @@ button_card_templates:
           entity: input_select.pv_battery_emhass_status
           name: Haus & Akku
           icon: mdi:home-battery
+          triggers_update:
+            - input_select.pv_battery_emhass_status
+            - sensor.scb_battery_soc
+            - sensor.scb_battery_power
+            - sensor.p_deferrable5
           variables:
             node_type: house
             modal_title: Haus-Batterie & Kostal Speicher
@@ -2779,6 +2801,10 @@ button_card_templates:
           entity: input_select.washing_machine_emhass_status
           name: Waschmaschine
           icon: mdi:washing-machine
+          triggers_update:
+            - input_select.washing_machine_emhass_status
+            - sensor.waschmaschine_leistung_2
+            - sensor.p_deferrable2
           variables:
             node_type: appliance
             modal_title: Waschmaschine
@@ -2795,6 +2821,10 @@ button_card_templates:
           entity: input_select.dishwasher_emhass_status
           name: Geschirrspüler
           icon: mdi:dishwasher
+          triggers_update:
+            - input_select.dishwasher_emhass_status
+            - sensor.geschirrspuler_leistung
+            - sensor.p_deferrable0
           variables:
             node_type: appliance
             modal_title: Geschirrspüler
@@ -2811,6 +2841,10 @@ button_card_templates:
           entity: input_select.tumble_dryer_emhass_status
           name: Trockner
           icon: mdi:tumble-dryer
+          triggers_update:
+            - input_select.tumble_dryer_emhass_status
+            - sensor.tz3000_2putqrmw_ts011f_leistung
+            - sensor.p_deferrable1
           variables:
             node_type: appliance
             modal_title: Wäschetrockner
@@ -2827,6 +2861,10 @@ button_card_templates:
           entity: input_select.water_bioler_emhass_status
           name: Heißwasser
           icon: mdi:water-boiler
+          triggers_update:
+            - input_select.water_bioler_emhass_status
+            - sensor.heisswasser_pv_leistung
+            - sensor.p_deferrable3
           variables:
             node_type: appliance
             modal_title: Heißwasser-Boiler
@@ -3047,10 +3085,31 @@ button_card_templates:
           `;
         ]]]
 
+  shutter_btn:
+    styles:
+      card:
+        - height: 42px
+        - border-radius: 12px
+        - background: var(--secondary-background-color, rgba(128, 128, 128, 0.1))
+        - border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.2))
+        - box-shadow: none
+      grid:
+        - grid-template-areas: '"i n"'
+        - grid-template-columns: auto auto
+        - justify-content: center
+        - gap: 6px
+      icon:
+        - width: 18px
+        - color: var(--primary-text-color)
+      name:
+        - font-size: 13px
+        - font-weight: 700
+        - color: var(--primary-text-color)
+
   room_shutter_card:
-    triggers_update: all
     show_icon: false
     show_name: false
+
     styles:
       card:
         - background: var(--card-background-color)
@@ -3094,81 +3153,27 @@ button_card_templates:
           type: horizontal-stack
           cards:
             - type: custom:button-card
+              template: shutter_btn
               icon: mdi:arrow-up
               name: Auf
-              styles:
-                card:
-                  - height: 42px
-                  - border-radius: 12px
-                  - background: var(--secondary-background-color, rgba(128, 128, 128, 0.1))
-                  - border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.2))
-                  - box-shadow: none
-                grid:
-                  - grid-template-areas: '"i n"'
-                  - grid-template-columns: auto auto
-                  - justify-content: center
-                  - gap: 6px
-                icon:
-                  - width: 18px
-                  - color: var(--primary-text-color)
-                name:
-                  - font-size: 13px
-                  - font-weight: 700
-                  - color: var(--primary-text-color)
               tap_action:
                 action: call-service
                 service: cover.open_cover
                 service_data:
                   entity_id: '[[[ return entity.entity_id ]]]'
             - type: custom:button-card
+              template: shutter_btn
               icon: mdi:stop
               name: Stop
-              styles:
-                card:
-                  - height: 42px
-                  - border-radius: 12px
-                  - background: var(--secondary-background-color, rgba(128, 128, 128, 0.1))
-                  - border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.2))
-                  - box-shadow: none
-                grid:
-                  - grid-template-areas: '"i n"'
-                  - grid-template-columns: auto auto
-                  - justify-content: center
-                  - gap: 6px
-                icon:
-                  - width: 18px
-                  - color: var(--primary-text-color)
-                name:
-                  - font-size: 13px
-                  - font-weight: 700
-                  - color: var(--primary-text-color)
               tap_action:
                 action: call-service
                 service: cover.stop_cover
                 service_data:
                   entity_id: '[[[ return entity.entity_id ]]]'
             - type: custom:button-card
+              template: shutter_btn
               icon: mdi:arrow-down
               name: Zu
-              styles:
-                card:
-                  - height: 42px
-                  - border-radius: 12px
-                  - background: var(--secondary-background-color, rgba(128, 128, 128, 0.1))
-                  - border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.2))
-                  - box-shadow: none
-                grid:
-                  - grid-template-areas: '"i n"'
-                  - grid-template-columns: auto auto
-                  - justify-content: center
-                  - gap: 6px
-                icon:
-                  - width: 18px
-                  - color: var(--primary-text-color)
-                name:
-                  - font-size: 13px
-                  - font-weight: 700
-                  - color: var(--primary-text-color)
               tap_action:
                 action: call-service
                 service: cover.close_cover
