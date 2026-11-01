@@ -630,6 +630,7 @@ button_card_templates:
           const priceBorder = isExpensive ? '1.5px solid #f44336' : '1px solid var(--divider-color, rgba(128,128,128,0.2))';
 
           const chipStyle = 'display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:16px;font-size:12px;font-weight:600;color:var(--primary-text-color);background:var(--secondary-background-color, rgba(128,128,128,0.1));border:1px solid var(--divider-color, rgba(128,128,128,0.2));user-select:none;';
+          const menuBtnStyle = 'align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:16px;font-size:12px;font-weight:600;color:var(--primary-text-color);background:rgba(3,169,244,0.15);border:1.5px solid var(--primary-color, #03a9f4);user-select:none;cursor:pointer;';
           const paperUrgent = typeof paperDays === 'number' && paperDays >= 0 && paperDays <= 3;
           const wasteUrgent = typeof wasteDays === 'number' && wasteDays >= 0 && wasteDays <= 3;
           const paperAnim = paperUrgent ? 'animation: pulse-alert 1.4s infinite ease-in-out;' : '';
@@ -639,6 +640,8 @@ button_card_templates:
           window._kioskLatestHass = hass;
 
           window._kioskOpenCcuModal = () => {
+            if (window._kioskModalOpenTs && (Date.now() - window._kioskModalOpenTs) < 280 && document.getElementById('kiosk-modal-overlay')) return;
+            window._kioskModalOpenTs = Date.now();
             const old = document.getElementById('kiosk-modal-overlay');
             if (old) {
               if (old._closeHandler) old._closeHandler();
@@ -660,16 +663,16 @@ button_card_templates:
 
             const overlay = document.createElement('div');
             overlay.id = 'kiosk-modal-overlay';
-            overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;animation:kioskFadeIn 0.16s ease-out;';
+            overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;animation:kioskFadeIn 0.16s ease-out;';
 
             const modal = document.createElement('div');
-            modal.style.cssText = 'width:82vw;max-width:680px;max-height:85vh;background:var(--card-background-color, #1c1c1e);color:var(--primary-text-color, #ffffff);border-radius:24px;border:1px solid var(--divider-color, rgba(128,128,128,0.3));box-shadow:0 24px 64px rgba(0,0,0,0.65);display:flex;flex-direction:column;overflow:hidden;';
+            modal.style.cssText = 'width:92vw;max-width:680px;max-height:88vh;max-height:88dvh;margin:auto;background:var(--card-background-color, #1c1c1e);color:var(--primary-text-color, #ffffff);border-radius:24px;border:1px solid var(--divider-color, rgba(128,128,128,0.3));box-shadow:0 24px 64px rgba(0,0,0,0.65);display:flex;flex-direction:column;overflow:hidden;';
             modal.addEventListener('click', (e) => e.stopPropagation());
             const closeModal = () => overlay.remove();
             overlay.addEventListener('click', closeModal);
 
             const header = document.createElement('div');
-            header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--divider-color, rgba(128,128,128,0.2));background:var(--secondary-background-color, rgba(128,128,128,0.08));';
+            header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--divider-color, rgba(128,128,128,0.2));background:var(--secondary-background-color, rgba(128,128,128,0.08));flex-shrink:0;';
             header.innerHTML = `
               <div style="display:flex;align-items:center;gap:12px;">
                 <div style="width:42px;height:42px;border-radius:12px;background:rgba(244,67,54,0.16);display:flex;align-items:center;justify-content:center;color:#f44336;">
@@ -682,13 +685,13 @@ button_card_templates:
               </div>
             `;
             const closeBtn = document.createElement('button');
-            closeBtn.style.cssText = 'width:38px;height:38px;border-radius:50%;border:1px solid var(--divider-color, rgba(128,128,128,0.3));background:var(--card-background-color);color:var(--primary-text-color);display:flex;align-items:center;justify-content:center;cursor:pointer;';
+            closeBtn.style.cssText = 'width:38px;height:38px;border-radius:50%;border:1px solid var(--divider-color, rgba(128,128,128,0.3));background:var(--card-background-color);color:var(--primary-text-color);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;';
             closeBtn.innerHTML = '<ha-icon icon="mdi:close" style="--mdc-icon-size:20px;"></ha-icon>';
             closeBtn.addEventListener('click', closeModal);
             header.appendChild(closeBtn);
 
             const body = document.createElement('div');
-            body.style.cssText = 'padding:20px 22px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;';
+            body.style.cssText = 'padding:20px 22px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:14px;';
 
             const statsHtml = `
               <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;">
@@ -738,6 +741,8 @@ button_card_templates:
           };
 
           window._kioskOpenBatteryModal = () => {
+            if (window._kioskModalOpenTs && (Date.now() - window._kioskModalOpenTs) < 280 && document.getElementById('kiosk-modal-overlay')) return;
+            window._kioskModalOpenTs = Date.now();
             const old = document.getElementById('kiosk-modal-overlay');
             if (old) {
               if (old._closeHandler) old._closeHandler();
@@ -794,16 +799,16 @@ button_card_templates:
 
             const overlay = document.createElement('div');
             overlay.id = 'kiosk-modal-overlay';
-            overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;animation:kioskFadeIn 0.16s ease-out;';
+            overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;animation:kioskFadeIn 0.16s ease-out;';
 
             const modal = document.createElement('div');
-            modal.style.cssText = 'width:84vw;max-width:760px;max-height:86vh;background:var(--card-background-color, #1c1c1e);color:var(--primary-text-color, #ffffff);border-radius:24px;border:1px solid var(--divider-color, rgba(128,128,128,0.3));box-shadow:0 24px 64px rgba(0,0,0,0.65);display:flex;flex-direction:column;overflow:hidden;';
+            modal.style.cssText = 'width:92vw;max-width:760px;max-height:88vh;max-height:88dvh;margin:auto;background:var(--card-background-color, #1c1c1e);color:var(--primary-text-color, #ffffff);border-radius:24px;border:1px solid var(--divider-color, rgba(128,128,128,0.3));box-shadow:0 24px 64px rgba(0,0,0,0.65);display:flex;flex-direction:column;overflow:hidden;';
             modal.addEventListener('click', (e) => e.stopPropagation());
             const closeModal = () => overlay.remove();
             overlay.addEventListener('click', closeModal);
 
             const header = document.createElement('div');
-            header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--divider-color, rgba(128,128,128,0.2));background:var(--secondary-background-color, rgba(128,128,128,0.08));';
+            header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--divider-color, rgba(128,128,128,0.2));background:var(--secondary-background-color, rgba(128,128,128,0.08));flex-shrink:0;';
             const battIcon = totalAlerts > 0 ? 'mdi:battery-alert-variant-outline' : 'mdi:battery-check-outline';
             header.innerHTML = `
               <div style="display:flex;align-items:center;gap:12px;">
@@ -817,13 +822,13 @@ button_card_templates:
               </div>
             `;
             const closeBtn = document.createElement('button');
-            closeBtn.style.cssText = 'width:38px;height:38px;border-radius:50%;border:1px solid var(--divider-color, rgba(128,128,128,0.3));background:var(--card-background-color);color:var(--primary-text-color);display:flex;align-items:center;justify-content:center;cursor:pointer;';
+            closeBtn.style.cssText = 'width:38px;height:38px;border-radius:50%;border:1px solid var(--divider-color, rgba(128,128,128,0.3));background:var(--card-background-color);color:var(--primary-text-color);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;';
             closeBtn.innerHTML = '<ha-icon icon="mdi:close" style="--mdc-icon-size:20px;"></ha-icon>';
             closeBtn.addEventListener('click', closeModal);
             header.appendChild(closeBtn);
 
             const body = document.createElement('div');
-            body.style.cssText = 'padding:18px 22px;overflow-y:auto;display:flex;flex-direction:column;gap:16px;';
+            body.style.cssText = 'padding:18px 22px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:16px;';
 
             if (lowBinItems.length > 0 || unavailItems.length > 0) {
               const warnWrap = document.createElement('div');
@@ -915,6 +920,8 @@ button_card_templates:
           };
 
           window._kioskOpenMobileNav = () => {
+            if (window._kioskModalOpenTs && (Date.now() - window._kioskModalOpenTs) < 280 && document.getElementById('kiosk-modal-overlay')) return;
+            window._kioskModalOpenTs = Date.now();
             const old = document.getElementById('kiosk-modal-overlay');
             if (old) {
               if (old._closeHandler) old._closeHandler();
@@ -1013,6 +1020,25 @@ button_card_templates:
 
           setTimeout(() => {
             if (!this || !this.shadowRoot) return;
+            const bindChip = (sel, key, fnName) => {
+              const el = this.shadowRoot.querySelector(sel);
+              if (el && !el._kioskBound) {
+                el._kioskBound = true;
+                const mark = () => {
+                  window._kioskLastChip = key;
+                  window._kioskLastChipTs = Date.now();
+                };
+                el.addEventListener('pointerdown', mark, { passive: true });
+                el.addEventListener('touchstart', mark, { passive: true });
+                el.addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  if (window[fnName]) window[fnName]();
+                });
+              }
+            };
+            bindChip('.kiosk-mobile-menu-btn', 'menu', '_kioskOpenMobileNav');
+            bindChip('.kiosk-chip-ccu', 'ccu', '_kioskOpenCcuModal');
+            bindChip('.kiosk-chip-battery', 'battery', '_kioskOpenBatteryModal');
             if (!this._clockInterval) {
               this._clockInterval = setInterval(() => {
                 if (!this.isConnected || !this.shadowRoot) {
@@ -1031,23 +1057,29 @@ button_card_templates:
           return `
             <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;box-sizing:border-box;">
               <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;">
-                <div class="kiosk-mobile-menu-btn"
+                <div id="kiosk-mobile-menu-btn"
+                     class="kiosk-mobile-menu-btn"
                      onpointerdown="window._kioskLastChip='menu';window._kioskLastChipTs=Date.now();"
+                     ontouchstart="window._kioskLastChip='menu';window._kioskLastChipTs=Date.now();"
                      onclick="event.stopPropagation();if(window._kioskOpenMobileNav)window._kioskOpenMobileNav();"
-                     style="${chipStyle}cursor:pointer;padding:0 10px;border:1.5px solid var(--primary-color, #03a9f4);background:rgba(3,169,244,0.15);"
+                     style="${menuBtnStyle}"
                      title="Raum-Menü öffnen">
                   <ha-icon icon="mdi:menu" style="--mdc-icon-size:18px;color:var(--primary-color, #03a9f4);pointer-events:none;"></ha-icon>
                 </div>
-                <div class="kiosk-chip-ccu"
+                <div id="kiosk-ccu-chip"
+                     class="kiosk-chip-ccu"
                      onpointerdown="window._kioskLastChip='ccu';window._kioskLastChipTs=Date.now();"
+                     ontouchstart="window._kioskLastChip='ccu';window._kioskLastChipTs=Date.now();"
                      onclick="event.stopPropagation();if(window._kioskOpenCcuModal)window._kioskOpenCcuModal();"
                      style="${chipStyle}cursor:pointer;${ccuStyle}"
                      title="Homematic CCU Servicemeldungen anzeigen">
                   <ha-icon icon="mdi:alert-circle-outline" style="--mdc-icon-size:16px;color:${ccuIconColor};pointer-events:none;"></ha-icon>
                   <span style="pointer-events:none;">${ccuCount}</span>
                 </div>
-                <div class="kiosk-chip-battery"
+                <div id="kiosk-battery-chip"
+                     class="kiosk-chip-battery"
                      onpointerdown="window._kioskLastChip='battery';window._kioskLastChipTs=Date.now();"
+                     ontouchstart="window._kioskLastChip='battery';window._kioskLastChipTs=Date.now();"
                      onclick="event.stopPropagation();if(window._kioskOpenBatteryModal)window._kioskOpenBatteryModal();"
                      style="${chipStyle}cursor:pointer;${battStyle}"
                      title="Batterie-Status & Wartung anzeigen">
@@ -1109,10 +1141,12 @@ button_card_templates:
         min-width: 100% !important;
         box-sizing: border-box !important;
       }
+      #kiosk-mobile-menu-btn,
       .kiosk-mobile-menu-btn {
         display: none !important;
       }
       @media (max-width: 600px) {
+        #kiosk-mobile-menu-btn,
         .kiosk-mobile-menu-btn {
           display: inline-flex !important;
         }
@@ -1356,17 +1390,17 @@ button_card_templates:
 
           const overlay = document.createElement('div');
           overlay.id = 'kiosk-modal-overlay';
-          overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;';
+          overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;';
 
           const modal = document.createElement('div');
-          modal.style.cssText = 'width:80vw;height:80vh;max-width:980px;max-height:860px;background:var(--card-background-color, #1c1c1e);color:var(--primary-text-color, #ffffff);border-radius:24px;border:1px solid var(--divider-color, rgba(128,128,128,0.3));box-shadow:0 24px 64px rgba(0,0,0,0.65);display:flex;flex-direction:column;overflow:hidden;';
+          modal.style.cssText = 'width:92vw;height:84vh;height:84dvh;max-width:980px;max-height:860px;margin:auto;background:var(--card-background-color, #1c1c1e);color:var(--primary-text-color, #ffffff);border-radius:24px;border:1px solid var(--divider-color, rgba(128,128,128,0.3));box-shadow:0 24px 64px rgba(0,0,0,0.65);display:flex;flex-direction:column;overflow:hidden;';
           modal.addEventListener('click', (e) => e.stopPropagation());
 
           const closeModal = () => overlay.remove();
           overlay.addEventListener('click', closeModal);
 
           const header = document.createElement('div');
-          header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--divider-color, rgba(128,128,128,0.2));background:var(--secondary-background-color, rgba(128,128,128,0.08));';
+          header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--divider-color, rgba(128,128,128,0.2));background:var(--secondary-background-color, rgba(128,128,128,0.08));flex-shrink:0;';
           header.innerHTML = `
             <div style="display:flex;align-items:center;gap:12px;">
               <div style="width:44px;height:44px;border-radius:14px;background:rgba(3,169,244,0.14);display:flex;align-items:center;justify-content:center;color:${cInfo.color};">
@@ -1379,13 +1413,13 @@ button_card_templates:
             </div>
           `;
           const closeBtn = document.createElement('button');
-          closeBtn.style.cssText = 'width:40px;height:40px;border-radius:50%;border:1px solid var(--divider-color, rgba(128,128,128,0.3));background:var(--card-background-color);color:var(--primary-text-color);display:flex;align-items:center;justify-content:center;cursor:pointer;';
+          closeBtn.style.cssText = 'width:40px;height:40px;border-radius:50%;border:1px solid var(--divider-color, rgba(128,128,128,0.3));background:var(--card-background-color);color:var(--primary-text-color);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;';
           closeBtn.innerHTML = '<ha-icon icon="mdi:close" style="--mdc-icon-size:22px;"></ha-icon>';
           closeBtn.addEventListener('click', closeModal);
           header.appendChild(closeBtn);
 
           const body = document.createElement('div');
-          body.style.cssText = 'padding:20px 22px;overflow-y:auto;display:flex;flex-direction:column;gap:16px;flex:1;';
+          body.style.cssText = 'padding:20px 22px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:16px;flex:1 1 auto;min-height:0;';
 
           const boxStyle = 'padding:12px 14px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));';
 
@@ -1662,38 +1696,39 @@ button_card_templates:
           const isExpensive = price >= (avgPrice * 1.10) || price >= (maxPrice - 0.015) || price >= 0.28;
           const isNearMax = price >= (maxPrice - 0.01);
 
+          const isMobile = window.innerWidth <= 600;
           const overlay = document.createElement('div');
           overlay.id = 'kiosk-modal-overlay';
-          overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;';
+          overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;';
 
           const modal = document.createElement('div');
-          modal.style.cssText = 'width:80vw;max-width:680px;max-height:85vh;background:var(--card-background-color, #1c1c1e);color:var(--primary-text-color, #ffffff);border-radius:24px;border:1px solid var(--divider-color, rgba(128,128,128,0.3));box-shadow:0 24px 64px rgba(0,0,0,0.65);display:flex;flex-direction:column;overflow:hidden;';
+          modal.style.cssText = `width:${isMobile ? '94vw' : '82vw'};max-width:680px;max-height:${isMobile ? '88vh' : '86vh'};max-height:${isMobile ? '88dvh' : '86dvh'};margin:auto;background:var(--card-background-color, #1c1c1e);color:var(--primary-text-color, #ffffff);border-radius:24px;border:1px solid var(--divider-color, rgba(128,128,128,0.3));box-shadow:0 24px 64px rgba(0,0,0,0.65);display:flex;flex-direction:column;overflow:hidden;`;
           modal.addEventListener('click', (e) => e.stopPropagation());
 
           const closeModal = () => overlay.remove();
           overlay.addEventListener('click', closeModal);
 
           const header = document.createElement('div');
-          header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--divider-color, rgba(128,128,128,0.2));background:var(--secondary-background-color, rgba(128,128,128,0.08));';
+          header.style.cssText = `display:flex;align-items:center;justify-content:space-between;padding:${isMobile ? '12px 16px' : '16px 22px'};border-bottom:1px solid var(--divider-color, rgba(128,128,128,0.2));background:var(--secondary-background-color, rgba(128,128,128,0.08));flex-shrink:0;`;
           header.innerHTML = `
             <div style="display:flex;align-items:center;gap:12px;">
               <div style="width:42px;height:42px;border-radius:12px;background:rgba(3,169,244,0.15);display:flex;align-items:center;justify-content:center;color:var(--primary-color, #03a9f4);">
                 <ha-icon icon="${iconName}" style="--mdc-icon-size:24px;"></ha-icon>
               </div>
               <div>
-                <div style="font-size:18px;font-weight:700;">${title}</div>
+                <div style="font-size:${isMobile ? '16px' : '18px'};font-weight:700;">${title}</div>
                 <div style="font-size:12px;color:var(--secondary-text-color);">EMHASS Energiemanagement & Direktsteuerung</div>
               </div>
             </div>
           `;
           const closeBtn = document.createElement('button');
-          closeBtn.style.cssText = 'width:38px;height:38px;border-radius:50%;border:1px solid var(--divider-color, rgba(128,128,128,0.3));background:var(--card-background-color);color:var(--primary-text-color);display:flex;align-items:center;justify-content:center;cursor:pointer;';
+          closeBtn.style.cssText = 'width:38px;height:38px;border-radius:50%;border:1px solid var(--divider-color, rgba(128,128,128,0.3));background:var(--card-background-color);color:var(--primary-text-color);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;';
           closeBtn.innerHTML = '<ha-icon icon="mdi:close" style="--mdc-icon-size:20px;"></ha-icon>';
           closeBtn.addEventListener('click', closeModal);
           header.appendChild(closeBtn);
 
           const content = document.createElement('div');
-          content.style.cssText = 'padding:20px 22px;overflow-y:auto;display:flex;flex-direction:column;gap:16px;';
+          content.style.cssText = `padding:${isMobile ? '14px 16px' : '20px 22px'};overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:${isMobile ? '12px' : '16px'};`;
 
           const curState = statusEntityId && states[statusEntityId] ? states[statusEntityId].state : '-';
           const modalStateLabels = (nType === 'wallbox')
@@ -1728,7 +1763,7 @@ button_card_templates:
                 ? new Date(parsed.ss * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
                 : 'Nicht geplant';
               jsonInfoHtml = `
-                <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;padding:12px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));font-size:12px;">
+                <div style="flex-shrink:0;display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;padding:12px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));font-size:12px;">
                   <div><span style="color:var(--secondary-text-color);display:block;">Nennleistung</span><strong>${parsed.po || 0} W</strong></div>
                   <div><span style="color:var(--secondary-text-color);display:block;">Laufzeit (Rest)</span><strong>${parsed.ho || 0} h</strong></div>
                   <div><span style="color:var(--secondary-text-color);display:block;">Geplanter Start</span><strong>${ssTime}</strong></div>
@@ -1742,7 +1777,7 @@ button_card_templates:
             const carSoc = states['sensor.vr3ezzkxzpj688123_batterie'] ? states['sensor.vr3ezzkxzpj688123_batterie'].state : '-';
             const neededWh = states['sensor.emhass_go_echarger_trigger'] ? Math.round(parseFloat(states['sensor.emhass_go_echarger_trigger'].state) || 0) : 0;
             jsonInfoHtml += `
-              <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;padding:12px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));font-size:12px;">
+              <div style="flex-shrink:0;display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;padding:12px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));font-size:12px;">
                 <div><span style="color:var(--secondary-text-color);display:block;">Fahrzeug</span><strong style="color:${carConnected ? '#4caf50' : 'var(--secondary-text-color)'};">${carConnected ? 'Verbunden' : 'Getrennt'}</strong></div>
                 <div><span style="color:var(--secondary-text-color);display:block;">Auto Akku SoC</span><strong>${carSoc} %</strong></div>
                 <div><span style="color:var(--secondary-text-color);display:block;">Ladebedarf (95%)</span><strong>${(neededWh / 1000).toFixed(1)} kWh</strong></div>
@@ -1760,7 +1795,7 @@ button_card_templates:
             const battPwr = states['sensor.scb_battery_power'] ? Math.round(parseFloat(states['sensor.scb_battery_power'].state) || 0) : 0;
             const autarky = states['sensor.scb_autarky_day'] ? states['sensor.scb_autarky_day'].state : '-';
             jsonInfoHtml += `
-              <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;padding:14px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));font-size:13px;">
+              <div style="flex-shrink:0;display:grid;grid-template-columns:repeat(${isMobile ? 2 : 3}, 1fr);gap:10px;padding:12px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));font-size:12px;">
                 <div><span style="color:var(--secondary-text-color);display:block;">PV DC1 + DC2</span><strong style="color:#4caf50;">+${pvDc1 + pvDc2} W</strong></div>
                 <div><span style="color:var(--secondary-text-color);display:block;">Hausverbrauch</span><strong>-${homePwr} W</strong></div>
                 <div><span style="color:var(--secondary-text-color);display:block;">Netzbezug</span><strong style="color:${gridPwr > 20 ? '#f44336' : '#4caf50'};">${gridPwr > 0 ? '-' + gridPwr : '0'} W</strong></div>
@@ -1772,7 +1807,7 @@ button_card_templates:
           }
 
           const priceCompareBanner = `
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:14px;background:${isExpensive ? 'rgba(244,67,54,0.14)' : 'rgba(76,175,80,0.12)'};border:1.5px solid ${isExpensive ? '#f44336' : '#4caf50'};">
+            <div style="flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:14px;background:${isExpensive ? 'rgba(244,67,54,0.14)' : 'rgba(76,175,80,0.12)'};border:1.5px solid ${isExpensive ? '#f44336' : '#4caf50'};">
               <div style="display:flex;align-items:center;gap:10px;">
                 <ha-icon icon="${isExpensive ? 'mdi:flash-alert' : 'mdi:flash-check'}" style="color:${isExpensive ? '#f44336' : '#4caf50'};--mdc-icon-size:22px;"></ha-icon>
                 <div>
@@ -1790,7 +1825,7 @@ button_card_templates:
           `;
 
           const metricsRow = `
-            <div style="display:grid;grid-template-columns:repeat(${defPwr !== null ? 3 : 2}, 1fr);gap:10px;">
+            <div style="flex-shrink:0;display:grid;grid-template-columns:repeat(${defPwr !== null ? (isMobile ? 2 : 3) : 2}, 1fr);gap:10px;">
               <div style="padding:12px 14px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));">
                 <div style="font-size:11px;color:var(--secondary-text-color);">Aktueller Status</div>
                 <div style="font-size:16px;font-weight:700;margin-top:2px;">${curStateDisplay}</div>
@@ -1800,7 +1835,7 @@ button_card_templates:
                 <div style="font-size:16px;font-weight:700;margin-top:2px;color:${nType === 'pv' ? '#4caf50' : (curPwr > 15 ? '#ff9800' : 'var(--primary-text-color)')};">${nType === 'pv' ? '+' : (curPwr > 0 ? '-' : '')}${curPwr} W</div>
               </div>
               ${defPwr !== null ? `
-                <div style="padding:12px 14px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));">
+                <div style="padding:12px 14px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));${isMobile ? 'grid-column:span 2;' : ''}">
                   <div style="font-size:11px;color:var(--secondary-text-color);">EMHASS Plan-Soll</div>
                   <div style="font-size:16px;font-weight:700;margin-top:2px;">${defPwr} W</div>
                 </div>
@@ -1811,17 +1846,17 @@ button_card_templates:
           content.innerHTML = metricsRow + jsonInfoHtml + (hideTibber ? '' : priceCompareBanner);
 
           const warnBox = document.createElement('div');
-          warnBox.style.cssText = 'display:none;padding:14px 16px;border-radius:14px;background:rgba(244,67,54,0.18);border:2px solid #f44336;color:var(--primary-text-color);flex-direction:column;gap:10px;';
+          warnBox.style.cssText = 'flex-shrink:0;display:none;padding:14px 16px;border-radius:14px;background:rgba(244,67,54,0.18);border:2px solid #f44336;color:var(--primary-text-color);flex-direction:column;gap:10px;';
           content.appendChild(warnBox);
 
           if (statusEntityId && statusEntityId.startsWith('input_select.')) {
             const actionsTitle = document.createElement('div');
-            actionsTitle.style.cssText = 'font-size:13px;font-weight:700;color:var(--secondary-text-color);margin-top:4px;';
+            actionsTitle.style.cssText = 'flex-shrink:0;font-size:13px;font-weight:700;color:var(--secondary-text-color);margin-top:4px;';
             actionsTitle.textContent = 'Modus wählen (Force-Start prüft aktuellen Tibber-Strompreis):';
             content.appendChild(actionsTitle);
 
             const btnGrid = document.createElement('div');
-            btnGrid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit, minmax(125px, 1fr));gap:10px;';
+            btnGrid.style.cssText = 'flex-shrink:0;display:grid;grid-template-columns:repeat(auto-fit, minmax(125px, 1fr));gap:10px;';
 
             const optionsList = (nType === 'wallbox')
               ? [
@@ -1902,10 +1937,10 @@ button_card_templates:
             const chartUnit = (variables && variables.chart_unit) || (chartSensorId && chartSensorId.includes('soc') ? '%' : 'W');
             const isPercentChart = chartUnit === '%';
             const chartWrap = document.createElement('div');
-            chartWrap.style.cssText = 'margin-top:4px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));padding:10px 12px 4px 12px;overflow:hidden;';
+            chartWrap.style.cssText = `flex-shrink:0;min-height:${isMobile ? '195px' : '215px'};margin-top:4px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));padding:10px 12px 6px 12px;box-sizing:border-box;`;
 
             const chartTitle = document.createElement('div');
-            chartTitle.style.cssText = 'font-size:12px;font-weight:700;color:var(--secondary-text-color);margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;';
+            chartTitle.style.cssText = 'font-size:12px;font-weight:700;color:var(--secondary-text-color);margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;';
             chartTitle.innerHTML = chartType === 'solcast'
               ? '<span>24h Solcast PV-Prognose & Erzeugung (W)</span><span style="font-size:11px;font-weight:500;">Forecast / Ist</span>'
               : `<span>24h ${isPercentChart ? 'Ladezustand-Verlauf' : 'Leistungsverlauf'} (${chartSensorId})</span><span style="font-size:11px;font-weight:500;">Letzte 24 Stunden</span>`;
@@ -1913,8 +1948,9 @@ button_card_templates:
 
             if (customElements.get('apexcharts-card')) {
               const apexEl = document.createElement('apexcharts-card');
+              apexEl.style.cssText = 'display:block;width:100%;min-height:165px;';
               const baseApexConfig = {
-                chart: { height: '185px', toolbar: { show: false } },
+                chart: { height: isMobile ? '165px' : '185px', toolbar: { show: false } },
                 grid: { borderColor: 'rgba(128, 128, 128, 0.15)', strokeDashArray: 3 },
                 legend: { show: chartType === 'solcast', position: 'top', horizontalAlign: 'right', fontSize: '11px' },
                 xaxis: { labels: { datetimeUTC: false, format: 'HH:mm', style: { colors: 'var(--secondary-text-color)', fontSize: '10px' } } },
@@ -2180,6 +2216,11 @@ button_card_templates:
         width: 100% !important;
         --grid-card-gap: 12px !important;
       }
+      @media (max-width: 600px) {
+        hui-grid-card {
+          --grid-card-column-count: 1 !important;
+        }
+      }
     tap_action:
       action: none
     hold_action:
@@ -2213,9 +2254,10 @@ button_card_templates:
             "garage"
             "energie"
         - grid-template-columns: 1fr
-        - grid-template-rows: repeat(10, minmax(60px, 1fr))
-        - gap: 8px
-        - align-items: center
+        - grid-template-rows: repeat(10, auto)
+        - gap: 10px
+        - align-content: start
+        - align-items: start
         - justify-items: center
     extra_styles: |
       :host {
@@ -2233,7 +2275,25 @@ button_card_templates:
         box-sizing: border-box !important;
       }
       #container {
+        display: grid !important;
+        grid-template-columns: 1fr !important;
+        grid-template-rows: repeat(10, auto) !important;
+        align-content: start !important;
+        align-items: start !important;
         justify-items: center !important;
+        gap: 10px !important;
+        padding-top: 4px !important;
+      }
+      @media (max-width: 480px) {
+        :host, ha-card, #card {
+          width: 72px !important;
+          max-width: 72px !important;
+          padding: 8px 4px !important;
+        }
+        #container {
+          gap: 8px !important;
+          padding-top: 2px !important;
+        }
       }
     custom_fields:
       home:
@@ -3454,6 +3514,13 @@ views:
                         type: grid
                         columns: 2
                         square: false
+                        card_mod:
+                          style: |
+                            @media (max-width: 600px) {
+                              #root {
+                                grid-template-columns: minmax(0, 1fr) !important;
+                              }
+                            }
                         cards:
                           - type: thermostat
                             entity: climate.wohnzimmer_antrieb_garten
@@ -3536,6 +3603,13 @@ views:
                         type: grid
                         columns: 2
                         square: false
+                        card_mod:
+                          style: |
+                            @media (max-width: 600px) {
+                              #root {
+                                grid-template-columns: minmax(0, 1fr) !important;
+                              }
+                            }
                         cards:
                           - type: thermostat
                             entity: climate.kuche_antrieb
@@ -3622,6 +3696,13 @@ views:
                         type: grid
                         columns: 2
                         square: false
+                        card_mod:
+                          style: |
+                            @media (max-width: 600px) {
+                              #root {
+                                grid-template-columns: minmax(0, 1fr) !important;
+                              }
+                            }
                         cards:
                           - type: thermostat
                             entity: climate.eltern_antrieb
@@ -3680,6 +3761,13 @@ views:
                         type: grid
                         columns: 2
                         square: false
+                        card_mod:
+                          style: |
+                            @media (max-width: 600px) {
+                              #root {
+                                grid-template-columns: minmax(0, 1fr) !important;
+                              }
+                            }
                         cards:
                           - type: thermostat
                             entity: climate.stefan_antrieb
@@ -3738,6 +3826,13 @@ views:
                         type: grid
                         columns: 2
                         square: false
+                        card_mod:
+                          style: |
+                            @media (max-width: 600px) {
+                              #root {
+                                grid-template-columns: minmax(0, 1fr) !important;
+                              }
+                            }
                         cards:
                           - type: thermostat
                             entity: climate.simon_antrieb
@@ -3803,6 +3898,13 @@ views:
                         type: grid
                         columns: 2
                         square: false
+                        card_mod:
+                          style: |
+                            @media (max-width: 600px) {
+                              #root {
+                                grid-template-columns: minmax(0, 1fr) !important;
+                              }
+                            }
                         cards:
                           - type: thermostat
                             entity: climate.lukas_antrieb
@@ -3880,6 +3982,13 @@ views:
                         type: grid
                         columns: 2
                         square: false
+                        card_mod:
+                          style: |
+                            @media (max-width: 600px) {
+                              #root {
+                                grid-template-columns: minmax(0, 1fr) !important;
+                              }
+                            }
                         cards:
                           - type: thermostat
                             entity: climate.buro_antrieb
@@ -3941,6 +4050,13 @@ views:
                         type: grid
                         columns: 2
                         square: false
+                        card_mod:
+                          style: |
+                            @media (max-width: 600px) {
+                              #root {
+                                grid-template-columns: minmax(0, 1fr) !important;
+                              }
+                            }
                         cards:
                           - type: custom:button-card
                             template: room_device_card
@@ -3974,33 +4090,38 @@ views:
                               dev_icon: mdi:car-estate
                               sub_sensor: sensor.vr3ezzkxzpj688123_kilometer
                               sub_unit: ' km (e-2008)'
-                - type: custom:stellantis-vehicle-card
-                  entity: device_tracker.vr3ezzkxzpj688123_fahrzeug
-                  hide_map: true
-                  card_mod:
-                    style: |
-                      ha-card {
-                        border-radius: 18px !important;
-                        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
-                        margin-top: 10px !important;
-                      }
-                - type: map
-                  entities:
-                    - entity: zone.home
-                    - entity: device_tracker.redmi_note_9_pro
-                    - entity: device_tracker.vr3ezzkxzpj688123_fahrzeug
-                    - entity: device_tracker.handy_tanja_xiaomi_13t
-                  theme_mode: auto
-                  hours_to_show: 0
-                  title: Landkarte
-                  card_mod:
-                    style: |
-                      ha-card {
-                        border-radius: 18px !important;
-                        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
-                        margin-top: 10px !important;
-                        overflow: hidden !important;
-                      }
+                          - type: custom:stellantis-vehicle-card
+                            entity: device_tracker.vr3ezzkxzpj688123_fahrzeug
+                            hide_map: true
+                            card_mod:
+                              style: |
+                                ha-card {
+                                  border-radius: 18px !important;
+                                  border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                                  margin: 0 !important;
+                                  height: 100% !important;
+                                  box-sizing: border-box !important;
+                                }
+                          - type: map
+                            entities:
+                              - entity: zone.home
+                              - entity: device_tracker.redmi_note_9_pro
+                              - entity: device_tracker.vr3ezzkxzpj688123_fahrzeug
+                              - entity: device_tracker.handy_tanja_xiaomi_13t
+                            theme_mode: auto
+                            hours_to_show: 0
+                            title: Landkarte
+                            card_mod:
+                              style: |
+                                ha-card {
+                                  border-radius: 18px !important;
+                                  border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                                  margin: 0 !important;
+                                  min-height: 380px !important;
+                                  height: 100% !important;
+                                  box-sizing: border-box !important;
+                                  overflow: hidden !important;
+                                }
                 - type: custom:button-card
                   template: version_footer
 
@@ -4039,6 +4160,13 @@ views:
                         type: grid
                         columns: 2
                         square: false
+                        card_mod:
+                          style: |
+                            @media (max-width: 600px) {
+                              #root {
+                                grid-template-columns: minmax(0, 1fr) !important;
+                              }
+                            }
                         cards:
                           - type: custom:button-card
                             template: room_device_card
