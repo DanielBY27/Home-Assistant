@@ -1,41 +1,100 @@
-# Project Rules & Development Standards
+# Agent Instructions & Project Context — Home Assistant & EMHASS
 
-This document establishes the guidelines, coding conventions, architectural rules, tool priorities, and workflows for all AI agents and developers working in this repository.
+This document provides the unified, authoritative guidelines, system context, coding conventions, architectural rules, tool priorities, and testing workflows for all AI coding assistants (including **Claude**, **Cline**, and **Gemini / Antigravity**) working in this repository.
+
+Apply these instructions in **EVERY** chat session in this workspace without being asked.
 
 ---
 
-## 1. Core Development & Coding Standards
+## 1. Core Directives & Universal Rules
 
-### Language and Documentation
-- **English Default**: All configuration labels, entity aliases, descriptions, code comments, and log messages in YAML, Python, and JSON files **must be written in English** for consistency and open-source compatibility.
-- **Relative Markdown Links**: Always use relative markdown links (e.g., `./` or `../`), never absolute local paths (`file:///...` or `C:/...`).
+### Communication & Language
+- **Code & Configuration**: All configuration labels, entity aliases, descriptions, code comments, commit messages, and log messages in YAML, Python, and JSON files **must be written in English** for consistency and open-source compatibility.
+- **Chat Responses**: All conversational responses, explanations, and questions to the user **must be in German (Deutsch)**.
+- **Markdown Links**: Always use relative markdown links (e.g., `./` or `../`), never absolute local paths (`file:///...` or `C:/...`).
 - **README Maintenance**: Keep the root `README.md` and relevant subfolder READMEs in sync whenever blueprints, inputs, sensors, or automation architectures are modified or added.
 
-### Formatting & Editor Rules
-Adheres to the root [.editorconfig](.editorconfig):
-- **Indentation**: 2 spaces (no tabs) for YAML and JSON.
-- **Line Endings**: LF (`\n`).
-- **Encoding**: UTF-8.
-- **Whitespace**: Trim trailing whitespace and insert final newline.
+### Mandatory Skill Catalog (`.agents/skills/`)
+Before performing tasks in specific domains, review and apply the corresponding persistent skill instructions from `.agents/skills/*/SKILL.md`:
+- `emhass-develop`: EMHASS architecture, blueprints, deferrable loads, battery/SoC logic.
+- `emhass-update`: Safe update procedure for the EMHASS add-on with automated backup and verification.
+- `ha-develop`: General repository and Home Assistant development guidelines.
+- `ha-system-health`: Deep health checks, orphaned entities, broken cards, database bloat.
+- `publish-release`: 8-phase interactive release workflow (branch `develop` → `main`).
+- `solcast-update`: Solcast forecast synchronization and intelligent damp factor calculation.
 
-### Jinja2 Template Guidelines
-- **Type Safety & Explicit Defaults**: Always provide explicit defaults for all casting filters:
-  - `| int(0)` or `| float(0.0)` rather than unparameterized casting.
-  - `| bool(false)` for booleans.
-  - Use `default(..., true)` when evaluating strings that could be empty or `None`.
-- **State Snapshotting**: Define read-only `snapshot` variables as a JSON-encoded dictionary at the start of automation actions to guarantee consistent evaluation across conditions and actions.
-- **Filters**: Leverage Home Assistant built-ins (`from_json`, `to_json`, `as_datetime`, `as_local`, `combine`).
+---
 
-### Entity Naming Conventions
+## 2. System Environment & Hardware Context
+
+### Software Environment
+- **Home Assistant Core**: `2026.5.4` (upgraded from `2026.3.1`)
+- **Home Assistant Supervisor**: `2026.05.1`
+- **Operating System (HAOS)**: `17.3`
+- **Frontend Version**: `20260429.4`
+- **EMHASS Integration**: `v0.17.0` (Energy Management Optimization for Home Assistant)
+  - Add-on slug: `5b918bf2_emhass`
+  - Internal API port: `5000`
+  - Config folder: `/share`
+
+### Integrated Services & Hardware
+1. **Energy Management (EMHASS)**:
+   - Optimizes grid import/export tariffs, home battery charging, and deferrable loads using linear programming and Solcast forecasts.
+2. **Solar and Battery System**:
+   - Inverter: **Kostal Plenticore** (integrated via Home Assistant Kostal integration).
+   - Battery: **BYD Battery Storage** (18 kWh capacity, managed dynamically via Modbus TCP).
+   - Forecasts: **Solcast PV Forecast** integration.
+   - **Crucial Solar Power Rule**: Real PV production is strictly `sensor.scb_dc1_power + sensor.scb_dc2_power`. **Never** use `sensor.scb_solar_power` (that entity includes battery discharge power!).
+   - **Battery Floor & Hysteresis**: Hardware floor is `10%`. Recovery hysteresis is `10% ↔ 20%`. Dynamic minimum SoC is controlled via `number.scb_battery_min_soc`.
+3. **Electric Vehicle Charging**:
+   - Wallbox: **go-e Charger 11kW**.
+   - Integration: `go-e APIv2 Connect` (HACS).
+4. **Smart Home Devices & Deferrable Loads**:
+   - Managed Loads: **Dishwasher**, **Tumble Dryer**, **Washing Machine**, **Water Boiler** (PV surplus heating).
+   - Connected via Zigbee smart plugs/switches with active power measurement.
+5. **Climate and Shutters**:
+   - Room Control (`room_control.yaml`) manages roller shutters and heating/cooling based on window sensors, occupancy trackers, and solar azimuth/elevation.
+6. **Frontend**:
+   - Main Kiosk: Running on a **T65 Tablet** in kiosk mode utilizing the `kiosk-mode` HACS extension.
+   - Must remain lightweight and responsive across tablet, mobile phones, and desktop screens.
+
+---
+
+## 3. Core Control Logic & Architecture
+
+The system operates as a centralized **Hub-and-Spoke** model for energy management:
+
+### 1. Centralized EMHASS Flow (`emhass_basic.yaml`)
+- Acts as the central "brain." It is the **only** blueprint permitted to invoke REST API calls to the EMHASS add-on.
+- Every 5 minutes, it reads deferrable load configurations from their respective `input_text` JSON helpers, queries current battery State of Charge (SoC) and PV forecasts, and dispatches the optimization payload to EMHASS.
+- EMHASS returns an optimized schedule which publishes plan states to Home Assistant sensors (`sensor.p_deferrable0` through `sensor.p_deferrable5`).
+
+### 2. State-Based Deferrable Load Lifecycle (`emhass_basic_trigger*.yaml`)
+Each deferrable load automation (satellite) follows a strict state machine:
+- **`done` (Idle)**: Device cycle is finished or inactive. Power switch is typically OFF.
+- **`wait` (Scheduled / Armed)**: Device is armed (physically loaded/turned on or scheduled). Controller requests an energy slot from EMHASS.
+- **`running` (Active)**: EMHASS allocates power (`sensor.p_deferrableX > 0`). The controller activates the physical switch.
+- **`force` (Manual Override)**: Bypasses optimizer scheduling to run immediately. For the wallbox, overrides support discrete charging levels (`force-6` to `force-16` A).
+- **`surplus` (Wallbox only)**: Direct dynamic PV surplus charging.
+
+### 3. Inverter Modbus SoC Management (`emhass_modbus_writer.yaml`)
+- Prevents the home battery from discharging into the EV or water heater when charging during cheap grid tariff periods.
+- The controller dynamically raises the minimum battery State of Charge floor (`number.scb_battery_min_soc`) via Modbus TCP during active import/charging windows and resets it to `10%` when finished.
+
+---
+
+## 4. Entity Conventions & Data Schemas
+
+### Standard Entity Naming Pattern
 | Entity Type | Pattern / Example | Description |
 | :--- | :--- | :--- |
-| **Status Helper** | `input_select.[device]_emhass_status` | Options: `done`, `wait`, `running`, `force` (plus wallbox `surplus`, `force-6`..`force-16`). |
-| **JSON Helper** | `input_text.[device]_emhass_json` | Stores the serialized state payload for the deferrable load. |
-| **Optimizer Sensor** | `sensor.p_deferrable[index]` | Read-only power sensor generated by EMHASS (e.g. `sensor.p_deferrable0`). |
-| **Power Sensor** | `sensor.[device]_leistung` | Physical energy/power monitoring sensor. |
-| **Average/Stop Sensor** | `sensor.[device]statistik10` | 10-minute average power sensor for completion detection. |
+| **Status Helper** | `input_select.[device]_emhass_status` | Options: `done`, `wait`, `running`, `force` (Wallbox: `surplus`, `force-6`..`force-16`). |
+| **JSON Helper** | `input_text.[device]_emhass_json` | Serialized JSON state payload for the deferrable load. |
+| **Optimizer Sensor** | `sensor.p_deferrable[0..5]` | Read-only power sensor generated by EMHASS (e.g. `sensor.p_deferrable0`). |
+| **Power Sensor** | `sensor.[device]_leistung` | Physical energy/power monitoring sensor (instantaneous Watts). |
+| **Average/Stop Sensor** | `sensor.[device]statistik10` | 10-minute average power sensor for completion/stop detection. |
 
-#### JSON Helper Payload Structure:
+### JSON Helper Payload Structure (`input_text.[device]_emhass_json`)
 ```json
 {
   "po": 1000,    // Nominal power in Watts (W)
@@ -46,61 +105,78 @@ Adheres to the root [.editorconfig](.editorconfig):
   "si": true,    // Single constant block (bool)
   "mp": 200,     // Minimum power in Watts (W)
   "pe": 0,       // Startup penalty score
-  "us": "done",  // Status state matching the select helper
-  "ss": 0        // Plan start timestamp
+  "us": "done",  // Status state matching the select helper ("done"|"wait"|"running"|"force")
+  "ss": 0        // Plan start timestamp (epoch or 0)
 }
 ```
 
 ---
 
-## 2. Git Commit Rules (Focus on the "WHY")
+## 5. Development & Coding Standards
 
-Commit messages must clearly explain **WHY** a change was made rather than merely summarizing the code diff of WHAT was changed:
-- **Focus on Motivation & Context**: Detail the problem solved, root cause, or architectural rationale.
-- **Conventional Prefix**: Use conventional commit types (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`).
-- **Language**: English only.
-- **Good Example**:
-  `fix(wallbox): defer EV charging to cheap grid hours in winter when solar forecast cannot meet demand`
-- **Bad Example**:
-  `update goe_pv_surplus_enabled template in blueprint`
+### Editor & Formatting Rules ([.editorconfig](./.editorconfig))
+- **Indentation**: 2 spaces (no tabs) for YAML and JSON.
+- **Line Endings**: LF (`\n`).
+- **Encoding**: UTF-8.
+- **Whitespace**: Trim trailing whitespace and ensure a final newline at EOF.
+
+### Jinja2 Template Guidelines
+- **Type Safety & Explicit Defaults**: Always specify explicit fallback defaults for casting filters:
+  - `| int(0)` or `| float(0.0)` rather than bare `| int` or `| float`.
+  - `| bool(false)` for booleans.
+  - Use `default(..., true)` when evaluating strings that could be empty or `None`.
+- **State Snapshotting**: At the start of automation action blocks, capture states in a read-only `snapshot` dictionary variable (`from_json` / JSON structure) to guarantee consistent evaluation across conditions and subsequent actions.
+- **Native Logic over Templates**: Prefer native Home Assistant triggers and conditions over complex Jinja2 expressions where possible.
+- **Built-in Filters**: Use standard Home Assistant filters (`from_json`, `to_json`, `as_datetime`, `as_local`, `combine`).
 
 ---
 
-## 3. Tool Priority & Access Hierarchy
+## 6. Tool Priority & Access Hierarchy
 
 When interacting with Home Assistant, follow this strict tool priority:
 
 1. **`ha_mcp` (Primary)**:
-   - Always prefer `ha_mcp` over SSH for inspecting live entity states, evaluating Jinja2 templates (`ha_eval_template`), reading logs (`ha_get_logs`), querying health diagnostics (`ha_get_system_health`), and updating automations, scripts, helpers, or scenes.
+   - Always prefer `ha_mcp` tools over SSH for inspecting live entity states, evaluating Jinja2 templates (`ha_eval_template`), reading logs (`ha_get_logs`), querying health diagnostics (`ha_get_system_health`), and updating automations, scripts, helpers, or scenes.
 2. **Blueprint Transfer (SFTP / SCP / `ha_manage_blueprints`)**:
-   - Blueprint YAML files should be transferred via SFTP/SCP or `ha_manage_blueprints`. Note that standard SSH `admin` user on Home Assistant OS has restricted write permissions on `/config/blueprints/`.
+   - Blueprint YAML files must be transferred via SFTP/SCP or `ha_manage_blueprints`. Note: The standard SSH `admin` user on Home Assistant OS has restricted write permissions on `/config/blueprints/`.
 3. **SSH (`ssh homeassistant`)**:
    - Pre-configured alias `ssh homeassistant` in `~/.ssh/config`.
-   - Use SSH for OS-level diagnostics, container inspection, running helper scripts (e.g. `tools/run_system_health.ps1`), or reading SQLite DB when MCP does not provide direct support.
+   - Use SSH for OS-level diagnostics, container inspection, SQLite database queries, or running helper scripts (`tools/run_system_health.ps1`).
 4. **Git Repository (Single Source of Truth)**:
-   - Changes are developed and validated locally in the Git repository before being deployed to Home Assistant.
+   - Changes are developed, tested, and validated locally in the Git repository before deploying to Home Assistant.
 
 ---
 
-## 4. Local Docker Container-First Philosophy
+## 7. Testing & Bugfixing Workflow (Local Docker Container-First / TDD)
 
-To ensure zero friction when migrating between workstations or environments:
-- Execute all tests, linters, simulation environments, and validation scripts inside **local Docker containers** (e.g. `.\tests\run_tests.ps1`).
-- Avoid depending on local host-installed Python runtimes or host system tools where a containerized equivalent exists.
-- Always verify Docker engine availability (`docker info`) before test execution.
+To ensure consistency across workstations without host dependencies:
+- **Zero Host Python Dependency**: All tests, linters, and validations run inside local Docker containers.
+- **Execution**: Always verify Docker availability (`docker info`), then run:
+  ```powershell
+  .\tests\run_tests.ps1
+  ```
+- **Test-Driven Bugfixing (TDD Cycle)**:
+  1. **Reproduce First**: Add or update a scenario in `tests/scenarios/` that reproduces the bug.
+  2. **Confirm Failure**: Run `.\tests\run_tests.ps1` to ensure the test fails as expected.
+  3. **Implement Fix**: Modify the blueprint or logic.
+  4. **Verify Green**: Run `.\tests\run_tests.ps1` to ensure all existing and new tests pass.
 
 ---
 
-## 5. Continuous Skill Maintenance
+## 8. Git Commit Rules (Focus on the "WHY")
 
-The skills located in `.agents/skills/` are persistent knowledge bases for autonomous tasks:
-- **Mandatory Updates**: Whenever an architecture, blueprint input, integration entity, API, or automation logic changes, the relevant skill(s) **must be updated immediately** in the same changeset.
-- **Token Efficiency**: Refine skill instructions continuously to keep agent interactions token-efficient and structured.
+Commit messages must explain **WHY** a change was made rather than merely describing what was changed:
+- **Language**: English only.
+- **Format**: Use Conventional Commits (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`).
+- **Context & Motivation**: State the problem solved, root cause, or architectural rationale.
+- **Examples**:
+  - *Good*: `fix(wallbox): defer EV charging to cheap grid hours in winter when solar forecast cannot meet demand`
+  - *Bad*: `update goe_pv_surplus_enabled template in blueprint`
 
 ---
 
-## 6. Testing & Bugfixing Workflow (TDD)
+## 9. Continuous Skill Maintenance
 
-1. **Reproduce First**: Before modifying a Blueprint to fix a bug, create or update a test scenario in `tests/scenarios/` that reproduces the defect.
-2. **Confirm Failure**: Run `.\tests\run_tests.ps1` to confirm the test fails.
-3. **Implement Fix**: Modify the Blueprint, ensuring all existing and new tests pass inside Docker.
+The persistent skill instruction files under `.agents/skills/` are the knowledge base for autonomous execution:
+- **Mandatory Synchronization**: Whenever an architecture, blueprint input, helper entity, integration API, or control flow changes, update the relevant `.agents/skills/*/SKILL.md` in the exact same changeset.
+- **Token Efficiency**: Keep skill files concise, focused, structured, and actionable.
