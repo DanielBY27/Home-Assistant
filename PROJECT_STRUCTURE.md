@@ -33,12 +33,16 @@ Home-Assistant/
 │   └── sensors/           # Template helpers and virtual sensors
 │
 ├── .mcp/                  # Model Context Protocol (MCP) servers
-│   └── google_workspace/  # Google Drive & Sheets MCP server
-│       ├── Dockerfile     # Container definition for standalone MCP server
-│       ├── requirements.txt
-│       ├── pyproject.toml
-│       ├── README.md
-│       └── src/           # Implementation package (auth, drive, sheets, cli)
+│   ├── google_workspace/  # Google Drive & Sheets MCP server
+│   │   ├── Dockerfile     # Container definition for standalone MCP server
+│   │   ├── requirements.txt
+│   │   ├── pyproject.toml
+│   │   ├── README.md
+│   │   └── src/           # Implementation package (auth, drive, sheets, cli)
+│   └── memory/            # Persistent Knowledge Graph MCP server
+│       ├── Dockerfile     # Container definition based on mcp/memory
+│       ├── README.md      # Documentation and usage guide
+│       └── data/          # Persistent knowledge graph storage (memory.json)
 │
 ├── tools/                 # Operational and maintenance scripts
 │   ├── ha_system_health.py    # Health audit script

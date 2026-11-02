@@ -13,6 +13,7 @@ Apply these instructions in **EVERY** chat session in this workspace without bei
 - **Chat Responses**: All conversational responses, explanations, and questions to the user **must be in German (Deutsch)**.
 - **Markdown Links**: Always use relative markdown links (e.g., `./` or `../`), never absolute local paths (`file:///...` or `C:/...`).
 - **README Maintenance**: Keep the root `README.md` and relevant subfolder READMEs in sync whenever blueprints, inputs, sensors, or automation architectures are modified or added.
+- **Knowledge Graph First & Sync**: Always query the persistent Knowledge Graph (`search_nodes`, `open_nodes`) *before* reading extensive directories or YAML files. Whenever a file is added, modified, or deleted in the Git repository, update the Knowledge Graph (`create_entities`, `create_relations`, `add_observations`, `delete_entities`) to maintain accurate context.
 
 ### Mandatory Skill Catalog (`.agents/skills/`)
 Before performing tasks in specific domains, review and apply the corresponding persistent skill instructions from `.agents/skills/*/SKILL.md`:
@@ -180,3 +181,41 @@ Commit messages must explain **WHY** a change was made rather than merely descri
 The persistent skill instruction files under `.agents/skills/` are the knowledge base for autonomous execution:
 - **Mandatory Synchronization**: Whenever an architecture, blueprint input, helper entity, integration API, or control flow changes, update the relevant `.agents/skills/*/SKILL.md` in the exact same changeset.
 - **Token Efficiency**: Keep skill files concise, focused, structured, and actionable.
+
+---
+
+## 10. Persistent Knowledge Graph Management (MCP Server Memory)
+
+A persistent knowledge graph MCP server (`mcp/memory`) runs containerized via Docker and stores the project knowledge in `.mcp/memory/data/memory.json`.
+
+### 1. Pre-Read / Knowledge-Graph-First Workflow
+- **Consult Knowledge Graph First**: Before reading extensive directories, large YAML bundles, or exploring unknown components from scratch, query the knowledge graph (`search_nodes`, `open_nodes`, or `read_graph`).
+- Use the knowledge graph to quickly determine component roles, entity IDs, relationships, blueprint inputs, and architectural constraints with minimal token consumption.
+
+### 2. Mandatory Synchronization on File Changes & Git Updates
+- **Continuous Graph Updates**: Whenever any file is added, modified, or removed in the Git repository (e.g. blueprints, dashboards, sensors, tools, test scenarios, or skills):
+  - Record or update corresponding entities (`create_entities`, `add_observations`).
+  - Capture or update interactions and dependencies (`create_relations`).
+  - Remove deprecated components (`delete_entities`, `delete_relations`).
+- **Standard Knowledge Block**:
+  - Always maintain semantic accuracy: entity names should match canonical paths or entity IDs (e.g., `blueprints/automation/emhass_basic.yaml`, `sensor.p_deferrable0`, `dashboards/kiosk.yaml`).
+  - Observations must summarize purpose, key triggers/inputs, hardware associations, and constraints.
+
+### 3. Knowledge Graph Entity Schema
+- **Entity Types**:
+  - `Blueprint`: Automation blueprints (e.g. `emhass_basic.yaml`, `room_control.yaml`).
+  - `Dashboard`: Lovelace dashboard configs (e.g. `dashboards/kiosk.yaml`).
+  - `Skill`: Persistent agent skills (`.agents/skills/*/SKILL.md`).
+  - `Hardware`: Physical hardware devices (Kostal Plenticore, BYD Battery, go-e Charger, smart plugs).
+  - `Service`: Core services and integrations (EMHASS, Solcast, Modbus TCP).
+  - `Helper`: State and JSON helpers (`input_text.*_emhass_json`, `input_select.*_emhass_status`).
+  - `Sensor`: Power, energy, and deferrable sensors (`sensor.p_deferrable*`, `sensor.scb_dc1_power`).
+  - `Tool`: Operational scripts (`tools/ha_system_health.py`, `tools/sync_solcast_from_ha.ps1`).
+  - `Documentation`: Repository guides (`README.md`, `PROJECT_STRUCTURE.md`, `AGENTS.md`).
+- **Standard Relation Types**:
+  - `CONTROLS`: Automation/Blueprint controls hardware or entity state.
+  - `MONITORS`: Observes sensor data, power readings, or device status.
+  - `PROVIDES_DATA_TO`: Supplies forecast, plan, or telemetry data.
+  - `DISPATCHES_TO`: Initiates REST, Modbus, or API commands.
+  - `DEPENDS_ON`: Requires specific sensors, helpers, or packages.
+  - `DOCUMENTED_IN`: Connects components to relevant README or documentation files.
