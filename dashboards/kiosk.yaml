@@ -1883,6 +1883,7 @@ button_card_templates:
                 ];
 
             const executeOption = (selectedOpt) => {
+              if (selectedOpt === 'wait' || selectedOpt === 'running') return;
               hass.callService('input_select', 'select_option', {
                 entity_id: statusEntityId,
                 option: selectedOpt
@@ -1892,47 +1893,50 @@ button_card_templates:
 
             optionsList.forEach((item) => {
               const isActive = curState === item.opt;
+              const isReadOnly = item.opt === 'wait' || item.opt === 'running';
               const btn = document.createElement('button');
               const activeBorder = item.isForce ? '#f44336' : 'var(--primary-color, #03a9f4)';
               const activeBg = isActive
                 ? 'rgba(3, 169, 244, 0.22)'
                 : (item.isForce ? 'rgba(244, 67, 54, 0.08)' : 'var(--secondary-background-color, rgba(128,128,128,0.1))');
-              btn.style.cssText = `display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:14px;border:${isActive ? '2px solid ' + activeBorder : '1px solid var(--divider-color, rgba(128,128,128,0.25))'};background:${activeBg};color:var(--primary-text-color);font-size:13px;font-weight:600;cursor:pointer;text-align:left;`;
+              btn.style.cssText = `display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:14px;border:${isActive ? '2px solid ' + activeBorder : '1px solid var(--divider-color, rgba(128,128,128,0.25))'};background:${activeBg};color:var(--primary-text-color);font-size:13px;font-weight:600;cursor:${isReadOnly ? 'default' : 'pointer'};text-align:left;`;
               btn.innerHTML = `
                 <ha-icon icon="${item.icon}" style="--mdc-icon-size:20px;color:${item.isForce ? '#ff9800' : (isActive ? 'var(--primary-color, #03a9f4)' : 'var(--secondary-text-color)')};"></ha-icon>
                 <span>${item.label}</span>
               `;
-              btn.addEventListener('click', () => {
-                if (item.isForce && (isExpensive || isNearMax || price > minPrice + 0.02)) {
-                  warnBox.style.display = 'flex';
-                  warnBox.innerHTML = `
-                    <div style="display:flex;align-items:flex-start;gap:10px;">
-                      <ha-icon icon="mdi:alert-octagon" style="color:#f44336;--mdc-icon-size:26px;flex-shrink:0;"></ha-icon>
-                      <div style="font-size:13px;line-height:1.4;">
-                        <strong style="color:#f44336;font-size:14px;display:block;margin-bottom:4px;">
-                          Preiswarnung vor Force-Start (${item.label})
-                        </strong>
-                        Der aktuelle Tibber-Preis liegt bei <strong>${(price * 100).toFixed(1)} ct/kWh</strong>
-                        (Tages-Minimum: ${(minPrice * 100).toFixed(1)} ct/kWh, Maximum: ${(maxPrice * 100).toFixed(1)} ct/kWh).
-                        ${isExpensive ? '<strong>Der Strompreis befindet sich aktuell in der Hochpreisphase!</strong> ' : ''}
-                        Möchtest du <strong>${title}</strong> trotzdem sofort im Force-Modus starten statt auf das günstigste EMHASS-Zeitfenster zu warten?
+              if (!isReadOnly) {
+                btn.addEventListener('click', () => {
+                  if (item.isForce && (isExpensive || isNearMax || price > minPrice + 0.02)) {
+                    warnBox.style.display = 'flex';
+                    warnBox.innerHTML = `
+                      <div style="display:flex;align-items:flex-start;gap:10px;">
+                        <ha-icon icon="mdi:alert-octagon" style="color:#f44336;--mdc-icon-size:26px;flex-shrink:0;"></ha-icon>
+                        <div style="font-size:13px;line-height:1.4;">
+                          <strong style="color:#f44336;font-size:14px;display:block;margin-bottom:4px;">
+                            Preiswarnung vor Force-Start (${item.label})
+                          </strong>
+                          Der aktuelle Tibber-Preis liegt bei <strong>${(price * 100).toFixed(1)} ct/kWh</strong>
+                          (Tages-Minimum: ${(minPrice * 100).toFixed(1)} ct/kWh, Maximum: ${(maxPrice * 100).toFixed(1)} ct/kWh).
+                          ${isExpensive ? '<strong>Der Strompreis befindet sich aktuell in der Hochpreisphase!</strong> ' : ''}
+                          Möchtest du <strong>${title}</strong> trotzdem sofort im Force-Modus starten statt auf das günstigste EMHASS-Zeitfenster zu warten?
+                        </div>
                       </div>
-                    </div>
-                    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;">
-                      <button id="kiosk-warn-cancel" style="padding:8px 16px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font-weight:600;cursor:pointer;">Abbrechen (EMHASS nutzen)</button>
-                      <button id="kiosk-warn-confirm" style="padding:8px 16px;border-radius:10px;border:none;background:#f44336;color:#ffffff;font-weight:700;cursor:pointer;">Trotzdem Force starten</button>
-                    </div>
-                  `;
-                  warnBox.querySelector('#kiosk-warn-cancel').addEventListener('click', () => {
-                    warnBox.style.display = 'none';
-                  });
-                  warnBox.querySelector('#kiosk-warn-confirm').addEventListener('click', () => {
+                      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;">
+                        <button id="kiosk-warn-cancel" style="padding:8px 16px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font-weight:600;cursor:pointer;">Abbrechen (EMHASS nutzen)</button>
+                        <button id="kiosk-warn-confirm" style="padding:8px 16px;border-radius:10px;border:none;background:#f44336;color:#ffffff;font-weight:700;cursor:pointer;">Trotzdem Force starten</button>
+                      </div>
+                    `;
+                    warnBox.querySelector('#kiosk-warn-cancel').addEventListener('click', () => {
+                      warnBox.style.display = 'none';
+                    });
+                    warnBox.querySelector('#kiosk-warn-confirm').addEventListener('click', () => {
+                      executeOption(item.opt);
+                    });
+                  } else {
                     executeOption(item.opt);
-                  });
-                } else {
-                  executeOption(item.opt);
-                }
-              });
+                  }
+                });
+              }
               btnGrid.appendChild(btn);
             });
             content.appendChild(btnGrid);
