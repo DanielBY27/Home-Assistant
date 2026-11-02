@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from tools.google.auth import get_services
+from google_workspace.auth import get_services
 
 SPREADSHEET_ID = "1Iq5dkjayb4yvALm_uNDdIcQKYLmsaXzeTYg05pACqgQ"
 

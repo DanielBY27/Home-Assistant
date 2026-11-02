@@ -4,7 +4,7 @@ import io
 from typing import Any, Dict, List, Optional
 
 from googleapiclient.http import MediaInMemoryUpload
-from tools.google.auth import get_services
+from google_workspace.auth import get_services
 
 
 class GoogleDriveSheetsManager:

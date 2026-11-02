@@ -3,8 +3,8 @@
 import argparse
 import json
 import sys
-from tools.google.auth import get_credentials_dir, run_oauth_flow
-from tools.google.drive_sheets import GoogleDriveSheetsManager
+from google_workspace.auth import get_credentials_dir, run_oauth_flow
+from google_workspace.drive_sheets import GoogleDriveSheetsManager
 
 
 def cmd_auth(args):
@@ -82,7 +82,7 @@ def cmd_delete_file(args):
 
 def cmd_sync_solcast(args):
     """Synchronizes CSV data into Google Sheets (Import + Auswertung)."""
-    from tools.google.solcast_sync import sync_solcast_data
+    from google_workspace.solcast_sync import sync_solcast_data
 
     content = ""
     if args.csv_file:
@@ -110,7 +110,7 @@ def cmd_sync_solcast(args):
 
 def cmd_get_pivot(args):
     """Reads damp factors from Pivot-Tabelle 1."""
-    from tools.google.solcast_sync import get_pivot_damp_factors
+    from google_workspace.solcast_sync import get_pivot_damp_factors
 
     try:
         res = get_pivot_damp_factors(month_number=args.month)

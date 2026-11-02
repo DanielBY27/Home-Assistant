@@ -3,13 +3,13 @@
 from unittest.mock import MagicMock, patch
 import pytest
 
-from tools.google.auth import get_credentials, find_service_account_file, find_client_secret_file
-from tools.google.drive_sheets import GoogleDriveSheetsManager
+from google_workspace.auth import get_credentials, find_service_account_file, find_client_secret_file
+from google_workspace.drive_sheets import GoogleDriveSheetsManager
 
 
 def test_auth_missing_credentials_raises_error(tmp_path):
     """Test that missing credentials raise FileNotFoundError with helpful message."""
-    with patch("tools.google.auth.get_credentials_dir", return_value=tmp_path):
+    with patch("google_workspace.auth.get_credentials_dir", return_value=tmp_path):
         with pytest.raises(FileNotFoundError) as exc_info:
             get_credentials()
         assert "Keine gültigen Google-Zugangsdaten gefunden" in str(exc_info.value)
@@ -103,7 +103,7 @@ def test_create_and_delete_file_mock():
 
 def test_parse_csv_content():
     """Test parsing CSV with semicolons and skipping header."""
-    from tools.google.solcast_sync import parse_csv_content
+    from google_workspace.solcast_sync import parse_csv_content
 
     raw_csv = """Datum; Zeit; Solcast_kWh; PV1_Total
 2026-10-10; 17:59; 2,61; 0,3
@@ -118,7 +118,7 @@ def test_parse_csv_content():
 
 def test_sync_solcast_data_mock():
     """Test syncing solcast rows to Google Sheets."""
-    from tools.google.solcast_sync import sync_solcast_data
+    from google_workspace.solcast_sync import sync_solcast_data
 
     mock_sheets = MagicMock()
     mock_values = mock_sheets.spreadsheets().values()
@@ -129,7 +129,7 @@ def test_sync_solcast_data_mock():
 
     raw_csv = "2026-10-10; 17:59; 2,61; 0,3; 0,4; 0,0; 4,89; 253,77; False; partlycloudy; 13,6; 0,4; 1,0\n"
 
-    with patch("tools.google.solcast_sync.get_services", return_value=(MagicMock(), mock_sheets)):
+    with patch("google_workspace.solcast_sync.get_services", return_value=(MagicMock(), mock_sheets)):
         res = sync_solcast_data(raw_csv)
 
     assert res["status"] == "success"

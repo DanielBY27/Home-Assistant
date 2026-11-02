@@ -26,7 +26,7 @@ $csvData | Out-File -FilePath $tempCsv -Encoding utf8
 
 try {
     Write-Host "2. Synchronisiere Daten nach Google Sheets ('Import' & 'Auswertung')..." -ForegroundColor Cyan
-    docker run --rm -v "${PWD}:/app" -e PYTHONPATH=/app -w /app home-assistant-tests python -m tools.google.cli sync-solcast --csv-file $tempCsv
+    docker run --rm -v "${PWD}:/app" -e PYTHONPATH=/app/.mcp/google_workspace/src:/app -w /app home-assistant-tests python -m google_workspace.cli sync-solcast --csv-file $tempCsv
     if ($LASTEXITCODE -ne 0) {
         Write-Error "Fehler bei der Google Sheets Synchronisation."
         exit $LASTEXITCODE
@@ -37,7 +37,7 @@ try {
     Write-Host "Datei auf Home Assistant erfolgreich geleert." -ForegroundColor Green
 
     Write-Host "`n4. Lese aktuelle Dämpfungsfaktoren aus 'Pivot-Tabelle 1'..." -ForegroundColor Cyan
-    docker run --rm -v "${PWD}:/app" -e PYTHONPATH=/app -w /app home-assistant-tests python -m tools.google.cli get-pivot
+    docker run --rm -v "${PWD}:/app" -e PYTHONPATH=/app/.mcp/google_workspace/src:/app -w /app home-assistant-tests python -m google_workspace.cli get-pivot
 } finally {
     if (Test-Path $tempCsv) {
         Remove-Item -Force $tempCsv -ErrorAction SilentlyContinue

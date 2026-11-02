@@ -17,7 +17,7 @@ powershell -File tools/sync_solcast_from_ha.ps1
 This script automatically:
 1. Reads `/config/solcast_data_logger.csv` from Home Assistant via SSH (`homeassistant`).
 2. If empty, exits immediately.
-3. Appends new rows to Google Sheet `1Iq5dkjayb4yvALm_uNDdIcQKYLmsaXzeTYg05pACqgQ` (tab `Import`) via Docker Google API.
+3. Appends new rows to Google Sheet `1Iq5dkjayb4yvALm_uNDdIcQKYLmsaXzeTYg05pACqgQ` (tab `Import`) via Docker Google API (implemented in `.mcp/google_workspace`).
 4. Expands formulas in tab `Auswertung` to match the new row count.
 5. Clears `/config/solcast_data_logger.csv` on Home Assistant (`sudo truncate -s 0 ...`).
 6. Fetches and outputs the latest damp factors for the active month from `Pivot-Tabelle 1`.

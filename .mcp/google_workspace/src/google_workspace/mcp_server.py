@@ -3,7 +3,7 @@
 import json
 from typing import Any, List, Optional
 from mcp.server.mcpserver import MCPServer
-from tools.google.drive_sheets import GoogleDriveSheetsManager
+from google_workspace.drive_sheets import GoogleDriveSheetsManager
 
 server = MCPServer("google-workspace-local")
 

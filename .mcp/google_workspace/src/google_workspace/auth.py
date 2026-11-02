@@ -20,11 +20,15 @@ SCOPES = [
 
 def get_base_dir() -> Path:
     """Returns the base project directory."""
-    # Try current directory first, or parent of tools
     cwd = Path.cwd()
     if (cwd / "credentials").exists() or (cwd / "tests").exists():
         return cwd
-    return Path(__file__).resolve().parent.parent.parent
+    # Traverse parents to find project root (containing credentials, tests, or .git)
+    current = Path(__file__).resolve().parent
+    for parent in [current] + list(current.parents):
+        if (parent / "credentials").exists() or (parent / "tests").exists() or (parent / ".git").exists():
+            return parent
+    return Path(__file__).resolve().parents[3]
 
 
 def get_credentials_dir() -> Path:
@@ -113,7 +117,7 @@ def get_credentials():
 
     # No valid credentials found
     client_secret_file = find_client_secret_file()
-    hint_client = f"\n- OAuth Client Secret found at {client_secret_file.name}. Run 'python -m tools.google.cli auth' to authorize." if client_secret_file else ""
+    hint_client = f"\n- OAuth Client Secret found at {client_secret_file.name}. Run 'python -m google_workspace.cli auth' to authorize." if client_secret_file else ""
 
     raise FileNotFoundError(
         f"Keine gültigen Google-Zugangsdaten gefunden!\n"

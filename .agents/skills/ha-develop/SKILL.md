@@ -21,7 +21,8 @@ This repository serves as the single source of truth for all Home Assistant cust
 | `examples/sensors/` | Custom template sensors and trigger calculation configurations. |
 | `dashboards/` | Lovelace YAML dashboard configurations and custom view cards. |
 | `tests/` | Unit tests (`test_emhass_basic.py`, `test_multi_load.py`), scenarios (`tests/scenarios/`), and mocks. |
-| `tools/` | Automated utility scripts executed via SSH (e.g. `ha_system_health.py`). |
+| `.mcp/` | Model Context Protocol (MCP) server packages (e.g. `google_workspace`). |
+| `tools/` | Automated utility scripts and local runners (e.g. `ha_system_health.py`, `run_google.ps1`, `sync_solcast_from_ha.ps1`). |
 | `.agents/skills/` | Agent skills for automated, token-efficient workflows. |
 
 ---

@@ -28,9 +28,9 @@ if (-not $imageCheck) {
 
 if ($CommandArgs -contains "auth") {
     Write-Host "Starte interaktiven Auth-Modus mit Portweiterleitung 8080..." -ForegroundColor Yellow
-    docker run --rm -it -p 8080:8080 -v "${PWD}:/app" -w /app home-assistant-tests python -m tools.google.cli $CommandArgs
+    docker run --rm -it -p 8080:8080 -v "${PWD}:/app" -e PYTHONPATH=/app/.mcp/google_workspace/src:/app -w /app home-assistant-tests python -m google_workspace.cli $CommandArgs
 } else {
-    docker run --rm -v "${PWD}:/app" -w /app home-assistant-tests python -m tools.google.cli $CommandArgs
+    docker run --rm -v "${PWD}:/app" -e PYTHONPATH=/app/.mcp/google_workspace/src:/app -w /app home-assistant-tests python -m google_workspace.cli $CommandArgs
 }
 
 exit $LASTEXITCODE

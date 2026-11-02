@@ -32,6 +32,20 @@ Home-Assistant/
 │   ├── blueprints/        # Yaml instantiations of the blueprints
 │   └── sensors/           # Template helpers and virtual sensors
 │
+├── .mcp/                  # Model Context Protocol (MCP) servers
+│   └── google_workspace/  # Google Drive & Sheets MCP server
+│       ├── Dockerfile     # Container definition for standalone MCP server
+│       ├── requirements.txt
+│       ├── pyproject.toml
+│       ├── README.md
+│       └── src/           # Implementation package (auth, drive, sheets, cli)
+│
+├── tools/                 # Operational and maintenance scripts
+│   ├── ha_system_health.py    # Health audit script
+│   ├── run_google.ps1         # Runner for Google Workspace tools
+│   ├── run_system_health.ps1  # Health check runner
+│   └── sync_solcast_from_ha.ps1 # Solcast forecast sync script
+│
 └── tests/                 # Local test infrastructure (python-based)
     ├── Dockerfile         # Python environment for running tests
     ├── run_tests.ps1      # PowerShell runner script using Docker
