@@ -23,6 +23,11 @@ triggers:
       seconds: 5
   - trigger: state
     entity_id:
+      - sensor.p_batt_forecast
+    for:
+      seconds: 5
+  - trigger: state
+    entity_id:
       - sensor.scb_battery_soc
     for:
       seconds: 5
@@ -62,32 +67,44 @@ actions:
       pv_forecast_24h: "{{ (state_attr('sensor.p_pv_forecast', 'forecasts') | default([], true) | map(attribute='p_pv_forecast') | map('float', 0.0) | sum) * 0.25 }}"
       load_forecast_24h: "{{ (state_attr('sensor.p_load_forecast', 'forecasts') | default([], true) | map(attribute='p_load_forecast') | map('float', 0.0) | sum) * 0.25 }}"
 
-      # EMHASS planned target battery SoC (sensor.soc_batt_forecast):
+      # EMHASS plan entities and validity check
+      p_batt_forecast: "{{ states('sensor.p_batt_forecast') | float(0.0) }}"
       emhass_target_soc: "{{ states('sensor.soc_batt_forecast') | float(current_soc) }}"
+      is_emhass_valid: >-
+        {{ states('sensor.soc_batt_forecast') not in ['unknown', 'unavailable', 'None', ''] and
+           states('sensor.p_batt_forecast') not in ['unknown', 'unavailable', 'None', ''] }}
 
   # Compute derived condition in a separate variables step to ensure inputs are resolved
   - variables:
-      # Battery recovery hysteresis:
-      # When battery drops to <= 10%, it must recover above 20% before it may discharge to 10% again.
-      is_battery_recovering: >-
-        {{ current_soc <= 10 or (current_min_setting >= 20 and current_soc <= 20) }}
-      base_min_soc: >-
-        {{ 20 if (current_soc <= 10 or (current_min_setting >= 20 and current_soc <= 20)) else 10 }}
-
-      # Lower bound (SoC %) down to which the battery may discharge into the car when PV forecast is sufficient:
-      wallbox_allowed_min_soc: >-
-        {{ 20 if (current_soc <= 10 or (current_min_setting >= 20 and current_soc <= 20)) else 10 }}
+      # Hardware floor is strictly 10%
+      base_min_soc: 10
+      wallbox_allowed_min_soc: 10
 
       # In PV surplus mode: allow battery buffering only if real PV generation AND forecast are both sufficient
       has_enough_pv: >-
         {{ pv_power >= min_pv_power_threshold and
            solcast_remaining_today >= min_remaining_pv_kwh }}
 
-      # EMHASS planned target battery SoC:
-      # Clamped between base_min_soc and 90%, rounded up to 5% increments
-      emhass_calc_soc: >-
-        {% set b_min = 20 if (current_soc <= 10 or (current_min_setting >= 20 and current_soc <= 20)) else 10 %}
-        {{ [b_min, [((emhass_target_soc / 5) | round(0, 'ceil') * 5) | int(b_min), 90] | min] | max }}
+      # Target SoC for active EMHASS grid charging (rounded up to 5%, clamped to 10-90%):
+      emhass_grid_charge_soc: >-
+        {% set target_rounded = ((emhass_target_soc / 5) | round(0, 'ceil') * 5) | int(10) %}
+        {{ [10, [target_rounded, 90] | min] | max }}
+
+      # EMHASS planned hold logic:
+      # When -50 <= p_batt_forecast <= 50, EMHASS wants the battery to hold capacity (e.g. for cheap night hours).
+      # In hold mode, raise min_soc up to emhass_target_soc (capped at current_soc so inverter is never locked).
+      emhass_wants_hold: >-
+        {{ is_emhass_valid and (p_batt_forecast >= -50 and p_batt_forecast <= 50) }}
+
+      emhass_hold_soc: >-
+        {% set hold_raw = [emhass_target_soc, current_soc] | min %}
+        {% set hold_rounded = ((hold_raw / 5) | round(0, 'floor') * 5) | int(10) %}
+        {{ [10, [hold_rounded, 90] | min] | max }}
+
+      # Normal target SoC (Default branch):
+      # Hold battery when EMHASS plans hold, otherwise allow full discharge/solar buffering down to 10%
+      target_normal_soc: >-
+        {{ emhass_hold_soc if emhass_wants_hold else 10 }}
 
   - choose:
       # Case 1: EMHASS grid charging active for home battery
@@ -98,11 +115,15 @@ actions:
               - running
               - force
         sequence:
-          - action: number.set_value
-            target:
-              entity_id: number.scb_battery_min_soc
-            data:
-              value: "{{ emhass_calc_soc }}"
+          - if:
+              - condition: template
+                value_template: "{{ current_min_setting != emhass_grid_charge_soc }}"
+            then:
+              - action: number.set_value
+                target:
+                  entity_id: number.scb_battery_min_soc
+                data:
+                  value: "{{ emhass_grid_charge_soc }}"
 
       # Case 2: EV charging at Wallbox
       - conditions:
@@ -130,48 +151,71 @@ actions:
                           - condition: template
                             value_template: "{{ has_enough_pv }}"
                         sequence:
+                          - if:
+                              - condition: template
+                                value_template: "{{ current_min_setting != wallbox_allowed_min_soc }}"
+                            then:
+                              - action: number.set_value
+                                target:
+                                  entity_id: number.scb_battery_min_soc
+                                data:
+                                  value: "{{ wallbox_allowed_min_soc }}"
+                    default:
+                      - variables:
+                          protect_soc: >-
+                            {% set rounded_current = ((current_soc / 5) | round(0, 'ceil') * 5) | int(10) %}
+                            {{ [10, [rounded_current, 90] | min] | max }}
+                      - if:
+                          - condition: template
+                            value_template: "{{ current_min_setting != protect_soc }}"
+                        then:
                           - action: number.set_value
                             target:
                               entity_id: number.scb_battery_min_soc
                             data:
-                              value: "{{ wallbox_allowed_min_soc }}"
-                    default:
-                      - variables:
-                          protect_soc: >-
-                            {% set rounded_current = ((current_soc / 5) | round(0, 'ceil') * 5) | int(base_min_soc) %}
-                            {{ [base_min_soc, [rounded_current, 90] | min] | max }}
+                              value: "{{ protect_soc }}"
+
+              # Case 2b: EMHASS Scheduled Charging / Grid Mode (lmo != 4)
+              # Prevent home battery from discharging into the car during grid EV charging
+              - conditions:
+                  - condition: template
+                    value_template: "{{ not is_surplus_mode }}"
+                sequence:
+                  - variables:
+                      protect_soc: >-
+                        {% set rounded_current = ((current_soc / 5) | round(0, 'ceil') * 5) | int(10) %}
+                        {{ [10, [rounded_current, 90] | min] | max }}
+                  - if:
+                      - condition: template
+                        value_template: "{{ current_min_setting != protect_soc }}"
+                    then:
                       - action: number.set_value
                         target:
                           entity_id: number.scb_battery_min_soc
                         data:
                           value: "{{ protect_soc }}"
 
-              # Case 2b: EMHASS Scheduled Charging / Grid Mode (lmo != 4)
-              # Align with EMHASS cost-optimized schedule:
-              # Set min_soc to the forecasted target SoC so the battery is not drained into the car
-              # when EMHASS planned grid charging or battery reservation for peak hours.
-              - conditions:
-                  - condition: template
-                    value_template: "{{ not is_surplus_mode }}"
-                sequence:
-                  - action: number.set_value
-                    target:
-                      entity_id: number.scb_battery_min_soc
-                    data:
-                      value: "{{ emhass_calc_soc }}"
-
-    # Default (neither grid charging nor Wallbox active): reset to base value (10% or 20% if recovering)
+    # Default (neither grid charging nor Wallbox active):
+    # Follow EMHASS plan (hold during hold windows, discharge/charge naturally otherwise)
     default:
-      - action: number.set_value
-        target:
-          entity_id: number.scb_battery_min_soc
-        data:
-          value: "{{ base_min_soc }}"
+      - if:
+          - condition: template
+            value_template: "{{ current_min_setting != target_normal_soc }}"
+        then:
+          - action: number.set_value
+            target:
+              entity_id: number.scb_battery_min_soc
+            data:
+              value: "{{ target_normal_soc }}"
 
-  # Always ensure Kostal usage mode is set to None
-  - action: select.select_option
-    target:
-      entity_id: select.battery_charging_usage_mode
-    data:
-      option: "None"
+  # Always ensure Kostal usage mode is set to None (only if needed to reduce Modbus traffic)
+  - if:
+      - condition: template
+        value_template: "{{ not is_state('select.battery_charging_usage_mode', 'None') }}"
+    then:
+      - action: select.select_option
+        target:
+          entity_id: select.battery_charging_usage_mode
+        data:
+          option: "None"
 mode: restart

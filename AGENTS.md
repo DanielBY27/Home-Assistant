@@ -46,7 +46,7 @@ Before performing tasks in specific domains, review and apply the corresponding 
    - Battery: **BYD Battery Storage** (18 kWh capacity, managed dynamically via Modbus TCP).
    - Forecasts: **Solcast PV Forecast** integration.
    - **Crucial Solar Power Rule**: Real PV production is strictly `sensor.scb_dc1_power + sensor.scb_dc2_power`. **Never** use `sensor.scb_solar_power` (that entity includes battery discharge power!).
-   - **Battery Floor & Hysteresis**: Hardware floor is `10%`. Recovery hysteresis is `10% ↔ 20%`. Dynamic minimum SoC is controlled via `number.scb_battery_min_soc`.
+   - **Battery Floor & Dynamic Min SoC**: Hardware floor is strictly `10%` (20% recovery hysteresis removed to prevent forced grid import). Dynamic minimum SoC is controlled via `number.scb_battery_min_soc` in alignment with the EMHASS battery plan (holding residual capacity at night for expensive morning peaks).
 3. **Electric Vehicle Charging**:
    - Wallbox: **go-e Charger 11kW**.
    - Integration: `go-e APIv2 Connect` (HACS).
