@@ -1,5 +1,5 @@
 alias: Kostal min SoC Controller
-description: "Controls the minimum SoC of the Kostal inverter based on EMHASS targets and protects the home battery during Wallbox EV charging only when insufficient PV power or forecast is available."
+description: "Controls the minimum SoC of the Kostal inverter based on EMHASS targets and dynamic Tibber tariffs, protecting battery capacity during cheap tariff hours for upcoming peaks while allowing natural self-consumption in solar abundance and protecting the battery during Wallbox EV charging."
 triggers:
   - trigger: state
     entity_id:
@@ -33,6 +33,11 @@ triggers:
       seconds: 5
   - trigger: state
     entity_id:
+      - sensor.tibber27a_strompreis
+    for:
+      seconds: 5
+  - trigger: state
+    entity_id:
       - sensor.scb_dc1_power
       - sensor.scb_dc2_power
     for:
@@ -62,6 +67,11 @@ actions:
       # We must sum DC1 and DC2 directly to get actual solar production:
       pv_power: "{{ (states('sensor.scb_dc1_power') | float(0.0)) + (states('sensor.scb_dc2_power') | float(0.0)) }}"
 
+      # Tibber electricity prices (current, average, max of today/tomorrow)
+      tibber_price: "{{ states('sensor.tibber27a_strompreis') | float(0.0) }}"
+      tibber_avg_price: "{{ state_attr('sensor.tibber27a_strompreis', 'avg_price') | float(0.0) }}"
+      tibber_max_price: "{{ state_attr('sensor.tibber27a_strompreis', 'max_price') | float(0.0) }}"
+
       # Daily forecast values
       solcast_remaining_today: "{{ states('sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute') | float(0.0) }}"
       pv_forecast_24h: "{{ (state_attr('sensor.p_pv_forecast', 'forecasts') | default([], true) | map(attribute='p_pv_forecast') | map('float', 0.0) | sum) * 0.25 }}"
@@ -73,6 +83,8 @@ actions:
       is_emhass_valid: >-
         {{ states('sensor.soc_batt_forecast') not in ['unknown', 'unavailable', 'None', ''] and
            states('sensor.p_batt_forecast') not in ['unknown', 'unavailable', 'None', ''] }}
+      scheduled_soc_list: "{{ state_attr('sensor.soc_batt_forecast', 'battery_scheduled_soc') | default([], true) }}"
+      max_forecast_soc: "{{ (scheduled_soc_list | map('float', 0.0) | list | max) if (scheduled_soc_list | length > 0) else 0.0 }}"
 
   # Compute derived condition in a separate variables step to ensure inputs are resolved
   - variables:
@@ -85,26 +97,59 @@ actions:
         {{ pv_power >= min_pv_power_threshold and
            solcast_remaining_today >= min_remaining_pv_kwh }}
 
+      # Solar abundance safeguard:
+      # If battery is well-charged (>=60%), current PV is high (>=2500 W), remaining solar today is abundant (>=12 kWh),
+      # or EMHASS predicts battery will reach >=80% SoC anyway, we do NOT force grid import during cheap tariff hours.
+      has_solar_abundance: >-
+        {{ current_soc >= 60 or
+           pv_power >= 2500 or
+           solcast_remaining_today >= 12.0 or
+           max_forecast_soc >= 80.0 }}
+
+      # Economic safeguard for dynamic tariffs (Tibber):
+      # When current tariff is below daily average and a significantly higher peak exists later (>15% more expensive),
+      # prevent draining battery if solar is scarce.
+      is_cheap_tariff: >-
+        {{ tibber_price > 0 and tibber_avg_price > 0 and
+           tibber_price <= tibber_avg_price and
+           tibber_max_price > (tibber_price * 1.15) }}
+
+      protect_battery_for_peak: >-
+        {{ is_cheap_tariff and not has_solar_abundance }}
+
+      # Target SoC to protect current battery reserve for expensive peak hours (rounded to 5%, capped 10-90%)
+      tariff_protect_soc: >-
+        {% set rounded_current = ((current_soc / 5) | round(0) * 5) | int(10) %}
+        {{ [10, [rounded_current, 90] | min] | max }}
+
       # Target SoC for active EMHASS grid charging (rounded up to 5%, clamped to 10-90%):
       emhass_grid_charge_soc: >-
         {% set target_rounded = ((emhass_target_soc / 5) | round(0, 'ceil') * 5) | int(10) %}
         {{ [10, [target_rounded, 90] | min] | max }}
 
       # EMHASS planned hold logic:
-      # When -50 <= p_batt_forecast <= 50, EMHASS wants the battery to hold capacity (e.g. for cheap night hours).
+      # When p_batt_forecast <= 50 W, EMHASS does not plan any battery discharge (holding or charging).
       # In hold mode, raise min_soc up to emhass_target_soc (capped at current_soc so inverter is never locked).
       emhass_wants_hold: >-
-        {{ is_emhass_valid and (p_batt_forecast >= -50 and p_batt_forecast <= 50) }}
+        {{ is_emhass_valid and p_batt_forecast <= 50 }}
 
       emhass_hold_soc: >-
         {% set hold_raw = [emhass_target_soc, current_soc] | min %}
-        {% set hold_rounded = ((hold_raw / 5) | round(0, 'floor') * 5) | int(10) %}
+        {% set hold_rounded = ((hold_raw / 5) | round(0) * 5) | int(10) %}
         {{ [10, [hold_rounded, 90] | min] | max }}
 
       # Normal target SoC (Default branch):
-      # Hold battery when EMHASS plans hold, otherwise allow full discharge/solar buffering down to 10%
+      # 1. Economic safeguard: hold capacity when tariff is cheap and expensive peak ahead (unless solar abundance)
+      # 2. EMHASS plan: hold battery when EMHASS plans hold / charge
+      # 3. Otherwise allow natural discharge down to 10%
       target_normal_soc: >-
-        {{ emhass_hold_soc if emhass_wants_hold else 10 }}
+        {% if protect_battery_for_peak %}
+          {{ [tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else 10] | max }}
+        {% elif emhass_wants_hold %}
+          {{ emhass_hold_soc }}
+        {% else %}
+          10
+        {% endif %}
 
   - choose:
       # Case 1: EMHASS grid charging active for home battery
