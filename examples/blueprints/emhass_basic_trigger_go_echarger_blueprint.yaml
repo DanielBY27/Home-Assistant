@@ -1,8 +1,9 @@
 alias: EMHASS Deferrable Load Controller for go-echarger
 description: ""
 use_blueprint:
-  path: emhass_basic_trigger_go_echarger.yaml
+  path: emhass_basic_trigger.yaml
   input:
+    device_type: "go-e"
     trigger_strategy: "5"
     input_status: input_select.wallbox_emhass_status
     input_emhass: input_text.wallbox_emhass_json

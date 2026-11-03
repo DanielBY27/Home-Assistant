@@ -2,14 +2,14 @@ blueprint:
   name: EMHASS Deferrable Load Controller (v202610)
   description: |
     This blueprint manages the complete lifecycle of a **single deferrable load** for EMHASS.
-    It acts as the interface between your physical device (e.g., a switch) and the main `EMHASS Basic Automation`.
+    It acts as the interface between your physical device (e.g., a switch or go-eCharger) and the main `EMHASS Basic Automation`.
 
     You will need one automation based on this blueprint **for each** deferrable load you want to control.
 
     **Core Functions:**
-    * **State Management:** Controls an `input_select` helper to track the load's state (`done`, `wait`, `running`, `force`).
+    * **State Management:** Controls an `input_select` helper to track the load's state (`done`, `wait`, `running`, `force`, and for go-e: `surplus`, `force-6`..`force-16`).
     * **Configuration Output:** Generates the necessary JSON configuration in an `input_text` helper.
-    * **Device Control:** Starts and stops your physical device (e.g., `switch`, `input_number`) based on the EMHASS optimization plan.
+    * **Device Control:** Starts and stops your physical device (e.g., `switch`, `input_number`) or controls a go-eCharger EV wallbox based on the EMHASS optimization plan.
     * **Flexible Strategies:** Provides multiple strategies to define how a load is started (e.g., by EMHASS) and how it's marked as complete (e.g., by a power sensor).
 
     **Requirements:**
@@ -17,7 +17,7 @@ blueprint:
     * The `EMHASS Basic Automation` blueprint (emhass_basic.yaml) must be installed and configured.
     * For each load, you must create two Home Assistant Helpers:
         1.  An `input_text` helper (max 255 chars) for the JSON data.
-        2.  An `input_select` helper with the options: `done`, `wait`, `running`, `force`.
+        2.  An `input_select` helper with the options: `done`, `wait`, `running`, `force` (plus wallbox states if using go-e).
 
     **Setup:**
     After configuring this automation, you **must** add the `input_text` helper you created to the "List of EMHASS Deferrable Loads" input in your main `EMHASS Basic Automation`.
@@ -40,6 +40,18 @@ blueprint:
         Configures the core logic: Which entities are used for the status, when the charging process is set to 'wait', and when it is 'done'.
       collapsed: true
       input:
+        device_type:
+          name: Device Integration Mode
+          description: >
+            Select whether this automation manages a standard switchable appliance (e.g. Dishwasher, Boiler) or a go-eCharger EV wallbox.
+          default: "standard"
+          selector:
+            select:
+              options:
+                - label: "Standard Appliance (Switch / Number)"
+                  value: "standard"
+                - label: "go-eCharger EV Wallbox"
+                  value: "go-e"
         trigger_strategy:
           name: Control Strategy (Start- & Stop-Logic)
           description: |
@@ -204,6 +216,135 @@ blueprint:
           default: false
           selector:
             boolean:
+
+    # --- Go-echarger Inputs
+    go_e_trigger_config:
+      name: Go-echarger configuration
+      description: >
+        Configures the go-echarger logic for loads and the neede power.
+      collapsed: true
+      input:
+        goe_power_number_sensor:
+          name: go-eCharger Ampere Control (Number)
+          description: >
+            The 'number' entity used to set the charging current in Amperes (e.g., number.goe_123456_requested_current). This is typically 6-16A.
+          default: null
+          selector:
+            entity:
+              multiple: false
+              filter:
+                - integration: goecharger_api2
+                  domain: number
+                  device_class: current
+        goe_allow_charging_select:
+          name: go-eCharger Allow Charging (Select)
+          description: >
+            The 'select' entity that controls the charging state. Option '0' = Charge, Option '1' = Stop. (e.g., select.goe_123456_allow_charging).
+          default: null
+          selector:
+            entity:
+              multiple: false
+              filter:
+                - integration: goecharger_api2
+                  domain: select
+        goe_pluged_binary_sensor:
+          name: go-eCharger Car Plugged-in Sensor
+          description: >
+            The binary sensor that indicates if a car is plugged in (e.g., binary_sensor.goe_123456_car_0).
+          default: null
+          selector:
+            entity:
+              multiple: false
+              filter:
+                - integration: goecharger_api2
+                  domain: binary_sensor
+                  device_class: plug
+        goe_pv_surplus_enabled:
+          name: PV Surplus Enabled
+          description: >
+            A YAML formula to activate PV surplus. In the simplest case, you can use `true` or `false` (default),
+            or a formula like this one to activate it only during daylight saving time and during the day:
+            `{{ now().dst() is not none and now().dst().seconds > 0 and is_state('sun.sun', 'above_horizon') }}`
+          default: "false"
+          selector:
+            text:
+              multiline: true
+        goe_surplus_sensor:
+          name: go-eCharger PV Surplus Sensor
+          description: >
+            The sensor that indicates the PV surplus (e.g., switch.goe_123456_fup).
+          default: null
+          selector:
+            entity:
+              multiple: false
+              filter:
+                - integration: goecharger_api2
+                  domain: switch
+        goe_load_phase_sensor:
+          name: go-eCharger Load Phase Sensor
+          description: >
+            The sensor that indicates the load phase (e.g., select.goe_123456_psm). Option '0' = auto (default), Option '1' = 1 phase, Option '2' = 3 phases
+          default: null
+          selector:
+            entity:
+              multiple: false
+              filter:
+                - integration: goecharger_api2
+                  domain: select
+        goe_logic_mode:
+          name: Logic Mode (Select)
+          description: >
+            The 'select' entity that controls the charging mode (e.g., select.goe_123456_lmo). Option '3' = default, Option '4' = ECO and 5 = Next trip
+          default: null
+          selector:
+            entity:
+              multiple: false
+              filter:
+                - integration: goecharger_api2
+                  domain: select
+        goe_grid_single_entity:
+          name: Grid Power Entity
+          description: Entity with +/- values (positive = import, negative = export)
+          default: null
+          selector:
+            entity:
+              multiple: false
+              filter:
+                - domain: sensor
+                  device_class: power
+        goe_grid_consumption_entity:
+          name: Grid Consumption Entity
+          description: >
+            Grid consumption (always positive)
+          default: null
+          selector:
+            entity:
+              multiple: false
+              filter:
+                - domain: sensor
+                  device_class: power
+        goe_pv_entities:
+          name: PV Power Entities
+          description: >
+            One or more PV entities (required)
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: sensor
+                  device_class: power
+        goe_battery_entity:
+          name: Battery Power Entity
+          description: >
+            One battery entity (optional)
+          default: null
+          selector:
+            entity:
+              multiple: false
+              filter:
+                - domain: sensor
+                  device_class: power
 
     # --- EMHASS Deferrable Load
     grid_basic_deferrable_load_config:
@@ -402,6 +543,7 @@ variables:
   input_automation_logger_level: !input automation_logger_level
   input_automation_trace_count: !input automation_trace_count
   emhass_step: !input emhass_config_optimization_time_step
+  input_device_type: !input device_type
   input_allow_allways_to_done: !input allow_allways_to_done
   input_trigger_strategy: !input trigger_strategy
   input_trigger_sensor: !input input_trigger
@@ -431,24 +573,23 @@ variables:
   input_ho: !input operating_hours
   input_end_timesteps: !input end_timesteps
   input_end_timesteps_force_run: !input end_timesteps_force_run
-  force_states:
-    - force
-    - force-6
-    - force-10
-    - force-12
-    - force-14
-    - force-16
+  input_goe_power_number_sensor: !input goe_power_number_sensor
+  input_goe_allow_charging_select: !input goe_allow_charging_select
+  input_goe_pluged_binary_sensor: !input goe_pluged_binary_sensor
+  input_goe_pv_surplus_enabled: !input goe_pv_surplus_enabled
+  input_goe_surplus_sensor: !input goe_surplus_sensor
+  input_goe_load_phase_sensor: !input goe_load_phase_sensor
+  input_goe_logic_mode: !input goe_logic_mode
+  input_goe_grid_single_entity: !input goe_grid_single_entity
+  input_goe_grid_consumption_entity: !input goe_grid_consumption_entity
+  input_goe_pv_entities: !input goe_pv_entities
+  input_goe_battery_entity: !input goe_battery_entity
+  force_states: >
+    {{ ['force', 'force-6', 'force-10', 'force-12', 'force-14', 'force-16'] if (input_device_type | default('standard', true)) == 'go-e' else ['force'] }}
   surplus_states:
     - surplus
-  running_states:
-    - running
-    - surplus
-    - force
-    - force-6
-    - force-10
-    - force-12
-    - force-14
-    - force-16
+  running_states: >
+    {{ ['running', 'surplus'] + (['force', 'force-6', 'force-10', 'force-12', 'force-14', 'force-16'] if (input_device_type | default('standard', true)) == 'go-e' else ['force']) }}
 
   # Read in all currently available values and save it read-only in this variable
   snapshot: >
@@ -457,6 +598,7 @@ variables:
     {% set snapshot_base = {
       "current_time": now_dt | as_datetime | as_local | string,
       "automation_logger_level": input_automation_logger_level | default('info') | string | lower,
+      "device_type": input_device_type | default('standard', true) | string,
       "automation_po": input_po | int,
       "automation_ho": input_ho | float(0),
       "automation_st": input_st | int(0),
@@ -510,7 +652,32 @@ variables:
       "emhass_mp": status_json['mp'] | int(1),
       "emhass_pe": status_json['pe'] | int(0),
       "emhass_us": status_json['us'] | default('done') | string,
-      "emhass_ss": status_json['ss'] | int(0)
+      "emhass_ss": status_json['ss'] | int(0),
+      "goe_power_number_sensor_name": input_goe_power_number_sensor | string,
+      "goe_power_number_sensor_value": states(input_goe_power_number_sensor | default('', true) | string) | int(6) if input_goe_power_number_sensor else 6,
+      "goe_power_number_sensor_default": 6,
+      "goe_allow_charging_select_name": input_goe_allow_charging_select | string,
+      "goe_allow_charging_select_value": states(input_goe_allow_charging_select | default('', true) | string) | default('1') | string if input_goe_allow_charging_select else '1',
+      "goe_pluged_binary_sensor_name": input_goe_pluged_binary_sensor | string,
+      "goe_pluged_binary_sensor_value": is_state(input_goe_pluged_binary_sensor, 'on') if input_goe_pluged_binary_sensor else false,
+      "goe_pv_surplus_enabled": (input_goe_pv_surplus_enabled | default(false) | bool) if (input_device_type | default('standard', true)) == 'go-e' else false,
+      "goe_surplus_sensor_name": input_goe_surplus_sensor | string,
+      "goe_surplus_sensor_value": is_state(input_goe_surplus_sensor, 'on') if input_goe_surplus_sensor else false,
+      "goe_load_phase_sensor_name": input_goe_load_phase_sensor | string,
+      "goe_load_phase_sensor_value": states(input_goe_load_phase_sensor | default('', true) | string) | default('0') | string if input_goe_load_phase_sensor else '0',
+      "goe_logic_mode_select_name": input_goe_logic_mode | string,
+      "goe_logic_mode_select_value": states(input_goe_logic_mode | default('', true) | string) | default('3') | string if input_goe_logic_mode else '3',
+      "goe_grid_single_entity_name": input_goe_grid_single_entity | string,
+      "goe_grid_single_entity": states(input_goe_grid_single_entity | default('', true) | string) | float(0) if input_goe_grid_single_entity else 0,
+      "goe_grid_consumption_entity_name": input_goe_grid_consumption_entity | string,
+      "goe_grid_consumption_entity": states(input_goe_grid_consumption_entity | default('', true) | string) | float(0) if input_goe_grid_consumption_entity else 0,
+      "goe_pv_entities_name": input_goe_pv_entities,
+      "goe_pv_entities": (expand(input_goe_pv_entities) | map(attribute='state') | map('float', 0) | sum) if (input_goe_pv_entities | default([], true) | length > 0) else 0,
+      "goe_battery_entity_name": input_goe_battery_entity | string,
+      "goe_battery_entity": states(input_goe_battery_entity | default('', true) | string) | float(0) if input_goe_battery_entity else 0,
+      "goe_voltage": 230,
+      "goe_minimum_power": 4140,
+      "goe_force_enabled": (states(input_status_sensor | string) | default('done') | string) in force_states
     } %}
     {% set ns = namespace(count=0, count_done=0, count_open=0, count_open_work=0, power=0, power_done=0, power_done_min=0,
         power_done_max=0, power_open=0, power_open_min=0, power_open_max=0)
@@ -605,6 +772,11 @@ triggers:
       - unavailable
     for: "00:00:05"
     id: input_state_changed
+  - trigger: template
+    value_template: >
+      {% set s = '!input goe_pluged_binary_sensor' %}
+      {{ s != '' and s != 'none' and states(s) in ['on', 'off'] }}
+    id: goe_pluged_binary_sensor_state_changed
   - trigger: time_pattern
     hours: !input wait_times_hours
     minutes: !input wait_times_minutes
@@ -665,6 +837,11 @@ actions:
             new_mp = 0, new_pe = 0,
             new_us = 'none', new_ss = config.emhass_ss, new_running_sensors_delay = 0,
             notify_enabled = false, notify_message = '',
+            goe_power = config.goe_power_number_sensor_value,
+            goe_charging = config.goe_allow_charging_select_value,
+            goe_surplus = false,
+            goe_load_phase = "0",
+            goe_logic_mode = "3",
             automation_action = 'none', log_msg = []
         ) %}
 
@@ -757,7 +934,8 @@ actions:
               config.wait_sensor_value > config.wait_sensor_threshold and
               config.emhass_us == 'done' and
               config.automation_ho >= config.emhass_step_value_hour and
-              config.trigger_strategy_value in ['1', '3', '5']
+              config.trigger_strategy_value in ['1', '3', '5'] and
+              (config.device_type != 'go-e' or config.goe_pluged_binary_sensor_value == true)
           %}
             {% set res.log_msg = res.log_msg + ['Automation switched to state wait (1000)'] %}
             {% set res.automation_action = 'wait' %}
@@ -765,7 +943,8 @@ actions:
               automation_trigger_id == 'cron' and
               config.emhass_us == 'done' and
               config.automation_ho >= config.emhass_step_value_hour and
-              config.trigger_strategy_value in ['2', '4', '6']
+              config.trigger_strategy_value in ['2', '4', '6'] and
+              (config.device_type != 'go-e' or config.goe_pluged_binary_sensor_value == true)
           %}
             {% set res.log_msg = res.log_msg + ['Automation switched to state wait (1010)'] %}
             {% set res.automation_action = 'wait' %}
@@ -774,13 +953,15 @@ actions:
               config.emhass_deferrable_power_open > 0 and
               config.trigger_sensor_value == 0 and
               config.automation_si == false and
-              config.automation_si_work == true
+              config.automation_si_work == true and
+              (config.device_type != 'go-e' or config.goe_pluged_binary_sensor_value == true)
           %}
             {% set res.log_msg = res.log_msg + ['Automation switched to state wait (1020)'] %}
             {% set res.automation_action = 'wait' %}
           {% elif
             config.emhass_us in force_states and
             config.stop_sensor_value >= config.stop_sensor_threshold and
+            (config.device_type != 'go-e' or config.goe_pluged_binary_sensor_value == true) and
             (
               config.status_sensor_value in ['wait'] + running_states or
               config.trigger_sensor_value > 0
@@ -790,6 +971,7 @@ actions:
             {% set res.automation_action = 'running' %}
           {% elif
             config.emhass_us == 'wait' and
+            (config.device_type != 'go-e' or config.goe_pluged_binary_sensor_value == true) and
             (
               (
                 config.stop_sensor_value >= config.stop_sensor_threshold and
@@ -804,13 +986,15 @@ actions:
           {% elif
             config.emhass_us in running_states and
             config.status_sensor_value in running_states and
-            config.wait_sensor_value > config.wait_sensor_threshold
+            config.wait_sensor_value > config.wait_sensor_threshold and
+            (config.device_type != 'go-e' or config.goe_pluged_binary_sensor_value == true)
           %}
             {% set res.log_msg = res.log_msg + ['Automation switched to state running by emhass sensor (1120)'] %}
             {% set res.automation_action = 'running' %}
           {% elif
             config.emhass_us == 'wait' and
-            config.status_sensor_value == 'wait'
+            config.status_sensor_value == 'wait' and
+            (config.device_type != 'go-e' or config.goe_pluged_binary_sensor_value == true)
           %}
             {% set res.log_msg = res.log_msg + ['Automation stays in state wait (1030)'] %}
             {% set res.automation_action = 'wait' %}
@@ -837,8 +1021,53 @@ actions:
           %}
             {% set res.log_msg = res.log_msg + ['Automation switched to state done by emhass sensor (1210)'] %}
             {% set res.automation_action = 'done' %}
+          {% elif
+            config.device_type == 'go-e' and config.goe_pluged_binary_sensor_value == false
+          %}
+            {% set res.log_msg = res.log_msg + ['Automation switched to state done by goe sensor (1299)'] %}
+            {% set res.automation_action = 'done' %}
           {% else %}
             {% set res.log_msg = res.log_msg + ['Can not switch to new state. No state found. (1300)'] %}
+          {% endif %}
+        {% endif %}
+
+        {# --- Override status in force run for go-eCharger --- #}
+        {% if
+          (config.device_type == 'go-e') and
+          (config.goe_pluged_binary_sensor_value == true) and
+          (config.status_sensor_value in force_states)
+        %}
+          {% set res.automation_action = 'running' %}
+          {% set res.log_msg = res.log_msg + ['Force mode override active (1301)'] %}
+        {% endif %}
+
+        {# --- Calculate goe power --- #}
+        {% if config.device_type == 'go-e' %}
+          {% if res.automation_action == 'wait' %}
+            {% set res.log_msg = res.log_msg + ['Goe power switch to status wait'] %}
+            {% set res.goe_charging = "1" %}
+            {% set res.goe_power = 6 %}
+          {% elif (res.automation_action == 'running' or config.emhass_us in ['running'] + surplus_states) and (config.status_sensor_value in force_states) %}
+            {% set res.log_msg = res.log_msg + ['Goe power switch to status force running'] %}
+            {% set res.goe_charging = "0" %}
+            {% set res.goe_power = config.status_sensor_value | regex_findall_index('[0-9]+') | default(16, true) | int(16) %}
+          {% elif res.automation_action == 'running' and config.emhass_us in surplus_states and config.goe_pv_surplus_enabled == false and is_user_action == false %}
+            {% set res.log_msg = res.log_msg + ['Goe power pause surplus charging when surplus disabled'] %}
+            {% set res.goe_charging = "1" %}
+            {% set res.goe_power = 6 %}
+          {% elif res.automation_action == 'running' %}
+            {% set res.log_msg = res.log_msg + ['Goe power switch to status normal running'] %}
+            {% set res.goe_charging = "0" %}
+            {% set goe_power_calc = (([config.trigger_sensor_value, config.goe_minimum_power] | max) / (config.goe_voltage * 3)) | round(0, 'ceil') | int %}
+            {% set res.goe_power = [goe_power_calc, 16] | min %}
+          {% elif res.automation_action == 'done' %}
+            {% set res.log_msg = res.log_msg + ['Goe power switch to status done'] %}
+            {% if config.emhass_us in ['wait', 'done'] + running_states %}
+              {% set res.goe_charging = "1" %}
+              {% set res.goe_power = 6 %}
+            {% endif %}
+          {% else %}
+            {% set res.log_msg = res.log_msg + ['Goe power no state found'] %}
           {% endif %}
         {% endif %}
 
@@ -873,6 +1102,7 @@ actions:
             {% set res.new_ss = (as_timestamp(config.current_time) | int) if (is_user_action == true or config.emhass_ss == 0) else config.emhass_ss %}
             {% if config.status_sensor_value in force_states %}
               {% set res.log_msg = res.log_msg + ['Set force running options'] %}
+              {% set res.new_po = ((res.goe_power * (config.goe_voltage * 3)) | default(11000) | int) if config.device_type == 'go-e' else res.po %}
               {% set res.new_us = config.status_sensor_value %}
               {% set res.target_status = res.new_us %}
               {% set res.new_si = true %}
@@ -932,6 +1162,27 @@ actions:
           {% set res.log_msg = res.log_msg + ['No state found. (1310)'] %}
         {% endif %}
 
+        {# --- Override status in surplus run for go-eCharger --- #}
+        {% if
+          (config.device_type == 'go-e') and
+          (config.goe_pv_surplus_enabled == true) and
+          (config.goe_pluged_binary_sensor_value == true) and
+          (config.emhass_us in ['done', 'wait'] + surplus_states) and
+          (res.new_us in ['wait', 'running'] + surplus_states) and
+          (config.trigger_sensor_value == 0 or config.emhass_us in surplus_states) and
+          not (config.status_sensor_value in force_states) and
+          not (res.new_us in force_states)
+        %}
+          {% set res.log_msg = res.log_msg + ['Overwrite settings for status surplus in surplus mode ' + res.automation_action + ' - ' + res.new_us] %}
+          {% set res.goe_power = 16 %}
+          {% set res.goe_charging = "0" %}
+          {% set res.goe_logic_mode = "4" %}
+          {% set res.goe_load_phase = "0" %}
+          {% set res.goe_surplus = true %}
+          {% set res.new_us = "surplus" %}
+          {% set res.target_status = res.new_us %}
+        {% endif %}
+
         {# --- State Transition Guard (enforce allowed automatic transitions) --- #}
         {% if is_user_action == false and res.new_us != 'none' %}
           {% set allowed_targets = ['done', config.emhass_us] %}
@@ -977,10 +1228,41 @@ actions:
         {% else %}
           {% set json_changed = config.status_json_sensor_value != (result_target_json | to_json) %}
           {% set switch_mismatch = config.update_sensor_name != 'none' and config.update_sensor_type not in ['number', 'input_number'] and config.update_sensor_value != res.sensor_value_switch %}
-          {% set res.action_needed = json_changed or switch_mismatch %}
+          {% set goe_mismatch = (config.device_type == 'go-e') and ((config.goe_allow_charging_select_value != res.goe_charging) or (config.goe_power_number_sensor_value != res.goe_power)) %}
+          {% set res.action_needed = json_changed or switch_mismatch or goe_mismatch %}
         {% endif %}
 
-        {{ {
+        {% set base_result = {
+            'action_needed': res.action_needed,
+            'target_status': res.target_status,
+            'target_json': result_target_json,
+            'sensor': {
+              'type': config.update_sensor_type,
+              'name': config.update_sensor_name,
+              'value_number': res.sensor_value_number,
+              'value_switch': res.sensor_value_switch
+            },
+            'notify': {
+              'enabled': res.notify_enabled,
+              'group': config.notify_group_name,
+              'message': res.notify_message
+            }
+          }
+        %}
+        {% set goe_result = {
+            'goe': {
+              'charging': res.goe_charging,
+              'power': res.goe_power,
+              'pluged': config.goe_pluged_binary_sensor_value,
+              'surplus_enabled_config': config.goe_pv_surplus_enabled,
+              'surplus_enabled' : res.goe_surplus,
+              'load_phase' : res.goe_load_phase,
+              'logic_mode' : res.goe_logic_mode
+            }
+          }
+        %}
+        {% set full_result = (base_result | combine(goe_result)) if config.device_type == 'go-e' else base_result %}
+        {% set base_output = {
           'automation': {
             'trigger_id': automation_trigger_id,
             'logger_level': config.automation_logger_level,
@@ -999,24 +1281,21 @@ actions:
             'us': config.emhass_us,
             'ss': config.emhass_ss
           },
-          'result': {
-            'action_needed': res.action_needed,
-            'target_status': res.target_status,
-            'target_json': result_target_json,
-            'sensor': {
-              'type': config.update_sensor_type,
-              'name': config.update_sensor_name,
-              'value_number': res.sensor_value_number,
-              'value_switch': res.sensor_value_switch
-            },
-            'notify': {
-              'enabled': res.notify_enabled,
-              'group': config.notify_group_name,
-              'message': res.notify_message
-            }
-          },
+          'result': full_result,
           'logs': res.log_msg
-        } | to_json }}
+        } %}
+        {% set goe_current = {
+          'goe_current': {
+            'charging': config.goe_allow_charging_select_value,
+            'power': config.goe_power_number_sensor_value,
+            'pluged': config.goe_pluged_binary_sensor_value,
+            'surplus_enabled_config': config.goe_pv_surplus_enabled,
+            'surplus_enabled' : config.goe_surplus_sensor_value,
+            'load_phase' : config.goe_load_phase_sensor_value,
+            'logic_mode' : config.goe_logic_mode_select_value
+          }
+        } %}
+        {{ ((base_output | combine(goe_current)) if config.device_type == 'go-e' else base_output) | to_json }}
 
   # --- Run EMHASS Actions
   - alias: Logging
@@ -1075,75 +1354,81 @@ actions:
           {{ config.result.action_needed | default(true) | bool }}
     then:
       - alias: Set trigger options in parallel mode
-        parallel:
-        - alias: Set trigger sensor switch to off
-          if:
-            - condition: template
-              value_template: >
-                {% set config = context | from_json %}
-                {{ config.result.sensor.type == 'switch' and config.result.sensor.value_switch == 'off' }}
-          then:
-            - action: switch.turn_off
-              target:
-                entity_id: !input update_sensor
-        - alias: Set trigger sensor input_boolean to off
-          if:
-            - condition: template
-              value_template: >
-                {% set config = context | from_json %}
-                {{ config.result.sensor.type == 'input_boolean' and config.result.sensor.value_switch == 'off' }}
-          then:
-            - action: input_boolean.turn_off
-              target:
-                entity_id: !input update_sensor
-        - alias: Set trigger sensor switch to on
-          if:
-            - condition: template
-              value_template: >
-                {% set config = context | from_json %}
-                {{ config.result.sensor.type == 'switch' and config.result.sensor.value_switch == 'on' }}
-          then:
-            - action: switch.turn_on
-              target:
-                entity_id: !input update_sensor
-        - alias: Set trigger sensor input_boolean to on
-          if:
-            - condition: template
-              value_template: >
-                {% set config = context | from_json %}
-                {{ config.result.sensor.type == 'input_boolean' and config.result.sensor.value_switch == 'on' }}
-          then:
-            - action: input_boolean.turn_on
-              target:
-                entity_id: !input update_sensor
-        - alias: Set trigger sensor number to value
-          if:
-            - condition: template
-              value_template: >
-                {% set config = context | from_json %}
-                {{ config.result.sensor.type == 'number' and config.result.target_status != 'wait' }}
-          then:
-            - action: number.set_value
-              data:
-                value: >
+        if:
+          - condition: template
+            value_template: >
+              {% set snap = snapshot | from_json %}
+              {{ snap.device_type | default('standard', true) == 'standard' }}
+        then:
+          parallel:
+          - alias: Set trigger sensor switch to off
+            if:
+              - condition: template
+                value_template: >
                   {% set config = context | from_json %}
-                  {{ config.result.sensor.value_number | default(0) | float }}
-              target:
-                entity_id: !input update_sensor
-        - alias: Set trigger sensor input_number to value
-          if:
-            - condition: template
-              value_template: >
-                {% set config = context | from_json %}
-                {{ config.result.sensor.type == 'input_number' and config.result.target_status != 'wait' }}
-          then:
-            - action: input_number.set_value
-              data:
-                value: >
+                  {{ config.result.sensor.type == 'switch' and config.result.sensor.value_switch == 'off' }}
+            then:
+              - action: switch.turn_off
+                target:
+                  entity_id: !input update_sensor
+          - alias: Set trigger sensor input_boolean to off
+            if:
+              - condition: template
+                value_template: >
                   {% set config = context | from_json %}
-                  {{ config.result.sensor.value_number | default(0) | float }}
-              target:
-                entity_id: !input update_sensor
+                  {{ config.result.sensor.type == 'input_boolean' and config.result.sensor.value_switch == 'off' }}
+            then:
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: !input update_sensor
+          - alias: Set trigger sensor switch to on
+            if:
+              - condition: template
+                value_template: >
+                  {% set config = context | from_json %}
+                  {{ config.result.sensor.type == 'switch' and config.result.sensor.value_switch == 'on' }}
+            then:
+              - action: switch.turn_on
+                target:
+                  entity_id: !input update_sensor
+          - alias: Set trigger sensor input_boolean to on
+            if:
+              - condition: template
+                value_template: >
+                  {% set config = context | from_json %}
+                  {{ config.result.sensor.type == 'input_boolean' and config.result.sensor.value_switch == 'on' }}
+            then:
+              - action: input_boolean.turn_on
+                target:
+                  entity_id: !input update_sensor
+          - alias: Set trigger sensor number to value
+            if:
+              - condition: template
+                value_template: >
+                  {% set config = context | from_json %}
+                  {{ config.result.sensor.type == 'number' and config.result.target_status != 'wait' }}
+            then:
+              - action: number.set_value
+                data:
+                  value: >
+                    {% set config = context | from_json %}
+                    {{ config.result.sensor.value_number | default(0) | float }}
+                target:
+                  entity_id: !input update_sensor
+          - alias: Set trigger sensor input_number to value
+            if:
+              - condition: template
+                value_template: >
+                  {% set config = context | from_json %}
+                  {{ config.result.sensor.type == 'input_number' and config.result.target_status != 'wait' }}
+            then:
+              - action: input_number.set_value
+                data:
+                  value: >
+                    {% set config = context | from_json %}
+                    {{ config.result.sensor.value_number | default(0) | float }}
+                target:
+                  entity_id: !input update_sensor
 
       - alias: Set Trigger status and json in parallel mode
         parallel:
@@ -1179,6 +1464,332 @@ actions:
               message: >
                 {% set config = context | from_json %}
                 {{ config.result.notify.message }}
+
+  # --- go-echarging settings
+  - alias: Check for go-echarger updates for charging, phase and mode
+    if:
+      - condition: template
+        value_template: >
+          {% set snap = snapshot | from_json %}
+          {% set config = context | from_json %}
+          {% if (snap.device_type | default('standard', true)) == 'go-e' %}
+            {% if
+              (config.goe_current.charging | string) != (config.result.goe.charging | string) or
+              (config.goe_current.load_phase | string) != (config.result.goe.load_phase | string) or
+              (config.goe_current.logic_mode | string) != (config.result.goe.logic_mode | string) or
+              (config.goe_current.power | int) != (config.result.goe.power | int) or
+              (config.goe_current.surplus_enabled | bool) != (config.result.goe.surplus_enabled | bool)
+            %}
+              {{ true }}
+            {% else %}
+              {{ false }}
+            {% endif %}
+          {% else %}
+            {{ false }}
+          {% endif %}
+    then:
+      - action: select.select_option
+        data:
+          option: >
+            {% set config = context | from_json %}
+            {{ config.result.goe.load_phase | string }}
+        target:
+          entity_id: !input goe_load_phase_sensor
+      - action: select.select_option
+        data:
+          option: >
+            {% set config = context | from_json %}
+            {{ config.result.goe.logic_mode | string }}
+        target:
+          entity_id: !input goe_logic_mode
+      - action: select.select_option
+        data:
+          option: >
+            {% set config = context | from_json %}
+            {{ config.result.goe.charging | string }}
+        target:
+          entity_id: !input goe_allow_charging_select
+      - action: number.set_value
+        data:
+          value: >
+            {% set config = context | from_json %}
+            {{ config.result.goe.power | int }}
+        target:
+          entity_id: !input goe_power_number_sensor
+      - alias: Set surplus sensor to on/off
+        if:
+          - condition: template
+            value_template: >
+              {% set config = context | from_json %}
+              {{ config.result.goe.surplus_enabled | bool }}
+        then:
+          - action: switch.turn_on
+            target:
+              entity_id: !input goe_surplus_sensor
+        else: 
+          - action: switch.turn_off
+            target:
+              entity_id: !input goe_surplus_sensor
+
+  - alias: Active charging control loop for go-echarger
+    if:
+      - condition: template
+        value_template: >
+          {% set snap = snapshot | from_json %}
+          {% set config = context | from_json %}
+          {% set target_st = config.result.target_status | default('done') | string %}
+          {{ (snap.device_type | default('standard', true) == 'go-e') and (config.result.goe.pluged | default(false) | bool) and (target_st in running_states) }}
+    then:
+      - repeat:
+          while:
+            - condition: template
+              value_template: >
+                {% set pluged = is_state(input_goe_pluged_binary_sensor, 'on') %}
+                {% set st = states(input_status_sensor) | default('done') %}
+                {{ pluged and (st in running_states) }}
+          sequence:
+            - variables:
+                cur_status: "{{ states(input_status_sensor) | default('done') }}"
+                stop_val: "{{ states(input_stop_sensor) | float(9999) }}"
+                stop_thresh: "{{ input_stop_value | float(10) }}"
+                emhass_p: "{{ states(input_trigger_sensor) | float(0) }}"
+                surplus_ok: "{{ input_goe_pv_surplus_enabled | bool(false) }}"
+                pgrid_val: "{{ states(input_goe_grid_single_entity) | float(0) }}"
+                ppv_val: "{{ expand(input_goe_pv_entities) | map(attribute='state') | map('float', 0) | sum }}"
+                pakku_val: "{{ states(input_goe_battery_entity) | float(0) }}"
+            - if:
+                - condition: template
+                  value_template: "{{ cur_status in ['running'] + surplus_states and stop_val < stop_thresh }}"
+              then:
+                - action: select.select_option
+                  data:
+                    option: "1"
+                  target:
+                    entity_id: !input goe_allow_charging_select
+                - action: switch.turn_off
+                  target:
+                    entity_id: !input goe_surplus_sensor
+                - action: input_select.select_option
+                  data:
+                    option: "done"
+                  target:
+                    entity_id: !input input_status
+                - action: input_text.set_value
+                  data:
+                    value: >
+                      {% set cur_json = states(input_emhass_sensor) | from_json(default={}) %}
+                      {{ cur_json | combine({'us': 'done', 'needs_optim': false, 'ss': 0, 'ho': 0.0, 'po': 0, 'st': 0, 'et': 0}) | to_json }}
+                  target:
+                    entity_id: !input input_emhass
+              else:
+                - choose:
+                    # --- Branch 1: Force mode (charge car to 100% at specified or default 16A) ---
+                    - conditions:
+                        - condition: template
+                          value_template: "{{ cur_status in force_states }}"
+                      sequence:
+                        - variables:
+                            force_amp: >
+                              {% if cur_status == 'force' %}
+                                16
+                              {% else %}
+                                {{ cur_status | regex_findall_index('[0-9]+') | default(16, true) | int(16) }}
+                              {% endif %}
+                        - if:
+                            - condition: template
+                              value_template: "{{ states(input_goe_logic_mode) != '3' }}"
+                          then:
+                            - action: select.select_option
+                              data:
+                                option: "3"
+                              target:
+                                entity_id: !input goe_logic_mode
+                        - if:
+                            - condition: template
+                              value_template: "{{ states(input_goe_allow_charging_select) != '0' }}"
+                          then:
+                            - action: select.select_option
+                              data:
+                                option: "0"
+                              target:
+                                entity_id: !input goe_allow_charging_select
+                        - if:
+                            - condition: template
+                              value_template: "{{ states(input_goe_power_number_sensor) | int(0) != force_amp | int }}"
+                          then:
+                            - action: number.set_value
+                              data:
+                                value: "{{ force_amp | int }}"
+                              target:
+                                entity_id: !input goe_power_number_sensor
+                        - if:
+                            - condition: template
+                              value_template: "{{ is_state(input_goe_surplus_sensor, 'on') }}"
+                          then:
+                            - action: switch.turn_off
+                              target:
+                                entity_id: !input goe_surplus_sensor
+
+                    # --- Branch 2: Normal EMHASS Scheduled Power (Basic Mode 3) ---
+                    - conditions:
+                        - condition: template
+                          value_template: "{{ cur_status == 'running' and emhass_p > 0 }}"
+                      sequence:
+                        - variables:
+                            calc_amp: >
+                              {% set amp_raw = (([emhass_p, 4140] | max) / (230 * 3)) | round(0, 'ceil') | int %}
+                              {{ [amp_raw, 16] | min }}
+                        - if:
+                            - condition: template
+                              value_template: "{{ states(input_goe_logic_mode) != '3' }}"
+                          then:
+                            - action: select.select_option
+                              data:
+                                option: "3"
+                              target:
+                                entity_id: !input goe_logic_mode
+                        - if:
+                            - condition: template
+                              value_template: "{{ states(input_goe_allow_charging_select) != '0' }}"
+                          then:
+                            - action: select.select_option
+                              data:
+                                option: "0"
+                              target:
+                                entity_id: !input goe_allow_charging_select
+                        - if:
+                            - condition: template
+                              value_template: "{{ states(input_goe_power_number_sensor) | int(0) != calc_amp | int }}"
+                          then:
+                            - action: number.set_value
+                              data:
+                                value: "{{ calc_amp | int }}"
+                              target:
+                                entity_id: !input goe_power_number_sensor
+                        - if:
+                            - condition: template
+                              value_template: "{{ is_state(input_goe_surplus_sensor, 'on') }}"
+                          then:
+                            - action: switch.turn_off
+                              target:
+                                entity_id: !input goe_surplus_sensor
+
+                    # --- Branch 3: Surplus Eco Mode (emhass_p == 0 and surplus enabled) ---
+                    - conditions:
+                        - condition: template
+                          value_template: "{{ cur_status in surplus_states and emhass_p == 0 and surplus_ok }}"
+                      sequence:
+                        - if:
+                            - condition: template
+                              value_template: "{{ states(input_goe_logic_mode) != '4' }}"
+                          then:
+                            - action: select.select_option
+                              data:
+                                option: "4"
+                              target:
+                                entity_id: !input goe_logic_mode
+                        - if:
+                            - condition: template
+                              value_template: "{{ states(input_goe_allow_charging_select) != '0' }}"
+                          then:
+                            - action: select.select_option
+                              data:
+                                option: "0"
+                              target:
+                                entity_id: !input goe_allow_charging_select
+                        - if:
+                            - condition: template
+                              value_template: "{{ states(input_goe_power_number_sensor) | int(0) != 16 }}"
+                          then:
+                            - action: number.set_value
+                              data:
+                                value: 16
+                              target:
+                                entity_id: !input goe_power_number_sensor
+                        - if:
+                            - condition: template
+                              value_template: "{{ not is_state(input_goe_surplus_sensor, 'on') }}"
+                          then:
+                            - action: switch.turn_on
+                              target:
+                                entity_id: !input goe_surplus_sensor
+                        - action: goecharger_api2.set_pv_data
+                          data:
+                            pgrid: '{{ pgrid_val | round(0) | int }}'
+                            ppv: '{{ ppv_val | round(0) | int }}'
+                            pakku: '{{ pakku_val | round(0) | int }}'
+
+                    # --- Branch 4: Neither EMHASS Power nor Surplus (Pause or Done) ---
+                    - conditions:
+                        - condition: template
+                          value_template: "{{ cur_status in ['running'] + surplus_states and emhass_p == 0 and not surplus_ok }}"
+                      sequence:
+                        - if:
+                            - condition: template
+                              value_template: "{{ states(input_goe_allow_charging_select) != '1' }}"
+                          then:
+                            - action: select.select_option
+                              data:
+                                option: "1"
+                              target:
+                                entity_id: !input goe_allow_charging_select
+                        - if:
+                            - condition: template
+                              value_template: "{{ is_state(input_goe_surplus_sensor, 'on') }}"
+                          then:
+                            - action: switch.turn_off
+                              target:
+                                entity_id: !input goe_surplus_sensor
+                        - if:
+                            - condition: template
+                              value_template: "{{ input_allow_allways_to_done | bool }}"
+                          then:
+                            - action: input_select.select_option
+                              data:
+                                option: "done"
+                              target:
+                                entity_id: !input input_status
+                            - action: input_text.set_value
+                              data:
+                                value: >
+                                  {% set cur_json = states(input_emhass_sensor) | from_json(default={}) %}
+                                  {{ cur_json | combine({'us': 'done', 'needs_optim': false, 'ss': 0, 'ho': 0.0, 'po': 0, 'st': 0, 'et': 0}) | to_json }}
+                              target:
+                                entity_id: !input input_emhass
+            - delay:
+                hours: 0
+                minutes: 0
+                seconds: 5
+                milliseconds: 0
+      - alias: Cleanup after charging loop ends
+        if:
+          - condition: template
+            value_template: "{{ not is_state(input_goe_pluged_binary_sensor, 'on') }}"
+        then:
+          - action: select.select_option
+            data:
+              option: "1"
+            target:
+              entity_id: !input goe_allow_charging_select
+          - action: switch.turn_off
+            target:
+              entity_id: !input goe_surplus_sensor
+          - if:
+              - condition: template
+                value_template: "{{ states(input_status_sensor) != 'done' }}"
+            then:
+              - action: input_select.select_option
+                data:
+                  option: "done"
+                target:
+                  entity_id: !input input_status
+              - action: input_text.set_value
+                data:
+                  value: >
+                    {% set cur_json = states(input_emhass_sensor) | from_json(default={}) %}
+                    {{ cur_json | combine({'us': 'done', 'needs_optim': false, 'ss': 0, 'ho': 0.0, 'po': 0, 'st': 0, 'et': 0}) | to_json }}
+                target:
+                  entity_id: !input input_emhass
 
   - alias: Wait for running sensor delay
     delay:

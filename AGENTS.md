@@ -203,19 +203,26 @@ A persistent knowledge graph MCP server (`mcp/memory`) runs containerized via Do
 
 ### 3. Knowledge Graph Entity Schema
 - **Entity Types**:
-  - `Blueprint`: Automation blueprints (e.g. `emhass_basic.yaml`, `room_control.yaml`).
+  - `Blueprint`: Automation blueprints (e.g. `blueprints/automation/emhass_basic.yaml`, `blueprints/automation/room_control.yaml`).
   - `Dashboard`: Lovelace dashboard configs (e.g. `dashboards/kiosk.yaml`).
   - `Skill`: Persistent agent skills (`.agents/skills/*/SKILL.md`).
-  - `Hardware`: Physical hardware devices (Kostal Plenticore, BYD Battery, go-e Charger, smart plugs).
-  - `Service`: Core services and integrations (EMHASS, Solcast, Modbus TCP).
-  - `Helper`: State and JSON helpers (`input_text.*_emhass_json`, `input_select.*_emhass_status`).
-  - `Sensor`: Power, energy, and deferrable sensors (`sensor.p_deferrable*`, `sensor.scb_dc1_power`).
+  - `Hardware`: Physical hardware devices (Kostal Plenticore, BYD Battery, go-e Charger, smart plugs, household appliances).
+  - `Service`: Core services and integrations (EMHASS, Solcast, Modbus TCP, Kostal, go-e APIv2).
+  - `Helper`: State, text, and select helpers (`input_text.*_emhass_json`, `input_select.*_emhass_status`, `input_boolean.*`).
+  - `Sensor`: Physical measurement sensors (instantaneous power `sensor.*_leistung`, energy counters `sensor.*_energy`, inverter string telemetry `sensor.scb_dc1_power`, battery SoC `sensor.scb_battery_soc`, grid import/export).
+  - `BinarySensor`: Binary state and presence detectors (plug state `binary_sensor.goe_*_car_0`, door/window contacts `binary_sensor.window_*`, occupancy, sun elevation `sun.sun`).
+  - `TemplateSensor`: Virtual, composite, and calculated helper sensors (e.g. EV trigger `sensor.emhass_go_echarger_trigger`, house base load `sensor.emhass_config_home_power_no_var_loads`, 10-minute average sensors `sensor.*statistik10`, battery deficit Wh calculations).
+  - `DeferrableSensor`: EMHASS optimizer plan allocation sensors (`sensor.p_deferrable0` through `sensor.p_deferrable5`, `sensor.p_batt_forecast`, `sensor.p_grid_forecast`).
   - `Tool`: Operational scripts (`tools/ha_system_health.py`, `tools/sync_solcast_from_ha.ps1`).
   - `Documentation`: Repository guides (`README.md`, `PROJECT_STRUCTURE.md`, `AGENTS.md`).
 - **Standard Relation Types**:
-  - `CONTROLS`: Automation/Blueprint controls hardware or entity state.
-  - `MONITORS`: Observes sensor data, power readings, or device status.
-  - `PROVIDES_DATA_TO`: Supplies forecast, plan, or telemetry data.
-  - `DISPATCHES_TO`: Initiates REST, Modbus, or API commands.
+  - `MEASURES`: Sensor or BinarySensor measures physical state, power, or telemetry of a `Hardware` device (e.g. `sensor.dishwasher_leistung` MEASURES `Dishwasher`).
+  - `DERIVED_FROM`: TemplateSensor is calculated from or aggregates one or more source `Sensor` or `BinarySensor` entities (e.g. `sensor.emhass_config_home_power_no_var_loads` DERIVED_FROM `sensor.scb_home_power_from_grid`).
+  - `CONTROLS`: Automation/Blueprint controls hardware or entity state (e.g. switch on/off, `number.scb_battery_min_soc`, `number.goe_297534_amp`).
+  - `MONITORS`: Automation/Blueprint observes sensor data, power readings, or device status for triggers/conditions.
+  - `TRIGGERS`: Sensor or BinarySensor state change or threshold triggers an Automation/Blueprint (e.g. `binary_sensor.goe_297534_car_0` TRIGGERS `automation.emhass_deferrable_load_controller_for_go_echarger`).
+  - `PROVIDES_DATA_TO`: Supplies forecast, plan, tariff, or telemetry data (e.g. `sensor.solcast_pv_forecast_prognose_heute` PROVIDES_DATA_TO `EMHASS`, or `sensor.p_deferrable0` PROVIDES_DATA_TO `emhass_basic_trigger.yaml`).
+  - `DISPATCHES_TO`: Initiates REST, Modbus, or API commands (e.g. `emhass_basic.yaml` DISPATCHES_TO `EMHASS`).
+  - `FEEDS_INTO`: Sensor data is consumed as an input parameter, JSON payload attribute, or template variable by an Automation or Helper.
   - `DEPENDS_ON`: Requires specific sensors, helpers, or packages.
   - `DOCUMENTED_IN`: Connects components to relevant README or documentation files.

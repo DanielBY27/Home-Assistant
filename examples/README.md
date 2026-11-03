@@ -19,7 +19,7 @@ The files in [examples/blueprints/](./blueprints) instantiate the core templates
 2. **Deferrable Loads**:
    - [emhass_basic_trigger_dishwasher.yaml](./blueprints/emhass_basic_trigger_dishwasher.yaml), [washing_machine](./blueprints/emhass_basic_trigger_washing_machine.yaml), [tumble_dryer](./blueprints/emhass_basic_trigger_tumble_dryer.yaml), [water_boiler](./blueprints/emhass_basic_trigger_water_boiler.yaml), and [pv_battery](./blueprints/emhass_basic_trigger_pv_battery.yaml) instantiate [emhass_basic_trigger.yaml](../blueprints/automation/emhass_basic_trigger.yaml).
 3. **EV Wallbox**:
-   - [emhass_basic_trigger_go_echarger_blueprint.yaml](./blueprints/emhass_basic_trigger_go_echarger_blueprint.yaml) instantiates [emhass_basic_trigger_go_echarger.yaml](../blueprints/automation/emhass_basic_trigger_go_echarger.yaml).
+   - [emhass_basic_trigger_go_echarger_blueprint.yaml](./blueprints/emhass_basic_trigger_go_echarger_blueprint.yaml) instantiates [emhass_basic_trigger.yaml](../blueprints/automation/emhass_basic_trigger.yaml) with `device_type: "go-e"`.
 4. **Modbus Write**:
    - [emhass_modbuss_writer_pv_battery.yaml](./blueprints/emhass_modbuss_writer_pv_battery.yaml) instantiates [emhass_modbus_writer.yaml](../blueprints/automation/emhass_modbus_writer.yaml).
 5. **Room Control**:

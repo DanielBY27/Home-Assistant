@@ -1,3 +1,12 @@
+# ==============================================================================
+# FALLBACK / LEGACY BLUEPRINT NOTICE
+# ==============================================================================
+# This blueprint is maintained as a legacy fallback. Its functionality has been
+# consolidated into 'blueprints/automation/emhass_basic_trigger.yaml' using the
+# selector 'device_type: "go-e"'. For new automations or updates, please use
+# 'emhass_basic_trigger.yaml'.
+# ==============================================================================
+
 blueprint:
   name: EMHASS Deferrable Load Controller for go-echarger (v202610)
   description: |

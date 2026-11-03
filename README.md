@@ -10,7 +10,7 @@ This repository provides a set of Home Assistant Blueprints designed to simplify
 This project is built around two core blueprints that work together:
 
 1. **EMHASS Basic Automation Controller**: The central "brain." This blueprint manages all core EMHASS settings, timers, and API communication.
-2. **EMHASS Deferrable Load Controller**: The "satellite." You create one automation from this blueprint for each deferrable load (e.g., dishwasher, EV charger) you want EMHASS to control.
+2. **EMHASS Deferrable Load Controller**: The "satellite." You create one automation from this blueprint for each deferrable load (e.g., dishwasher, water boiler, battery, go-eCharger EV wallbox) you want EMHASS to control. It features a mode selector (`device_type: "standard" | "go-e"`) supporting both standard switchable loads and go-eCharger EV wallboxes.
 
 Everything in the `main` branch is in use on my personal system. The `develop` branch is my testing ground, but feel free to explore it.
 
@@ -29,6 +29,7 @@ graph TD
         DW["🧺 Dishwasher"]
         WH["💧 Water Heater"]
         BAT["🔋 Battery Storage"]
+        EV["🚗 go-eCharger EV Wallbox"]
     end
 
     HA --> BASIC
@@ -38,6 +39,7 @@ graph TD
     LOAD_C -- Controls --> DW
     LOAD_C -- Controls --> WH
     LOAD_C -- Controls --> BAT
+    LOAD_C -- Controls --> EV
 
     LOAD_C -- Requests needed power --> BASIC
 
@@ -160,13 +162,16 @@ This one-by-one activation process is critical for debugging. **Check the EMHASS
     - Enable the timer, set a time, and save. Check the logs at that time for any errors.
 
 ### Step 5: Install the 'EMHASS Deferrable Load Controller'
-Once the Basic Controller is running without errors, you can install your first load controller.
+Once the Basic Controller is running without errors, you can install your load controllers.
 
 [![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A//raw.githubusercontent.com/DanielBY27/Home-Assistant/refs/heads/main/blueprints/automation/emhass_basic_trigger.yaml)
 
 1. Import the blueprint using the button above.
 2. Create a new automation.
-3. Configure all the inputs. This blueprint links your physical device (like a switch) to the HA helpers and the EMHASS sensor.
+3. Configure all the inputs. This unified blueprint links your physical device (switch, number, or go-eCharger wallbox) to the HA helpers and the EMHASS sensor:
+    - **Device Integration Mode (`device_type`)**:
+      - `Standard Appliance (Switch / Number)`: Default for household appliances (dishwasher, dryer, washing machine, water boiler).
+      - `go-eCharger EV Wallbox`: Mode for go-eCharger EV wallbox, activating charging current adjustment, phase mode selection, plug monitoring, and PV surplus charging.
     - **Status Helper**: Select the `input_select` you created in Step 2.
     - **EMHASS JSON Helper**: Select the `input_text` you created in Step 2.
     - **EMHASS Deferrable Sensor**: Select `sensor.p_deferrable0` (this was created by EMHASS / Basic Controller).
@@ -247,17 +252,10 @@ You can find my complete automation configurations here:
 - Water Boiler (only for PV surplus)
     - [Configuration](./examples/blueprints/emhass_basic_trigger_water_boiler.yaml)
     - Start and Stop Trigger are my Battery SoC Sensor from the Kostel integration
-
-### Modified controllers
-All modified controllers build upon the BASIC controller, then have additional inputs and actions.
-
----
-[![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A//raw.githubusercontent.com/DanielBY27/Home-Assistant/refs/heads/main/blueprints/automation/emhass_basic_trigger_go_echarger.yaml)
-
 - go-e Charger 11kW (Wallbox)
-    - [Controller](./blueprints/automation/emhass_basic_trigger_go_echarger.yaml)
-    - [Configuration](./examples/blueprints/emhass_basic_trigger_go_echarger_blueprint.yaml)
+    - [Configuration](./examples/blueprints/emhass_basic_trigger_go_echarger_blueprint.yaml) (configured with `emhass_basic_trigger.yaml` and `device_type: "go-e"`)
     - [Trigger Sensor](./examples/sensors/emhass_go-echarger_trigger.yaml)
+    - *Note*: The dedicated controller [emhass_basic_trigger_go_echarger.yaml](./blueprints/automation/emhass_basic_trigger_go_echarger.yaml) is retained as a legacy fallback.
 
 ### Other Blueprints
 

@@ -20,18 +20,17 @@ All files in this module are located in [blueprints/automation/](./).
   - *Dependencies*: Requires a REST command in your Home Assistant configuration (see [Step 1 of Setup](../../README.md#step-1-configure-home-assistant-rest-command)).
   - *Examples*: Instantiated config at [emhass_basic_blueprint.yaml](../../examples/blueprints/emhass_basic_blueprint.yaml).
 * **[emhass_basic_trigger.yaml](./emhass_basic_trigger.yaml)**:
-  - The satellite controller for a generic deferrable load (e.g. dishwasher).
-  - *Dependencies*: Requires one `input_text` JSON helper and one `input_select` status helper per device.
+  - The universal satellite controller for deferrable loads, managing both standard household appliances and EV wallboxes via the `device_type` selector (`standard` | `go-e`).
+  - *Dependencies*: Requires one `input_text` JSON helper and one `input_select` status helper per device. In `go-e` mode, optionally links `go-e APIv2 Connect` entities.
   - *Examples*:
     - [emhass_basic_trigger_dishwasher.yaml](../../examples/blueprints/emhass_basic_trigger_dishwasher.yaml)
     - [emhass_basic_trigger_washing_machine.yaml](../../examples/blueprints/emhass_basic_trigger_washing_machine.yaml)
     - [emhass_basic_trigger_tumble_dryer.yaml](../../examples/blueprints/emhass_basic_trigger_tumble_dryer.yaml)
     - [emhass_basic_trigger_water_boiler.yaml](../../examples/blueprints/emhass_basic_trigger_water_boiler.yaml)
     - [emhass_basic_trigger_pv_battery.yaml](../../examples/blueprints/emhass_basic_trigger_pv_battery.yaml)
+    - [emhass_basic_trigger_go_echarger_blueprint.yaml](../../examples/blueprints/emhass_basic_trigger_go_echarger_blueprint.yaml) (configured with `device_type: "go-e"`)
 * **[emhass_basic_trigger_go_echarger.yaml](./emhass_basic_trigger_go_echarger.yaml)**:
-  - Custom deferrable load controller specifically built for the **go-e Wallbox**.
-  - *Dependencies*: Leverages `go-e APIv2 Connect` entities for current adjustment.
-  - *Examples*: Instantiated config at [emhass_basic_trigger_go_echarger_blueprint.yaml](../../examples/blueprints/emhass_basic_trigger_go_echarger_blueprint.yaml).
+  - *Legacy Fallback*: Dedicated deferrable load controller for the go-e Wallbox. Functionality has been merged into `emhass_basic_trigger.yaml`. Retained for backwards compatibility.
 * **[emhass_modbus_writer.yaml](./emhass_modbus_writer.yaml)**:
   - Writes data values to Modbus TCP registers (e.g. Kostal Plenticore minimum SOC control).
   - *Examples*: Instantiated config at [emhass_modbuss_writer_pv_battery.yaml](../../examples/blueprints/emhass_modbuss_writer_pv_battery.yaml).
