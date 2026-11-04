@@ -2751,7 +2751,6 @@ button_card_templates:
             chart_sensor: sensor.scb_battery_soc
             chart_type: usage
             chart_unit: '%'
-            json_helper: input_text.pv_battery_emhass_json
             deferrable_sensor: sensor.p_deferrable5
           styles:
             card:

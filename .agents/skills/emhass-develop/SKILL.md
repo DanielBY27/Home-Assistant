@@ -63,7 +63,7 @@ flowchart TD
 
 ## 3. go-eCharger Wallbox: PV Surplus vs. EMHASS Grid Scheduling
 
-The go-eCharger controller (`examples/blueprints/emhass_basic_trigger_go_echarger_blueprint.yaml` / `automation.emhass_deferrable_load_controller_for_go_echarger`) dynamically determines whether to use pure PV surplus charging or EMHASS cost-optimized grid charging:
+The go-eCharger controller (`examples/blueprints/emhass_basic_trigger_go_echarger.yaml` / `automation.emhass_deferrable_load_controller_for_go_echarger`) dynamically determines whether to use pure PV surplus charging or EMHASS cost-optimized grid charging:
 
 ### Logic Distinction by Season (`goe_pv_surplus_enabled`):
 - **Summer (May to September):**

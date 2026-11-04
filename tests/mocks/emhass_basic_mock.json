@@ -74,12 +74,6 @@
         "friendly_name": "Wallbox"
       }
     },
-    "input_text.pv_battery_emhass_json": {
-      "state": "{\"us\":\"wait\",\"ho\":0.01,\"st\":0,\"et\":96,\"po\":5000,\"mp\":0,\"se\":false,\"si\":true,\"pe\":0,\"needs_optim\":false}",
-      "attributes": {
-        "friendly_name": "PV Battery"
-      }
-    },
     "automation.emhass_basic_controller": {
       "state": "on",
       "attributes": {
@@ -94,8 +88,7 @@
       "input_text.tumble_dryer_emhass_json",
       "input_text.washing_machine_emhass_json",
       "input_text.water_bioler_emhass_json",
-      "input_text.wallbox_emhass_json",
-      "input_text.pv_battery_emhass_json"
+      "input_text.wallbox_emhass_json"
     ],
     "automation_logger_level": "INFO",
     "automation_trace_count": 30,

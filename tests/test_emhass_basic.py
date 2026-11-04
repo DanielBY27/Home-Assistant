@@ -59,8 +59,8 @@ def test_emhass_basic_scenarios(scenario, overrides, trigger, check_type):
     elif check_type == "optim_base":
         # Validates the basic structure of the optim payload
         optim_payload = context_json["result"]["optim"]
-        assert optim_payload["number_of_deferrable_loads"] == 6
-        assert len(optim_payload["nominal_power_of_deferrable_loads"]) == 6
+        assert optim_payload["number_of_deferrable_loads"] == 5
+        assert len(optim_payload["nominal_power_of_deferrable_loads"]) == 5
         # Dishwasher (0) and Wallbox (4) are 'done' in mock defaults.
         # Previously they were reset to 0, but now they retain their nominal power.
         assert optim_payload["nominal_power_of_deferrable_loads"][0] == 2500

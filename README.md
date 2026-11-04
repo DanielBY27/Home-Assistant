@@ -240,7 +240,6 @@ You can find my complete automation configurations here:
     - Start Trigger Sensor is my Zigbee device
     - Stop Trigger is a 10-minute statistic sensor for this Zigbee device
 - PV Battery
-    - [Configuration](./examples/blueprints/emhass_basic_trigger_pv_battery.yaml)
     - [Kostal min SoC Controller](./examples/automation/kostal_min_soc_controller.yaml)
     - To charge my BYD battery with my Kostal inverter via the grid, I need another blueprint to enable charging via Modbus
 
@@ -252,7 +251,7 @@ You can find my complete automation configurations here:
     - [Configuration](./examples/blueprints/emhass_basic_trigger_water_boiler.yaml)
     - Start and Stop Trigger are my Battery SoC Sensor from the Kostel integration
 - go-e Charger 11kW (Wallbox)
-    - [Configuration](./examples/blueprints/emhass_basic_trigger_go_echarger_blueprint.yaml) (configured with `emhass_basic_trigger.yaml` and `device_type: "go-e"`)
+    - [Configuration](./examples/blueprints/emhass_basic_trigger_go_echarger.yaml) (configured with `emhass_basic_trigger.yaml` and `device_type: "go-e"`)
     - [Trigger Sensor](./examples/sensors/emhass_go-echarger_trigger.yaml)
     - *Note*: The dedicated controller [emhass_basic_trigger_go_echarger.yaml](./blueprints/automation/emhass_basic_trigger_go_echarger.yaml) is retained as a legacy fallback.
 

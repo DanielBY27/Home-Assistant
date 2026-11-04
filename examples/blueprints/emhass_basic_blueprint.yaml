@@ -77,7 +77,6 @@ use_blueprint:
       - input_text.washing_machine_emhass_json
       - input_text.water_bioler_emhass_json
       - input_text.wallbox_emhass_json
-      - input_text.pv_battery_emhass_json
     emhass_config_battery_discharge_power_max: 6000
     emhass_config_battery_charge_power_max: 10000
     emhass_config_battery_nominal_energy_capacity: 18000

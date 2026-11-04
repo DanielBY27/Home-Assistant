@@ -1,7 +1,7 @@
 {
     "_comment": "Test allowed transition from running to force-10.",
     "base_mock": "tests/mocks/emhass_basic_trigger_mock.json",
-    "example_inputs": "examples/blueprints/emhass_basic_trigger_go_echarger_blueprint.yaml",
+    "example_inputs": "examples/blueprints/emhass_basic_trigger_go_echarger.yaml",
     "overrides": {
         "input_select.wallbox_emhass_status": {
             "state": "force-10",

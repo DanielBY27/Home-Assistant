@@ -27,8 +27,7 @@ All files in this module are located in [blueprints/automation/](./).
     - [emhass_basic_trigger_washing_machine.yaml](../../examples/blueprints/emhass_basic_trigger_washing_machine.yaml)
     - [emhass_basic_trigger_tumble_dryer.yaml](../../examples/blueprints/emhass_basic_trigger_tumble_dryer.yaml)
     - [emhass_basic_trigger_water_boiler.yaml](../../examples/blueprints/emhass_basic_trigger_water_boiler.yaml)
-    - [emhass_basic_trigger_pv_battery.yaml](../../examples/blueprints/emhass_basic_trigger_pv_battery.yaml)
-    - [emhass_basic_trigger_go_echarger_blueprint.yaml](../../examples/blueprints/emhass_basic_trigger_go_echarger_blueprint.yaml) (configured with `device_type: "go-e"`)
+    - [emhass_basic_trigger_go_echarger.yaml](../../examples/blueprints/emhass_basic_trigger_go_echarger.yaml) (configured with `device_type: "go-e"`)
 * **[emhass_basic_trigger_go_echarger.yaml](./emhass_basic_trigger_go_echarger.yaml)**:
   - *Legacy Fallback*: Dedicated deferrable load controller for the go-e Wallbox. Functionality has been merged into `emhass_basic_trigger.yaml`. Retained for backwards compatibility.
 * **[emhass_modbus_writer.yaml](./emhass_modbus_writer.yaml)**:

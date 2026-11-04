@@ -50,7 +50,6 @@ actions:
         - sensor.geschirrspulerstatistik10
         - sensor.waschmaschinestatistik10
         - sensor.waschetrocknerstatistik10
-        - sensor.emhass_battery_grid_import
         - sensor.family_group_count_present
         - sensor.emhass_go_echarger_trigger
         - sensor.kostal_load_from_gid_modbus

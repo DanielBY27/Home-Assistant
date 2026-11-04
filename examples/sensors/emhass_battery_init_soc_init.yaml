@@ -1,5 +1,0 @@
-- sensor:
-  - name: "EMHASS battery init (soc_init)"
-    unique_id: emhass_battery_init_soc_init
-    state: >-
-      {{ (states('sensor.scb_battery_soc') | float(10) / 100) | round(2) }}
