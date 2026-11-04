@@ -242,13 +242,12 @@ You can find my complete automation configurations here:
 - PV Battery
     - [Configuration](./examples/blueprints/emhass_basic_trigger_pv_battery.yaml)
     - [Kostal min SoC Controller](./examples/automation/kostal_min_soc_controller.yaml)
-    - [EMHASS PV Battery Status Controller](./examples/automation/emhass_pv_battery_status_controller.yaml)
     - To charge my BYD battery with my Kostal inverter via the grid, I need another blueprint to enable charging via Modbus
 
         [![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A//raw.githubusercontent.com/DanielBY27/Home-Assistant/refs/heads/main/blueprints/automation/emhass_modbus_writer.yaml)
 
         - [Configuration](./examples/blueprints/emhass_modbuss_writer_pv_battery.yaml)
-        - Start and Stop Trigger the Status from the main Basic Controller "PV Battery"
+        - Evaluates start and stop condition templates directly and optionally updates the status helper (`input_select.pv_battery_emhass_status`).
 - Water Boiler (only for PV surplus)
     - [Configuration](./examples/blueprints/emhass_basic_trigger_water_boiler.yaml)
     - Start and Stop Trigger are my Battery SoC Sensor from the Kostel integration

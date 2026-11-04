@@ -21,7 +21,7 @@ The files in [examples/blueprints/](./blueprints) instantiate the core templates
 3. **EV Wallbox**:
    - [emhass_basic_trigger_go_echarger_blueprint.yaml](./blueprints/emhass_basic_trigger_go_echarger_blueprint.yaml) instantiates [emhass_basic_trigger.yaml](../blueprints/automation/emhass_basic_trigger.yaml) with `device_type: "go-e"`.
 4. **Modbus Write**:
-   - [emhass_modbuss_writer_pv_battery.yaml](./blueprints/emhass_modbuss_writer_pv_battery.yaml) instantiates [emhass_modbus_writer.yaml](../blueprints/automation/emhass_modbus_writer.yaml).
+   - [emhass_modbuss_writer_pv_battery.yaml](./blueprints/emhass_modbuss_writer_pv_battery.yaml) instantiates [emhass_modbus_writer.yaml](../blueprints/automation/emhass_modbus_writer.yaml) with start/stop template conditions to control grid charging of the PV battery.
 5. **Room Control**:
    - Room-specific control files (e.g. [parents](./blueprints/room_control_parents.yaml), [simon](./blueprints/room_control_simon.yaml)) instantiate [room_control.yaml](../blueprints/automation/room_control.yaml).
 

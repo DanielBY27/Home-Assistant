@@ -32,7 +32,8 @@ All files in this module are located in [blueprints/automation/](./).
 * **[emhass_basic_trigger_go_echarger.yaml](./emhass_basic_trigger_go_echarger.yaml)**:
   - *Legacy Fallback*: Dedicated deferrable load controller for the go-e Wallbox. Functionality has been merged into `emhass_basic_trigger.yaml`. Retained for backwards compatibility.
 * **[emhass_modbus_writer.yaml](./emhass_modbus_writer.yaml)**:
-  - Writes data values to Modbus TCP registers (e.g. Kostal Plenticore minimum SOC control).
+  - Periodically writes data values to Modbus TCP registers in a controlled while-loop (e.g. charging battery storage from grid via Kostal Plenticore register 1034).
+  - *Trigger Config*: Evaluates customizable Jinja2 templates (`start_condition` and `stop_condition`) and updates an optional status helper (`input_status`).
   - *Examples*: Instantiated config at [emhass_modbuss_writer_pv_battery.yaml](../../examples/blueprints/emhass_modbuss_writer_pv_battery.yaml).
 * **[room_control.yaml](./room_control.yaml)**:
   - Thermostat and shutter controller mapping rooms to presence sensors and window state.

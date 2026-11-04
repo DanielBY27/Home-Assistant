@@ -1,7 +1,8 @@
 blueprint:
-  name: EMHASS Modbus writer (v202512)
+  name: EMHASS Modbus writer (v202611)
   description: |
-    This blueprint allows you to write to a Modbus register. However, this requires an entry in the Home Assistant `configuration.yaml` file.
+    This blueprint allows you to write to a Modbus register based on configurable start and stop conditions.
+    However, this requires an entry in the Home Assistant `configuration.yaml` file.
     Before writing to a Modbus register, read your device manual first!
     Example:
     ```
@@ -30,18 +31,30 @@ blueprint:
 
   input:
 
-    # --- EMHASS Config
-    emhass_config:
-      name: EMHASS config
+    # --- Trigger Config
+    trigger_config:
+      name: Trigger config
       description: >
-        Configures the EMHASS options
-      collapsed: true
+        Defines when the Modbus writer starts, stops, and updates an optional status helper.
+      collapsed: false
       input:
-        input_status:
-          name: Status Helper (Input Select)
+        start_condition:
+          name: Start Condition (Template)
           description: >
-            The `input_select` helper that stores the status of this load. MUST have the options: `done`, `wait`, `running` and `force`.
-          default:
+            Jinja2 template formula that evaluates to true when Modbus writing should start.
+          selector:
+            template: {}
+        stop_condition:
+          name: Stop Condition (Template)
+          description: >
+            Jinja2 template formula that evaluates to true when Modbus writing (while loop) should stop.
+          selector:
+            template: {}
+        input_status:
+          name: Status Helper (Input Select, optional)
+          description: >
+            Optional input_select helper (e.g. input_select.pv_battery_emhass_status) that is set to 'running' during active writing and 'done' on completion.
+          default: ""
           selector:
             entity:
               multiple: false
@@ -53,7 +66,7 @@ blueprint:
       name: Modbus config
       description: >
         Defines the modbus options to write.
-      collapsed: true
+      collapsed: false
       input:
         modbus_config_hub:
           name: Name of the modbus hub
@@ -111,7 +124,7 @@ blueprint:
 # ----------------------------
 
 variables:
-  blueprint_version: v202512
+  blueprint_version: v202611
   tmp_input_status: !input input_status
   tmp_modbus_config_hub: !input modbus_config_hub
   tmp_modbus_config_address: !input modbus_config_address
@@ -125,14 +138,10 @@ variables:
 
 triggers:
 
-  - trigger: state
-    entity_id:
-      - !input input_status
-    not_from:
-      - unknown
-      - unavailable
-    to:
-      - running
+  - trigger: template
+    value_template: !input start_condition
+  - trigger: time_pattern
+    minutes: "/5"
   - trigger: homeassistant
     event: start
 
@@ -142,10 +151,8 @@ triggers:
 
 conditions:
 
-  - condition: state
-    entity_id: !input input_status
-    state:
-      - running
+  - condition: template
+    value_template: !input start_condition
 
 # --------------------------
 # --- Modbus Trigger Actions
@@ -153,26 +160,52 @@ conditions:
 
 actions:
 
+  # 1. Update optional status helper to running
+  - if:
+      - condition: template
+        value_template: "{{ tmp_input_status is defined and tmp_input_status != none and tmp_input_status != '' }}"
+    then:
+      - action: input_select.select_option
+        target:
+          entity_id: !input input_status
+        data:
+          option: running
+
+  # 2. While loop: Continue writing Modbus until stop condition is met
   - repeat:
       while:
-        - condition: state
-          entity_id: !input input_status
-          state:
-            - running
+        - condition: not
+          conditions:
+            - condition: template
+              value_template: !input stop_condition
       sequence:
         - action: modbus.write_register
           metadata: {}
           data:
             hub: "{{ tmp_modbus_config_hub | string }}"
-            address: "{{ tmp_modbus_config_address | int }}"
-            slave: "{{ tmp_modbus_config_slave | int }}"
+            address: "{{ tmp_modbus_config_address | int(0) }}"
+            slave: "{{ tmp_modbus_config_slave | int(1) }}"
             value: "{{ tmp_modbus_config_value | from_json }}"
         - delay:
             hours: 0
             minutes: 0
-            seconds: "{{ tmp_modbus_config_wait | int }}"
+            seconds: "{{ tmp_modbus_config_wait | int(25) }}"
             milliseconds: 0
+
+  # 3. Update optional status helper to done
+  - if:
+      - condition: template
+        value_template: "{{ tmp_input_status is defined and tmp_input_status != none and tmp_input_status != '' }}"
+    then:
+      - action: input_select.select_option
+        target:
+          entity_id: !input input_status
+        data:
+          option: done
 
 # ---------------
 # --- Modbus Mode
 # ---------------
+
+mode: single
+max_exceeded: silent

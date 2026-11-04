@@ -1,10 +1,20 @@
 alias: PV Battery Modbus writer
-description: ""
+description: "Periodically writes to Kostal Modbus register 1034 to charge the BYD battery from the grid when EMHASS plans grid charging."
 use_blueprint:
   path: emhass_modbus_writer.yaml
   input:
+    start_condition: >-
+      {{ (states('input_select.pv_battery_emhass_status') in ['done', 'wait', 'unknown', 'unavailable'] or not states('input_select.pv_battery_emhass_status')) and
+         (states('sensor.p_batt_forecast') | float(0.0) < -500) and
+         (states('sensor.p_grid_forecast') | float(0.0) > (states('sensor.p_load_forecast') | float(0.0) + 500)) and
+         (states('sensor.scb_battery_soc') | float(0.0) < states('sensor.soc_batt_forecast') | float(0.0)) }}
+    stop_condition: >-
+      {{ (states('sensor.p_batt_forecast') | float(0.0) >= -100) or
+         (states('sensor.p_grid_forecast') | float(0.0) <= states('sensor.p_load_forecast') | float(0.0)) or
+         (states('sensor.scb_battery_soc') | float(0.0) >= states('sensor.soc_batt_forecast') | float(0.0)) }}
     input_status: input_select.pv_battery_emhass_status
     modbus_config_hub: PLENTICORE10
     modbus_config_address: 1034
     modbus_config_slave: 71
     modbus_config_value: "[0, 50744]"
+    modbus_config_wait: 25
