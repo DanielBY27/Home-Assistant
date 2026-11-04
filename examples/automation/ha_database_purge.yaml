@@ -116,8 +116,4 @@ actions:
           repack: true
           apply_filter: true
           keep_days: 70
-  - action: shell_command.delete_old_nest_images
-    metadata: {}
-    data: {}
-    response_variable: DeleteNestImages
 mode: single

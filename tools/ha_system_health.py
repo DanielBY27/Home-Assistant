@@ -203,8 +203,15 @@ def main():
         except:
             pass
 
+    energy_path = os.path.join(storage_dir, 'energy')
+    if os.path.exists(energy_path):
+        try:
+            with open(energy_path, 'r', encoding='utf-8') as f:
+                full_search_text += "\n" + f.read()
+        except:
+            pass
+
     custom_yaml_sensors = [
-        "sensor.weichwassernutzung_gruenbeck_template",
         "sensor.total_water_usage",
         "sensor.family_group_count_present",
         "sensor.tibber_rohdaten_cache"
@@ -214,11 +221,20 @@ def main():
     ]
 
     all_custom = custom_yaml_sensors + modbus_sensors
+    energy_text = ""
+    if os.path.exists(energy_path):
+        try:
+            with open(energy_path, 'r', encoding='utf-8') as f:
+                energy_text = f.read()
+        except:
+            pass
+
     for ce in all_custom:
         count = len(re.findall(re.escape(ce), full_search_text))
         obj_id = ce.split('.')[1]
         count_obj = len(re.findall(re.escape(obj_id), full_search_text))
-        if count <= 1 and count_obj <= 1:
+        is_in_energy = ce in energy_text
+        if not is_in_energy and count <= 1 and count_obj <= 1:
             report["unused_custom_sensors"].append({
                 "entity_id": ce,
                 "references_count": count
