@@ -3572,6 +3572,31 @@ views:
                               dev_icon: mdi:robot-vacuum
                               sub_sensor: sensor.tanjas_helfer_batterie
                               sub_unit: '%'
+                - type: custom:homematicip-local-climate-schedule-card
+                  card_mod:
+                    style: |
+                      ha-card {
+                        border-radius: 18px !important;
+                        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                        background: var(--ha-card-background, var(--card-background-color)) !important;
+                        box-shadow: none !important;
+                        margin: 12px 0 0 0 !important;
+                        width: 100% !important;
+                        box-sizing: border-box !important;
+                      }
+                  entities:
+                    - entity: climate.wohnzimmer_antrieb_hof
+                      name: Heizungsprofil Wohnzimmer Hof
+                      profile_names:
+                        P1: Anwesend
+                        P2: Abwesend
+                        P3: Fenster geöffnet
+                    - entity: climate.wohnzimmer_antrieb_garten
+                      name: Heizungsprofil Wohnzimmer Garten
+                      profile_names:
+                        P1: Anwesend
+                        P2: Abwesend
+                        P3: Fenster geöffnet
                 - type: custom:button-card
                   template: version_footer
 
@@ -3663,6 +3688,25 @@ views:
                                   dev_name: Mikrowelle
                                   dev_icon: mdi:microwave
                                   power_sensor: sensor.mikrowelle_leistung
+                - type: custom:homematicip-local-climate-schedule-card
+                  card_mod:
+                    style: |
+                      ha-card {
+                        border-radius: 18px !important;
+                        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                        background: var(--ha-card-background, var(--card-background-color)) !important;
+                        box-shadow: none !important;
+                        margin: 12px 0 0 0 !important;
+                        width: 100% !important;
+                        box-sizing: border-box !important;
+                      }
+                  entities:
+                    - entity: climate.kuche_antrieb
+                      name: Heizungsprofil Küche
+                      profile_names:
+                        P1: Anwesend
+                        P2: Abwesend
+                        P3: Fenster geöffnet
                 - type: custom:button-card
                   template: version_footer
 
@@ -3728,6 +3772,25 @@ views:
                                 entity: cover.eltern_rolladen
                                 variables:
                                   shutter_name: Rollladen Eltern
+                - type: custom:homematicip-local-climate-schedule-card
+                  card_mod:
+                    style: |
+                      ha-card {
+                        border-radius: 18px !important;
+                        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                        background: var(--ha-card-background, var(--card-background-color)) !important;
+                        box-shadow: none !important;
+                        margin: 12px 0 0 0 !important;
+                        width: 100% !important;
+                        box-sizing: border-box !important;
+                      }
+                  entities:
+                    - entity: climate.eltern_antrieb
+                      name: Heizungsprofil Eltern
+                      profile_names:
+                        P1: Anwesend
+                        P2: Abwesend
+                        P3: Fenster geöffnet
                 - type: custom:button-card
                   template: version_footer
 
@@ -3793,6 +3856,25 @@ views:
                                 entity: cover.stefan_rolladen
                                 variables:
                                   shutter_name: Rollladen Stefan
+                - type: custom:homematicip-local-climate-schedule-card
+                  card_mod:
+                    style: |
+                      ha-card {
+                        border-radius: 18px !important;
+                        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                        background: var(--ha-card-background, var(--card-background-color)) !important;
+                        box-shadow: none !important;
+                        margin: 12px 0 0 0 !important;
+                        width: 100% !important;
+                        box-sizing: border-box !important;
+                      }
+                  entities:
+                    - entity: climate.stefan_antrieb
+                      name: Heizungsprofil Stefan
+                      profile_names:
+                        P1: Anwesend
+                        P2: Abwesend
+                        P3: Fenster geöffnet
                 - type: custom:button-card
                   template: version_footer
 
@@ -3865,6 +3947,25 @@ views:
                                   dev_name: Fernseher / Konsole Simon
                                   dev_icon: mdi:television-play
                                   power_sensor: sensor.simon_tv_leistung
+                - type: custom:homematicip-local-climate-schedule-card
+                  card_mod:
+                    style: |
+                      ha-card {
+                        border-radius: 18px !important;
+                        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                        background: var(--ha-card-background, var(--card-background-color)) !important;
+                        box-shadow: none !important;
+                        margin: 12px 0 0 0 !important;
+                        width: 100% !important;
+                        box-sizing: border-box !important;
+                      }
+                  entities:
+                    - entity: climate.simon_antrieb
+                      name: Heizungsprofil Simon
+                      profile_names:
+                        P1: Anwesend
+                        P2: Abwesend
+                        P3: Fenster geöffnet
                 - type: custom:button-card
                   template: version_footer
 
@@ -3950,6 +4051,25 @@ views:
                                 variables:
                                   dev_name: Google Home Lautsprecher
                                   dev_icon: mdi:speaker-wireless
+                - type: custom:homematicip-local-climate-schedule-card
+                  card_mod:
+                    style: |
+                      ha-card {
+                        border-radius: 18px !important;
+                        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                        background: var(--ha-card-background, var(--card-background-color)) !important;
+                        box-shadow: none !important;
+                        margin: 12px 0 0 0 !important;
+                        width: 100% !important;
+                        box-sizing: border-box !important;
+                      }
+                  entities:
+                    - entity: climate.lukas_antrieb
+                      name: Heizungsprofil Lukas
+                      profile_names:
+                        P1: Anwesend
+                        P2: Abwesend
+                        P3: Fenster geöffnet
                 - type: custom:button-card
                   template: version_footer
 
@@ -4022,6 +4142,25 @@ views:
                                   dev_icon: mdi:printer-outline
                                   power_sensor: sensor.printer_leistung
                                   sub_sensor: sensor.epson_et_2850_series
+                - type: custom:homematicip-local-climate-schedule-card
+                  card_mod:
+                    style: |
+                      ha-card {
+                        border-radius: 18px !important;
+                        border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                        background: var(--ha-card-background, var(--card-background-color)) !important;
+                        box-shadow: none !important;
+                        margin: 12px 0 0 0 !important;
+                        width: 100% !important;
+                        box-sizing: border-box !important;
+                      }
+                  entities:
+                    - entity: climate.buro_antrieb
+                      name: Heizungsprofil Büro
+                      profile_names:
+                        P1: Anwesend
+                        P2: Abwesend
+                        P3: Fenster geöffnet
                 - type: custom:button-card
                   template: version_footer
 

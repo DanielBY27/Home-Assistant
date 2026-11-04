@@ -1,6 +1,5 @@
 # Git Ignore
-/prompt.txt
-/emhass_config.json
+.agents/tasks/
 /logs/
 *.log
 *.sqlite
