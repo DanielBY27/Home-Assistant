@@ -29,9 +29,13 @@ The files in [examples/blueprints/](./blueprints) instantiate the core templates
 
 ## Virtual Template Sensors (`examples/sensors/`)
 
-To support EMHASS optimization, the system utilizes virtual sensors configured as template helpers:
+To support EMHASS optimization and household resource tracking, the system utilizes virtual sensors configured as template helpers:
 * **[emhass_go-echarger_trigger.yaml](./sensors/emhass_go-echarger_trigger.yaml)**:
   - Template sensor acting as the trigger indicator for the EV Wallbox.
+* **[emhass_config_home_power_no_var_loads.yaml](./sensors/emhass_config_home_power_no_var_loads.yaml)**:
+  - Template sensor calculating base household load excluding variable deferrable appliances for EMHASS ML forecasting.
+* **[total_water_usage.yaml](./sensors/total_water_usage.yaml)**:
+  - Template sensor calculating total household water consumption from Grünbeck Softliq softened water volume and measured blending hardness.
 
 ---
 

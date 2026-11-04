@@ -57,7 +57,12 @@ def main():
     dynamic_entities = {f"sensor.p_deferrable{i}" for i in range(10)} | {
         "sensor.p_load_forecast",
         "sensor.p_pv_forecast",
-        "sensor.cost_fun_profit"
+        "sensor.cost_fun_profit",
+        "sensor.p_batt_forecast",
+        "sensor.p_grid_forecast",
+        "sensor.soc_batt_forecast",
+        "sensor.unit_load_cost",
+        "sensor.unit_prod_price"
     }
 
     known_entity_ids = set(entities.keys()) | set(restore_entities.keys()) | builtin_entities | dynamic_entities
@@ -69,7 +74,7 @@ def main():
         'number.set_value', 'select.select_option', 'switch.turn_on', 'switch.turn_off',
         'light.turn_on', 'light.turn_off', 'climate.set_temperature',
         'climate.set_hvac_mode', 'cover.open_cover', 'cover.close_cover',
-        'cover.set_cover_position', 'system_log.write', 'tts.speak',
+        'cover.stop_cover', 'cover.set_cover_position', 'system_log.write', 'tts.speak',
         'tts.google_translate_de_de', 'input_boolean.turn_on', 'input_boolean.turn_off',
         'input_boolean.toggle', 'input_select.select_option', 'input_text.set_value'
     }
@@ -159,10 +164,11 @@ def main():
         try:
             with open(db, 'r', encoding='utf-8') as f:
                 db_text = f.read()
+                startswith_prefixes = set(re.findall(r"startsWith\s*\(\s*['\"]([a-z_]+\.[a-z0-9_]+)", db_text))
                 matches = re.findall(r'\b([a-z_]+)\.([a-z0-9_]+)\b', db_text)
                 db_entities = {f"{d}.{o}" for d, o in matches}
                 for eid in sorted(db_entities):
-                    if eid in service_actions or eid.endswith('_') or eid.startswith('zone.'):
+                    if eid in service_actions or eid.endswith('_') or eid.startswith('zone.') or eid in startswith_prefixes:
                         continue
                     if eid.split('.')[0] in {'sensor', 'binary_sensor', 'switch', 'light', 'climate', 'media_player', 'camera', 'cover', 'button', 'number', 'select', 'input_boolean', 'input_select', 'input_text', 'input_number', 'weather', 'update'}:
                         if eid not in known_entity_ids:

@@ -1,0 +1,24 @@
+# Total Water Usage Calculation (Grünbeck Softliq Softener)
+# Computes total household water consumption by combining softened water volume
+# with the calculated blending volume of unsoftened raw water based on measured water hardness.
+#
+# Formula:
+# Total Water = V_soft * (1 + H_soft / (H_raw - H_soft)) = (H_soft * V_soft) / (H_raw - H_soft) + V_soft
+- sensor:
+  - name: "Total Water Usage"
+    unique_id: TotalWaterUsageGruenbeck
+    unit_of_measurement: L
+    icon: mdi:water-pump
+    state_class: total_increasing
+    device_class: water
+    availability: >
+      {{ is_number(states('sensor.softliq_d_bs50023489_weichwasserverbrauch'))
+         and is_number(states('sensor.softliq_d_bs50023489_rohwasserharte'))
+         and is_number(states('sensor.softliq_d_bs50023489_weichwasserharte'))
+         and (states('sensor.softliq_d_bs50023489_weichwasserverbrauch') | float(0)) > 0
+         and (states('sensor.softliq_d_bs50023489_rohwasserharte') | float(0)) > (states('sensor.softliq_d_bs50023489_weichwasserharte') | float(0)) }}
+    state: >
+      {% set soft_water = states('sensor.softliq_d_bs50023489_weichwasserharte') | float(0) %}
+      {% set raw_water = states('sensor.softliq_d_bs50023489_rohwasserharte') | float(0) %}
+      {% set soft_water_quantity = states('sensor.softliq_d_bs50023489_weichwasserverbrauch') | float(0) %}
+      {{ (((soft_water * soft_water_quantity) / (raw_water - soft_water)) + soft_water_quantity) | round(2) }}
