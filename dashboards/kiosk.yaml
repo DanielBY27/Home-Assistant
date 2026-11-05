@@ -1180,7 +1180,7 @@ button_card_templates:
   version_footer:
     show_icon: false
     show_name: true
-    name: v202610
+    name: v202611
     styles:
       card:
         - display: block
