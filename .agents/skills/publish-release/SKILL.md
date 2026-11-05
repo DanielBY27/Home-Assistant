@@ -1,6 +1,6 @@
 ---
 name: publish-release
-description: Interactive 8-phase release workflow to verify clean git status, run local Docker unit tests, bump changed blueprint versions, sync them to Home Assistant, push 'develop', and force-publish the 'develop' state to 'main' with step-by-step user confirmation.
+description: Interactive 8-phase release workflow to verify clean git status, run local Docker unit tests, bump changed blueprint and dashboard versions, sync them to Home Assistant, push 'develop', and force-publish the 'develop' state to 'main' with step-by-step user confirmation.
 ---
 
 # Publish Release (`develop` → `main`)
@@ -53,48 +53,66 @@ flowchart TD
 
 ---
 
-## Phase 3: Update Blueprint Versions (`blueprints/automation/`)
+## Phase 3: Update Release Versions (Blueprints & Dashboards)
 
-1. **Identify Changed Blueprints**:
-   Compare `main` and `develop` to find all YAML blueprints modified since the last release:
-   ```powershell
-   git diff --name-only main..develop -- blueprints/automation/*.yaml
+1. **Query Knowledge Graph for Registered Version Target Files**:
+   Before updating files, query the persistent Knowledge Graph (`mcp/memory`) to confirm version locations and keys:
+   ```json
+   // Tool: search_nodes
+   { "query": "version target" }
    ```
-   *(If no blueprint YAML files changed between `main` and `develop`, inform the user and ask whether to skip version bumping or manually select files, then ask for confirmation to proceed to Phase 4).*
+   Registered targets:
+   - **Blueprints** (`blueprints/automation/*.yaml`):
+     - Keys: `blueprint.name` suffix (e.g., `(v202610)`) and `variables.blueprint_version`.
+   - **Kiosk Dashboard** (`dashboards/kiosk.yaml`):
+     - Key: `decluttering_templates.version_footer.name` (around line 1183), format `vYYYYMM[-N]`.
 
-2. **Calculate Target Version String**:
-   Determine the current year and month (`YYYYMM`, e.g., `202610` for October 2026).
-   For each modified blueprint in `blueprints/automation/*.yaml`, inspect the version tag at the end of `blueprint.name` (e.g., `(v202605)` or `(v202605-1)`) and the `variables.blueprint_version` field:
-   - **Case A — Existing base version is older than current `vYYYYMM`** (e.g., `v202605` when current month is `202610`):
-     - New version: `vYYYYMM` (e.g., `v202610`).
-   - **Case B — Existing base version already matches `vYYYYMM` without a patch suffix** (e.g., `v202610`):
-     - Append `-1` → `vYYYYMM-1` (e.g., `v202610-1`).
-   - **Case C — Existing version already has a patch suffix for current `vYYYYMM`** (e.g., `v202610-1` or `v202610-2`) **or is from a future month tag that matches**:
-     - Increment the patch number by `+1` → `vYYYYMM-(N+1)` (e.g., `v202610-2`).
-     *(Note: If an existing version has a newer `YYYYMM` than the current calendar month, e.g., `v202611`, preserve its `YYYYMM` and append/increment `-1` so versions never go backwards).*
+2. **Identify Changed Release Files**:
+   Compare `main` and `develop` to find all blueprints or dashboards modified since the last release:
+   ```powershell
+   git diff --name-only main..develop -- blueprints/automation/*.yaml dashboards/kiosk.yaml
+   ```
+   *(If no versioned files changed between `main` and `develop`, inform the user and ask whether to skip version bumping or manually select files, then ask for confirmation to proceed to Phase 4).*
 
-3. **Present Proposed Version Changes & Confirm**:
-   Show the user a summary table of the affected files, their old version, and the new target version:
-   | Blueprint File | Old Version | New Version |
-   | :--- | :--- | :--- |
-   | `blueprints/automation/...` | `v...` | `v...` |
+3. **Calculate Target Version String**:
+   Determine the current year and month (`YYYYMM`, e.g., `202611` for November 2026).
+   For each modified file, inspect its existing version:
+   - **Case A — Existing base version is older than current `vYYYYMM`** (e.g., `v202610` when current month is `202611`):
+     - New version: `vYYYYMM` (e.g., `v202611`).
+   - **Case B — Existing base version already matches `vYYYYMM` without a patch suffix** (e.g., `v202611`):
+     - Append `-1` → `vYYYYMM-1` (e.g., `v202611-1`).
+   - **Case C — Existing version already has a patch suffix for current `vYYYYMM`** (e.g., `v202611-1` or `v202611-2`) **or is from a future month tag that matches**:
+     - Increment the patch number by `+1` → `vYYYYMM-(N+1)` (e.g., `v202611-2`).
+     *(Note: If an existing version has a newer `YYYYMM` than the current calendar month, preserve its `YYYYMM` and append/increment `-1` so versions never go backwards).*
 
-   Ask the user for confirmation before applying the changes.
+4. **Present Proposed Version Changes & Confirm**:
+   Show the user a summary table of affected files, old versions, and new target versions:
+   | File | Target Location / YAML Key | Old Version | New Version |
+   | :--- | :--- | :--- | :--- |
+   | `blueprints/automation/...` | `blueprint.name` & `blueprint_version` | `v...` | `v...` |
+   | `dashboards/kiosk.yaml` | `decluttering_templates.version_footer.name` | `v...` | `v...` |
 
-4. **Apply Changes, Sync to Home Assistant & Commit**:
+   Ask the user for confirmation before applying changes.
+
+5. **Apply Changes, Sync to Home Assistant & Commit**:
    Once confirmed:
-   - Update both `name: ... (v...)` (line 2) and `blueprint_version: v...` (under `variables:`) in each affected file.
-   - Synchronize the updated blueprints to Home Assistant via `scp` and reload automations via `ha_mcp` (fast and token-efficient):
+   - **Blueprints**: Update both `name: ... (v...)` and `blueprint_version: v...` in each affected blueprint file.
+     - Sync blueprints to Home Assistant via `scp`:
+       ```powershell
+       scp blueprints/automation/*.yaml homeassistant:/config/blueprints/automation/
+       ```
+     - Reload automations via `ha_mcp`: `ha_call_service(domain="automation", service="reload", wait=false)`.
+   - **Dashboards**: Update `name: vYYYYMM[-N]` under `version_footer` in `dashboards/kiosk.yaml`.
+     - Sync dashboard to Home Assistant via `scp` or `ha_config_set_dashboard`:
+       ```powershell
+       scp dashboards/kiosk.yaml homeassistant:/config/dashboards/
+       ```
+   - **Stage and Commit on `develop`**:
      ```powershell
-     scp blueprints/automation/*.yaml homeassistant:/config/blueprints/automation/
+     git add blueprints/automation/*.yaml dashboards/kiosk.yaml
+     git commit -m "chore(release): bump modified blueprint and dashboard versions to <version> for main release"
      ```
-     Followed by `ha_call_service(domain="automation", service="reload", wait=false)`.
-   - Stage and commit the version bump on `develop`:
-     ```powershell
-     git add blueprints/automation/*.yaml
-     git commit -m "chore(blueprints): bump modified blueprint versions to <version> for main release"
-     ```
-   - Report the commit hash and HA sync status, then ask for confirmation to proceed to **Phase 4**.
+   - Report commit hash, HA sync status, and ask for confirmation to proceed to **Phase 4**.
 
 ---
 

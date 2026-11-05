@@ -103,10 +103,11 @@ graph TD
    - It reads the configurations of all active loads from their respective `input_text` JSON helpers, constructs a unified payload, and executes optimization runs.
    - It schedules periodic publish/optimization intervals (e.g. 5 minutes) and ML forecast tuning/training (daily).
 
-2. **Deferrable Load Controllers (`emhass_basic_trigger.yaml` & `emhass_basic_trigger_go_echarger.yaml`)**:
-   - Act as "satellites." Each deferrable load (dishwasher, wallbox, water heater) has its own automation instance.
-   - They maintain their status (`done`, `wait`, `running`, `force`) and output a standardized JSON state in an `input_text` helper, which the basic controller picks up.
-   - They react to the optimized schedule sensors (`sensor.p_deferrableX` created by EMHASS) to switch physical devices on/off.
+2. **Deferrable Load Controller (`emhass_basic_trigger.yaml`)**:
+   - Acts as "satellites." Each deferrable load (dishwasher, wallbox, water heater) has its own automation instance using the `device_type` selector (`standard` or `go-e`).
+   - Maintains status (`done`, `wait`, `running`, `force`, `surplus`) and outputs a standardized JSON payload in an `input_text` helper consumed by the basic controller.
+   - Reacts to optimized schedule sensors (`sensor.p_deferrableX`) to switch physical devices on/off.
+   - *Legacy note*: `emhass_basic_trigger_go_echarger.yaml` is retained for backwards compatibility.
 
 3. **Modbus Writer (`emhass_modbus_writer.yaml`)**:
    - Writes directly to inverter Modbus registers (e.g. Kostal Plenticore) to set parameters like minimum battery State of Charge (`scb_battery_min_soc`) when grid charges or wallbox charges are active.

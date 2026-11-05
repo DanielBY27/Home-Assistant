@@ -49,7 +49,7 @@ Configure in `~/.gemini/config/mcp_config.json`:
         "-i",
         "--rm",
         "-v",
-        "c:/Users/Daniel/Documents/git/Home-Assistant:/app",
+        "${workspaceFolder}:/app",
         "-e",
         "PYTHONPATH=/app/.mcp/google_workspace/src:/app",
         "-w",

@@ -41,7 +41,7 @@ Configure in `~/.gemini/config/mcp_config.json`:
         "-i",
         "--rm",
         "-v",
-        "c:/Users/Daniel/Documents/git/Home-Assistant/.mcp/memory/data:/app/data",
+        "${workspaceFolder}/.mcp/memory/data:/app/data",
         "-e",
         "MEMORY_FILE_PATH=/app/data/memory.json",
         "mcp/memory:latest"
