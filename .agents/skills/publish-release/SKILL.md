@@ -63,9 +63,9 @@ flowchart TD
    ```
    Registered targets:
    - **Blueprints** (`blueprints/automation/*.yaml`):
-     - Keys: `blueprint.name` suffix (e.g., `(v202610)`) and `variables.blueprint_version`.
+     - Keys: `blueprint.name` suffix (around line 2, e.g., `(v202611)`) and `variables.blueprint_version` (around line 125-540).
    - **Kiosk Dashboard** (`dashboards/kiosk.yaml`):
-     - Key: `decluttering_templates.version_footer.name` (around line 1183), format `vYYYYMM[-N]`.
+     - Key: `button_card_templates.version_footer.name` (around line 1183), format `vYYYYMM[-N]`.
 
 2. **Identify Changed Release Files**:
    Compare `main` and `develop` to find all blueprints or dashboards modified since the last release:
@@ -89,30 +89,42 @@ flowchart TD
    Show the user a summary table of affected files, old versions, and new target versions:
    | File | Target Location / YAML Key | Old Version | New Version |
    | :--- | :--- | :--- | :--- |
-   | `blueprints/automation/...` | `blueprint.name` & `blueprint_version` | `v...` | `v...` |
-   | `dashboards/kiosk.yaml` | `decluttering_templates.version_footer.name` | `v...` | `v...` |
+   | `blueprints/automation/...` | `blueprint.name` (~L2) & `blueprint_version` (~L125-540) | `v...` | `v...` |
+   | `dashboards/kiosk.yaml` | `button_card_templates.version_footer.name` (~L1183) | `v...` | `v...` |
 
    Ask the user for confirmation before applying changes.
 
-5. **Apply Changes, Sync to Home Assistant & Commit**:
+5. **Apply Changes, Sync to Home Assistant, Update Knowledge Graph & Commit**:
    Once confirmed:
-   - **Blueprints**: Update both `name: ... (v...)` and `blueprint_version: v...` in each affected blueprint file.
+   - **Blueprints**: Update both `name: ... (v...)` (~line 2) and `blueprint_version: v...` in each affected blueprint file.
      - Sync blueprints to Home Assistant via `scp`:
        ```powershell
        scp blueprints/automation/*.yaml homeassistant:/config/blueprints/automation/
        ```
      - Reload automations via `ha_mcp`: `ha_call_service(domain="automation", service="reload", wait=false)`.
-   - **Dashboards**: Update `name: vYYYYMM[-N]` under `version_footer` in `dashboards/kiosk.yaml`.
-     - Sync dashboard to Home Assistant via `scp` or `ha_config_set_dashboard`:
-       ```powershell
-       scp dashboards/kiosk.yaml homeassistant:/config/dashboards/
-       ```
+   - **Dashboards**: Update `name: vYYYYMM[-N]` under `button_card_templates.version_footer.name` (around line 1183) in `dashboards/kiosk.yaml`.
+     - Deploy dashboard to Home Assistant via `ha_mcp` (`ha_config_set_dashboard`):
+       - Retrieve current config and `config_hash` via `ha_config_get_dashboard(url_path="dashboard-kiosk")`.
+       - Read acknowledgment key via `ha_get_skill_guide` if needed for strict best practice mode (`BestPracticeKey`).
+       - Apply updated version using `python_transform`:
+         ```json
+         // Tool: ha_config_set_dashboard
+         {
+           "url_path": "dashboard-kiosk",
+           "python_transform": "config['button_card_templates']['version_footer']['name'] = 'vYYYYMM[-N]'",
+           "config_hash": "<config_hash>",
+           "BestPracticeKey": "<BestPracticeKey>"
+         }
+         ```
+   - **Update Knowledge Graph (`mcp/memory`)**:
+     - Update entities and observations (`add_observations` / `create_entities`) for all modified blueprints, dashboard targets, and `release_version_targets` with the new versions and approximate line numbers (e.g. `blueprints/automation/...` with lines ~2 and ~125-540, `dashboards/kiosk.yaml` line ~1183).
    - **Stage and Commit on `develop`**:
-     ```powershell
-     git add blueprints/automation/*.yaml dashboards/kiosk.yaml
-     git commit -m "chore(release): bump modified blueprint and dashboard versions to <version> for main release"
-     ```
-   - Report commit hash, HA sync status, and ask for confirmation to proceed to **Phase 4**.
+     - **Only after** the files and the Knowledge Graph have been updated, stage all modified files and commit:
+       ```powershell
+       git add blueprints/automation/*.yaml dashboards/kiosk.yaml .mcp/memory/data/memory.json
+       git commit -m "chore(release): bump modified blueprint and dashboard versions to <version> for main release"
+       ```
+   - Report commit hash, HA sync status, knowledge graph status, and ask for confirmation to proceed to **Phase 4**.
 
 ---
 
