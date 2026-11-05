@@ -143,26 +143,27 @@ The previous 20% recovery hysteresis was intentionally removed because it caused
 
 ### Kostal Min SoC Controller (`examples/automation/kostal_min_soc_controller.yaml`)
 Dynamically controls `number.scb_battery_min_soc` and coordinates with EMHASS forecasts and Wallbox modes:
-- **Triggers**: State changes of `input_select.pv_battery_emhass_status`, `input_select.wallbox_emhass_status`, `select.goe_297534_lmo`, `sensor.soc_batt_forecast`, `sensor.p_batt_forecast`, `sensor.scb_battery_soc`, `sensor.tibber27a_strompreis`, DC power, and Solcast forecast.
+- **Triggers**: Time pattern every 5 minutes (`minutes: "/5"`, `seconds: 10`) synchronized after EMHASS optimization runs, plus immediate state changes of `input_select.pv_battery_emhass_status`, `input_select.wallbox_emhass_status`, and `select.goe_297534_lmo`. High-frequency sensor triggers (PV DC power, Solcast, SoC, Tibber) are omitted to eliminate spam executions.
 - **Redundant Modbus Write Suppression**: All `number.set_value` actions are gated with `if: {{ current_min_setting != target_soc }}` to avoid continuous Modbus TCP bus traffic.
+- **Upper Limit Clamp (85% Maximum)**: All target SoC calculations are strictly clamped to a maximum of 85% (`[10, [target, 85] | min] | max`). This preserves a 5% margin below the water boiler stop condition (`stop_value: 90%` in `emhass_basic_trigger_water_boiler.yaml`), preventing the boiler from pulling expensive grid power when solar drops.
 - **Case 1: Battery Grid Charging (`input_select.pv_battery_emhass_status` in `running`, `force`)**:
-  - Sets `scb_battery_min_soc` to `emhass_grid_charge_soc` (forecast SoC from `sensor.soc_batt_forecast`, rounded up to 5% steps and clamped between 10% and 90%).
+  - Sets `scb_battery_min_soc` to `emhass_grid_charge_soc` (forecast SoC from `sensor.soc_batt_forecast`, rounded up to 5% steps and clamped between 10% and 85%).
 - **Case 2: EV Charging at Wallbox (`input_select.wallbox_emhass_status` active)**:
   - **Subcase 2a: PV Surplus Mode (`select.goe_297534_lmo == '4'`)**:
     - If real PV ($DC1+DC2 \ge 1500\text{ W}$) **and** Solcast remaining forecast $\ge 3.0\text{ kWh}$: Allows battery buffering down to `wallbox_allowed_min_soc` (10%).
-    - Otherwise (cloudy/evening): Protects home battery by locking `scb_battery_min_soc` to `protect_soc` (`[10, current_soc] | max`, rounded up to 5% steps).
+    - Otherwise (cloudy/evening): Protects home battery by locking `scb_battery_min_soc` to `protect_soc` (`[10, [rounded_current, 85] | min] | max`).
   - **Subcase 2b: EMHASS Scheduled Charging / Grid Mode (`select.goe_297534_lmo != '4'`)**:
     - Protects the home battery from discharging into the car during cheap grid EV charging (`scb_battery_min_soc` locked to `protect_soc`).
 - **Default (Normal Household Operation / Idle)**:
   - Aligns with the EMHASS battery plan and dynamic Tibber electricity tariffs:
     - **Economic & Peak Safeguard (`protect_battery_for_peak`)**:
-      - Triggered when current tariff is below the daily average and an expensive peak lies ahead (`tibber_price <= tibber_avg_price` and `tibber_max_price > tibber_price * 1.15`), unless solar is abundant.
-      - Holds battery at `tariff_protect_soc` (`current_soc` rounded to 5% steps) to preserve residual capacity for upcoming high-tariff periods.
+      - Triggered ONLY when current tariff is cheap (`tibber_price <= tibber_avg_price` and `tibber_max_price > tibber_price * 1.15`) and solar is scarce (`not has_solar_abundance`).
+      - In this mode, capacity is reserved for upcoming high-tariff periods via `[tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else 10] | max`.
     - **Solar Abundance Safeguard (`has_solar_abundance`)**:
-      - Prevents unnecessary grid import and holds in spring/summer when solar energy is plentiful (`current_soc >= 60%`, `pv_power >= 2500 W`, `solcast_remaining_today >= 12.0 kWh`, or `max_forecast_soc >= 80%`). Allows normal self-consumption down to 10% because solar recharge is assured.
-    - **EMHASS Hold / Charge Plan (`emhass_wants_hold`: `p_batt_forecast <= 50 W`)**:
-      - When EMHASS plans to preserve battery capacity or is charging, `min_soc` is set to `emhass_hold_soc` (`[10, min(emhass_target_soc, current_soc)]`, rounded to 5% steps). Capping at `current_soc` ensures the inverter never enters a locked state (`min_soc > current_soc`).
-    - **Discharge Mode**: Inverter is free to discharge to cover household consumption or buffer solar fluctuations (`target_normal_soc = 10%`).
+      - Prevents unnecessary battery holds and forced grid imports when solar energy is plentiful (`current_soc >= 60%`, `pv_power >= 2500 W`, `solcast_remaining_today >= 12.0 kWh`, or `max_forecast_soc >= 80%`). Allows normal self-consumption down to 10% because solar recharge is assured.
+    - **High-Tariff / Peak Hours & Natural Self-Consumption**:
+      - In ALL other cases (expensive peak hours, normal daytime operation, or solar abundance), `target_normal_soc` is strictly `10%`.
+      - This guarantees the battery freely discharges to cover household consumption during expensive tariff periods and prevents costly grid imports even when EMHASS forecasts zero net battery draw (`p_batt_forecast <= 50 W`) due to assumed solar coverage.
   - Ensures `select.battery_charging_usage_mode` is `None` (only written if not already `None`).
 
 ### EMHASS PV Battery Status Controller (`examples/automation/emhass_pv_battery_status_controller.yaml`)

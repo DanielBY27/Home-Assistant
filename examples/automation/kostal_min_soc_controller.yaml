@@ -1,6 +1,11 @@
 alias: Kostal min SoC Controller
 description: "Controls the minimum SoC of the Kostal inverter based on EMHASS targets and dynamic Tibber tariffs, protecting battery capacity during cheap tariff hours for upcoming peaks while allowing natural self-consumption in solar abundance and protecting the battery during Wallbox EV charging."
 triggers:
+  # Time pattern trigger: every 5 minutes at 10 seconds (shortly after EMHASS optimization/publish)
+  - trigger: time_pattern
+    minutes: "/5"
+    seconds: 10
+  # State triggers for Wallbox and Battery mode changes requiring prompt protection
   - trigger: state
     entity_id:
       - input_select.pv_battery_emhass_status
@@ -16,37 +21,8 @@ triggers:
       - select.goe_297534_lmo
     for:
       seconds: 3
-  - trigger: state
-    entity_id:
-      - sensor.soc_batt_forecast
-    for:
-      seconds: 5
-  - trigger: state
-    entity_id:
-      - sensor.p_batt_forecast
-    for:
-      seconds: 5
-  - trigger: state
-    entity_id:
-      - sensor.scb_battery_soc
-    for:
-      seconds: 5
-  - trigger: state
-    entity_id:
-      - sensor.tibber27a_strompreis
-    for:
-      seconds: 5
-  - trigger: state
-    entity_id:
-      - sensor.scb_dc1_power
-      - sensor.scb_dc2_power
-    for:
-      seconds: 15
-  - trigger: state
-    entity_id:
-      - sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute
-    for:
-      seconds: 15
+  - trigger: homeassistant
+    event: start
 conditions: []
 actions:
   - variables:
@@ -84,7 +60,10 @@ actions:
         {{ states('sensor.soc_batt_forecast') not in ['unknown', 'unavailable', 'None', ''] and
            states('sensor.p_batt_forecast') not in ['unknown', 'unavailable', 'None', ''] }}
       scheduled_soc_list: "{{ state_attr('sensor.soc_batt_forecast', 'battery_scheduled_soc') | default([], true) }}"
-      max_forecast_soc: "{{ (scheduled_soc_list | map('float', 0.0) | list | max) if (scheduled_soc_list | length > 0) else 0.0 }}"
+
+  # Compute intermediate derived values
+  - variables:
+      max_forecast_soc: "{{ (scheduled_soc_list | map(attribute='soc_batt_forecast') | map('float', 0.0) | list | max) if (scheduled_soc_list | length > 0) else 0.0 }}"
 
   # Compute derived condition in a separate variables step to ensure inputs are resolved
   - variables:
@@ -117,36 +96,37 @@ actions:
       protect_battery_for_peak: >-
         {{ is_cheap_tariff and not has_solar_abundance }}
 
-      # Target SoC to protect current battery reserve for expensive peak hours (rounded to 5%, capped 10-90%)
+      # Maximum min SoC floor is strictly 85% to maintain a buffer below the water boiler shutoff threshold
+      # (stop_value: 90% in emhass_basic_trigger_water_boiler.yaml), preventing boiler grid imports during PV fluctuations.
+      max_protect_soc: 85
+
+      # Target SoC to protect current battery reserve for expensive peak hours (rounded to 5%, capped 10-85%)
       tariff_protect_soc: >-
         {% set rounded_current = ((current_soc / 5) | round(0) * 5) | int(10) %}
-        {{ [10, [rounded_current, 90] | min] | max }}
+        {{ [10, [rounded_current, 85] | min] | max }}
 
-      # Target SoC for active EMHASS grid charging (rounded up to 5%, clamped to 10-90%):
+      # Target SoC for active EMHASS grid charging (rounded up to 5%, clamped to 10-85%):
       emhass_grid_charge_soc: >-
         {% set target_rounded = ((emhass_target_soc / 5) | round(0, 'ceil') * 5) | int(10) %}
-        {{ [10, [target_rounded, 90] | min] | max }}
+        {{ [10, [target_rounded, 85] | min] | max }}
 
       # EMHASS planned hold logic:
-      # When p_batt_forecast <= 50 W, EMHASS does not plan any battery discharge (holding or charging).
-      # In hold mode, raise min_soc up to emhass_target_soc (capped at current_soc so inverter is never locked).
+      # In hold mode (only relevant during cheap hours when saving for a peak), allow EMHASS target SoC to guide hold level.
       emhass_wants_hold: >-
         {{ is_emhass_valid and p_batt_forecast <= 50 }}
 
       emhass_hold_soc: >-
         {% set hold_raw = [emhass_target_soc, current_soc] | min %}
         {% set hold_rounded = ((hold_raw / 5) | round(0) * 5) | int(10) %}
-        {{ [10, [hold_rounded, 90] | min] | max }}
+        {{ [10, [hold_rounded, 85] | min] | max }}
 
       # Normal target SoC (Default branch):
-      # 1. Economic safeguard: hold capacity when tariff is cheap and expensive peak ahead (unless solar abundance)
-      # 2. EMHASS plan: hold battery when EMHASS plans hold / charge
-      # 3. Otherwise allow natural discharge down to 10%
+      # 1. Economic safeguard: hold capacity ONLY when tariff is cheap and expensive peak ahead (and solar is scarce).
+      # 2. In ALL other cases (expensive peak hours, normal daytime, solar abundance):
+      #    Allow natural discharge and self-consumption down to 10% hardware floor.
       target_normal_soc: >-
         {% if protect_battery_for_peak %}
           {{ [tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else 10] | max }}
-        {% elif emhass_wants_hold %}
-          {{ emhass_hold_soc }}
         {% else %}
           10
         {% endif %}
@@ -209,7 +189,7 @@ actions:
                       - variables:
                           protect_soc: >-
                             {% set rounded_current = ((current_soc / 5) | round(0, 'ceil') * 5) | int(10) %}
-                            {{ [10, [rounded_current, 90] | min] | max }}
+                            {{ [10, [rounded_current, 85] | min] | max }}
                       - if:
                           - condition: template
                             value_template: "{{ current_min_setting != protect_soc }}"
@@ -229,7 +209,7 @@ actions:
                   - variables:
                       protect_soc: >-
                         {% set rounded_current = ((current_soc / 5) | round(0, 'ceil') * 5) | int(10) %}
-                        {{ [10, [rounded_current, 90] | min] | max }}
+                        {{ [10, [rounded_current, 85] | min] | max }}
                   - if:
                       - condition: template
                         value_template: "{{ current_min_setting != protect_soc }}"
