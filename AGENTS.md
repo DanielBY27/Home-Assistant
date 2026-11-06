@@ -21,6 +21,7 @@ Before performing tasks in specific domains, review and apply the corresponding 
 - `emhass-update`: Safe update procedure for the EMHASS add-on with automated backup and verification.
 - `ha-develop`: General repository and Home Assistant development guidelines.
 - `ha-system-health`: Deep health checks, orphaned entities, broken cards, database bloat.
+- `ha-system-update-check`: Comprehensive update and compatibility check across versions, changelogs, live logs, dashboards, blueprints, and persistent knowledge graph.
 - `publish-release`: 8-phase interactive release workflow (branch `develop` → `main`).
 - `solcast-update`: Solcast forecast synchronization and intelligent damp factor calculation.
 
@@ -29,11 +30,12 @@ Before performing tasks in specific domains, review and apply the corresponding 
 ## 2. System Environment & Hardware Context
 
 ### Software Environment
-- **Home Assistant Core**: `2026.5.4` (upgraded from `2026.3.1`)
-- **Home Assistant Supervisor**: `2026.05.1`
-- **Operating System (HAOS)**: `17.3`
-- **Frontend Version**: `20260429.4`
-- **EMHASS Integration**: `v0.17.0` (Energy Management Optimization for Home Assistant)
+- **Home Assistant Core**: `2026.11.0` (upgraded from `2026.10.4`)
+- **Home Assistant Supervisor**: `2026.10.5`
+- **Operating System (HAOS)**: `18.4`
+- **Frontend Version**: `20261104.0`
+- **Python Runtime**: `3.14.10`
+- **EMHASS Integration**: `v0.18.8` (Energy Management Optimization for Home Assistant)
   - Add-on slug: `5b918bf2_emhass`
   - Internal API port: `5000`
   - Config folder: `/share`

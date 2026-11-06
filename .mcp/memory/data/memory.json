@@ -92,6 +92,24 @@
 {"type":"entity","entityType":"Documentation","name":"dashboards/README.md","observations":["Documentation for Lovelace Dashboards module (dashboards/kiosk.yaml, dashboards/uebersicht.yaml).","Details tablet kiosk setup with decluttering_templates and centralized version_footer template."]}
 {"type":"entity","entityType":"Documentation","name":"release_version_targets","observations":["Canonical registry of files and YAML paths requiring version bumps during publish-release:","1. dashboards/kiosk.yaml: Key 'decluttering_templates.version_footer.name' (around line 1183), format 'vYYYYMM[-N]'. Managed and bumped in Phase 3 of skill:publish-release.","2. blueprints/automation/emhass_basic.yaml: Keys 'blueprint.name' (suffix ' (vYYYYMM[-N])') and 'variables.blueprint_version' ('vYYYYMM[-N]').","3. blueprints/automation/emhass_basic_trigger.yaml: Keys 'blueprint.name' (suffix ' (vYYYYMM[-N])') and 'variables.blueprint_version' ('vYYYYMM[-N]').","4. blueprints/automation/emhass_basic_trigger_go_echarger.yaml: Keys 'blueprint.name' (suffix ' (vYYYYMM[-N])') and 'variables.blueprint_version' ('vYYYYMM[-N]').","5. blueprints/automation/emhass_modbus_writer.yaml: Keys 'blueprint.name' (suffix ' (vYYYYMM[-N])') and 'variables.blueprint_version' ('vYYYYMM[-N]').","6. blueprints/automation/room_control.yaml: Keys 'blueprint.name' (suffix ' (vYYYYMM[-N])') and 'variables.blueprint_version' ('vYYYYMM[-N]').","1. dashboards/kiosk.yaml: Key 'button_card_templates.version_footer.name' (~line 1183), format 'vYYYYMM[-N]'. Current: v202611. Deployed via ha_mcp ha_config_set_dashboard.","2. blueprints/automation/emhass_basic.yaml: Keys 'blueprint.name' suffix (~line 2) and 'variables.blueprint_version' (~line 273). Current: v202610.","3. blueprints/automation/emhass_basic_trigger.yaml: Keys 'blueprint.name' suffix (~line 2) and 'variables.blueprint_version' (~line 541). Current: v202611.","4. blueprints/automation/emhass_basic_trigger_go_echarger.yaml: Keys 'blueprint.name' suffix (~line 11) and 'variables.blueprint_version' (~line 539). Current: v202611.","5. blueprints/automation/emhass_modbus_writer.yaml: Keys 'blueprint.name' suffix (~line 2) and 'variables.blueprint_version' (~line 127). Current: v202611-1.","6. blueprints/automation/room_control.yaml: Keys 'blueprint.name' suffix (~line 2) and 'variables.blueprint_version' (~line 531). Current: v202610."]}
 {"type":"entity","entityType":"Hardware","name":"kostal:modbus_register_1034","observations":["Kostal Plenticore Modbus TCP holding register 1034 used for battery charging from grid.","Written by blueprints/automation/emhass_modbus_writer.yaml during active battery grid charging windows."]}
+{"type":"entity","entityType":"Skill","name":"skill:ha-system-update-check","observations":["8-phase update audit and compatibility check across versions, changelogs, live logs, dashboards, blueprints, and persistent knowledge graph.","Tracks live HA version vs recorded version in system:homeassistant to detect version jumps.","Audits live logs via ha_mcp for deprecations, errors, and warnings (e.g. custom integration DeviceInfo, trigger init delays).","Inspects dashboard cards (dashboards/kiosk.yaml) against registered resources and HA Core frontend innovations.","Enforces local Docker container tests (tests/run_tests.ps1) before applying blueprint changes.","Synchronizes persistent Knowledge Graph with updated versions and component linkages."]}
+{"type":"entity","entityType":"Service","name":"system:homeassistant","observations":["Home Assistant Core version: 2026.11.0.","Previous Home Assistant Core version: 2026.10.4 (upgraded on 2026-11-05).","Home Assistant Operating System (HAOS): 18.4.","Home Assistant Supervisor: supervisor-2026.10.5.","Python runtime: 3.14.10.","Marketplace (formerly HACS) natively integrated into Core 2026.11.0.","Installed add-ons: Matter Server (9.3.0), Cloudflared (7.0.21), File editor (6.3.0), Advanced SSH & Web Terminal (24.2.1), Home Assistant Google Drive Backup (0.112.1), SQLite Web (6.1.1), EMHASS (v0.18.8)."]}
+{"type":"entity","entityType":"Service","name":"service:kostal_plenticore","observations":["Kostal Plenticore solar inverter integration (entry scb).","Provides DC string power (sensor.scb_dc1_power, sensor.scb_dc2_power) and battery telemetry."]}
+{"type":"entity","entityType":"Service","name":"service:solcast_solar","observations":["Solcast Solar PV forecast integration providing 48h irradiance predictions."]}
+{"type":"entity","entityType":"Service","name":"service:goecharger_api2","observations":["go-e Charger EV wallbox API v2 integration (charger 297534)."]}
+{"type":"entity","entityType":"Service","name":"service:speedport","observations":["Speedport router custom integration. Warning logged in HA 2026.11: ScannerEntity does not provide DeviceInfo (deprecation slated for HA 2027.11)."]}
+{"type":"entity","entityType":"Service","name":"service:homematicip_local","observations":["Homematic IP Local integration (CCU3 WebUI) for radiator thermostats and window sensors."]}
+{"type":"entity","entityType":"Service","name":"service:matter","observations":["Matter integration for Matter-enabled smart home devices. Core 2026.11 adds Matter 1.5 camera and audio support."]}
+{"type":"entity","entityType":"Service","name":"service:zha","observations":["Zigbee Home Automation integration via SMLIGHT SLZB-06MU coordinator. Core 2026.11 adds Zigbee Green Power support."]}
+{"type":"entity","entityType":"Service","name":"service:smlight","observations":["SMLIGHT integration for SLZB-06MU Ethernet/Zigbee coordinator telemetry and management."]}
+{"type":"entity","entityType":"Service","name":"service:roborock","observations":["Roborock robotic vacuum cleaner integration."]}
+{"type":"entity","entityType":"Service","name":"service:fully_kiosk","observations":["Fully Kiosk Browser integration for T65 tablet wall mount kiosk management."]}
+{"type":"entity","entityType":"Service","name":"service:stellantis_vehicles","observations":["MyPeugeot connected vehicle integration for EV battery telemetry and charge status."]}
+{"type":"entity","entityType":"Service","name":"service:gruenbeck_cloud","observations":["Grünbeck cloud integration for softliQ water softener telemetry."]}
+{"type":"entity","entityType":"Service","name":"service:marketplace","observations":["Home Assistant native Marketplace (formerly HACS), introduced in HA 2026.11."]}
+{"type":"entity","entityType":"Service","name":"service:nest","observations":["Google Nest integration for outdoor and indoor smart cameras."]}
+{"type":"entity","entityType":"Service","name":"service:go2rtc","observations":["go2rtc streaming provider for low-latency WebRTC and RTSP camera feeds."]}
+{"type":"entity","entityType":"Service","name":"service:co2signal","observations":["Electricity Maps integration providing grid carbon intensity (CO2 signal)."]}
 {"type":"relation","from":"blueprints/automation/emhass_basic.yaml","to":"service:emhass","relationType":"DISPATCHES_TO"}
 {"type":"relation","from":"blueprints/automation/emhass_basic.yaml","to":"service:solcast","relationType":"MONITORS"}
 {"type":"relation","from":"blueprints/automation/emhass_basic.yaml","to":"service:tibber","relationType":"MONITORS"}
@@ -223,3 +241,25 @@
 {"type":"relation","from":"skill:publish-release","relationType":"CONTROLS","to":"dashboards/kiosk.yaml"}
 {"type":"relation","from":"dashboards/kiosk.yaml","relationType":"DOCUMENTED_IN","to":"dashboards/README.md"}
 {"type":"relation","from":"blueprints/automation/emhass_modbus_writer.yaml","relationType":"CONTROLS","to":"kostal:modbus_register_1034"}
+{"type":"relation","from":"skill:ha-system-update-check","relationType":"MONITORS","to":"system:homeassistant"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:emhass"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:kostal_plenticore"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:solcast_solar"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:tibber"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:goecharger_api2"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:speedport"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:homematicip_local"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:matter"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:zha"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:smlight"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:roborock"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:fully_kiosk"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:stellantis_vehicles"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:gruenbeck_cloud"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:marketplace"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:nest"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:go2rtc"}
+{"type":"relation","from":"system:homeassistant","relationType":"INCLUDES","to":"service:co2signal"}
+{"type":"relation","from":"dashboards/kiosk.yaml","relationType":"DEPENDS_ON","to":"service:fully_kiosk"}
+{"type":"relation","from":"service:solcast_solar","relationType":"PROVIDES_DATA_TO","to":"service:emhass"}
+{"type":"relation","from":"service:tibber","relationType":"PROVIDES_DATA_TO","to":"service:emhass"}
