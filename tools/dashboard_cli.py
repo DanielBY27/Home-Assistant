@@ -11,7 +11,67 @@ import sys
 import yaml
 
 
+class _LiteralStr(str):
+    """Marker subclass so the YAML dumper renders this string in '|' block style."""
+
+
+def _literal_str_representer(dumper, data):
+    return dumper.represent_scalar("tag:yaml.org,2002:str", data, style="|")
+
+
+yaml.add_representer(_LiteralStr, _literal_str_representer)
+
+
+def _mark_multiline_literals(obj):
+    """Recursively wrap multi-line strings so they dump as readable '|' blocks
+    instead of escaped single-line strings (matches this repo's existing YAML style
+    for button_card_templates javascript/CSS/JS blocks)."""
+    if isinstance(obj, dict):
+        return {k: _mark_multiline_literals(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_mark_multiline_literals(v) for v in obj]
+    if isinstance(obj, str) and "\n" in obj:
+        return _LiteralStr(obj)
+    return obj
+
+
+def cmd_from_json(args):
+    """Convert a JSON dashboard config (e.g. from ha_config_get_dashboard) back to YAML.
+
+    Intended to close the loop after live edits via ha_config_set_dashboard
+    (python_transform): fetch the updated config as JSON, then sync it back into the
+    git-tracked YAML source of truth with this command.
+    """
+    file_path = args.file
+    if not os.path.exists(file_path):
+        print(f"Error: File not found at {file_path}", file=sys.stderr)
+        return 1
+
+    with open(file_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    if not isinstance(data, dict):
+        print(f"Error: root of JSON must be a mapping, got {type(data)}", file=sys.stderr)
+        return 1
+
+    converted = _mark_multiline_literals(data)
+    output_path = args.output or args.file
+
+    with open(output_path, "w", encoding="utf-8", newline="\n") as out:
+        yaml.dump(
+            converted,
+            out,
+            allow_unicode=True,
+            default_flow_style=False,
+            sort_keys=False,
+            width=100000,
+        )
+    print(f"Wrote YAML dashboard to {output_path}")
+    return 0
+
+
 def cmd_validate(args):
+
     """Validate dashboard YAML syntax and basic structure."""
     file_path = args.file
     if not os.path.exists(file_path):
@@ -136,9 +196,21 @@ def main():
     parser = argparse.ArgumentParser(description="Home Assistant Dashboard CLI tool")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
+    # from-json
+    fromjson_parser = subparsers.add_parser(
+        "from-json",
+        help="Convert a JSON dashboard config (e.g. ha_config_get_dashboard output) back to YAML",
+    )
+    fromjson_parser.add_argument("file", help="Path to JSON file containing the dashboard config")
+    fromjson_parser.add_argument(
+        "-o", "--output", help="Write YAML to this path (defaults to overwriting --file's YAML sibling... "
+        "actually overwrites the given file's path unless specified; pass the target .yaml explicitly)",
+    )
+
     # validate
     val_parser = subparsers.add_parser("validate", help="Validate YAML syntax and structure")
     val_parser.add_argument("file", help="Path to dashboard YAML file")
+
 
     # to-json
     json_parser = subparsers.add_parser("to-json", help="Convert YAML dashboard to JSON")
@@ -156,8 +228,11 @@ def main():
 
     args = parser.parse_args()
 
-    if args.command == "validate":
+    if args.command == "from-json":
+        sys.exit(cmd_from_json(args))
+    elif args.command == "validate":
         sys.exit(cmd_validate(args))
+
     elif args.command == "to-json":
         sys.exit(cmd_to_json(args))
     elif args.command == "build-transform":
