@@ -369,150 +369,8 @@ button_card_templates:
         z-index: 3;
       }
     tap_action:
-      action: javascript
-      javascript: |
-        [[[
-          if (!entity) return;
-          const old = document.getElementById('kiosk-modal-overlay');
-          if (old) {
-            if (old._closeHandler) old._closeHandler();
-            else old.remove();
-          }
-
-          const camEntity = entity.entity_id;
-          const camStateObj = (hass && hass.states && hass.states[camEntity]) ? hass.states[camEntity] : entity;
-          const camTitle = (variables && variables.cam_title) || (camStateObj.attributes && camStateObj.attributes.friendly_name) || camEntity;
-          const basePicUrl = (camStateObj.attributes && camStateObj.attributes.entity_picture) ? camStateObj.attributes.entity_picture : '';
-
-          const cardWrap = (this && this.shadowRoot) ? this.shadowRoot.querySelector('.kiosk-cam-wrap') : null;
-          const existingStream = cardWrap ? cardWrap.querySelector('ha-camera-stream') : null;
-          if (cardWrap) cardWrap._inModal = true;
-
-          const overlay = document.createElement('div');
-          overlay.id = 'kiosk-modal-overlay';
-          overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;animation:kioskFadeIn 0.18s ease-out;';
-
-          const styleTag = document.createElement('style');
-          styleTag.textContent = '@keyframes kioskFadeIn { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }';
-          overlay.appendChild(styleTag);
-
-          const modal = document.createElement('div');
-          modal.style.cssText = 'width:82vw;height:82vh;max-width:1280px;max-height:920px;background:var(--card-background-color, #1c1c1e);color:var(--primary-text-color, #ffffff);border-radius:24px;border:1px solid var(--divider-color, rgba(128,128,128,0.3));box-shadow:0 24px 64px rgba(0,0,0,0.65);display:flex;flex-direction:column;overflow:hidden;position:relative;';
-          modal.addEventListener('click', (e) => e.stopPropagation());
-
-          const header = document.createElement('div');
-          header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--divider-color, rgba(128,128,128,0.2));background:var(--secondary-background-color, rgba(128,128,128,0.08));';
-          header.innerHTML = `
-            <div style="display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;">
-              <ha-icon icon="mdi:cctv" style="color:var(--primary-color, #03a9f4);--mdc-icon-size:24px;"></ha-icon>
-              <span>${camTitle}</span>
-              <span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:rgba(76,175,80,0.2);color:#4caf50;border:1px solid #4caf50;">LIVE</span>
-            </div>
-          `;
-
-          const closeBtn = document.createElement('button');
-          closeBtn.style.cssText = 'width:40px;height:40px;border-radius:50%;border:1px solid var(--divider-color, rgba(128,128,128,0.3));background:var(--card-background-color, rgba(128,128,128,0.2));color:var(--primary-text-color, #ffffff);display:flex;align-items:center;justify-content:center;cursor:pointer;';
-          closeBtn.innerHTML = '<ha-icon icon="mdi:close" style="--mdc-icon-size:22px;"></ha-icon>';
-
-          const body = document.createElement('div');
-          body.style.cssText = 'flex:1;background:#000;position:relative;overflow:hidden;width:100%;height:100%;';
-
-          let snapInterval = null;
-          if (basePicUrl) {
-            const fallbackImg = document.createElement('img');
-            const sep = basePicUrl.includes('?') ? '&' : '?';
-            fallbackImg.src = `${basePicUrl}${sep}_t=${Date.now()}`;
-            fallbackImg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1;pointer-events:none;';
-            body.appendChild(fallbackImg);
-            snapInterval = setInterval(() => {
-              if (!overlay.isConnected) {
-                clearInterval(snapInterval);
-                return;
-              }
-              const curSt = (window._kioskLatestHass && window._kioskLatestHass.states && window._kioskLatestHass.states[camEntity]) || camStateObj;
-              const curUrl = (curSt && curSt.attributes && curSt.attributes.entity_picture) ? curSt.attributes.entity_picture : basePicUrl;
-              const s = curUrl.includes('?') ? '&' : '?';
-              fallbackImg.src = `${curUrl}${s}_t=${Date.now()}`;
-            }, 3000);
-          }
-
-          const applyModalStreamStyle = (sEl) => {
-            if (!sEl) return;
-            sEl.fitMode = 'contain';
-            sEl.setAttribute('fit-mode', 'contain');
-            sEl.controls = true;
-            sEl.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;z-index:2;pointer-events:auto;background:transparent;';
-            if (sEl.shadowRoot) {
-              let stTag = sEl.shadowRoot.querySelector('#kiosk-cam-cover-style');
-              if (!stTag) {
-                stTag = document.createElement('style');
-                stTag.id = 'kiosk-cam-cover-style';
-                sEl.shadowRoot.appendChild(stTag);
-              }
-              stTag.textContent = 'video, img { width: 100% !important; height: 100% !important; object-fit: contain !important; display: block !important; }';
-              const v = sEl.shadowRoot.querySelector('video');
-              if (v) {
-                v.style.objectFit = 'contain';
-                v.style.width = '100%';
-                v.style.height = '100%';
-                if (v.paused && typeof v.play === 'function') {
-                  v.play().catch(() => {});
-                }
-              }
-            }
-          };
-
-          const streamEl = existingStream || document.createElement('ha-camera-stream');
-          streamEl.muted = true;
-          streamEl.controls = true;
-          streamEl.allowExoPlayer = true;
-          streamEl.hass = hass;
-          streamEl.stateObj = camStateObj;
-          body.appendChild(streamEl);
-          applyModalStreamStyle(streamEl);
-          setTimeout(() => applyModalStreamStyle(streamEl), 150);
-          setTimeout(() => applyModalStreamStyle(streamEl), 600);
-          setTimeout(() => applyModalStreamStyle(streamEl), 1500);
-
-          const closeModal = () => {
-            if (snapInterval) clearInterval(snapInterval);
-            if (cardWrap) {
-              cardWrap._inModal = false;
-              if (streamEl) {
-                streamEl.controls = false;
-                streamEl.fitMode = 'cover';
-                streamEl.setAttribute('fit-mode', 'cover');
-                streamEl.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;pointer-events:none;background:transparent;';
-                if (streamEl.shadowRoot) {
-                  let stTag = streamEl.shadowRoot.querySelector('#kiosk-cam-cover-style');
-                  if (stTag) {
-                    stTag.textContent = 'video, img { width: 100% !important; height: 100% !important; object-fit: cover !important; display: block !important; }';
-                  }
-                  const v = streamEl.shadowRoot.querySelector('video');
-                  if (v) {
-                    v.style.objectFit = 'cover';
-                    v.style.width = '100%';
-                    v.style.height = '100%';
-                    if (v.paused && typeof v.play === 'function') {
-                      v.play().catch(() => {});
-                    }
-                  }
-                }
-                cardWrap.appendChild(streamEl);
-              }
-            }
-            overlay.remove();
-          };
-          overlay._closeHandler = closeModal;
-          closeBtn.addEventListener('click', closeModal);
-          overlay.addEventListener('click', closeModal);
-          header.appendChild(closeBtn);
-
-          modal.appendChild(header);
-          modal.appendChild(body);
-          overlay.appendChild(modal);
-          document.body.appendChild(overlay);
-        ]]]
+      action: navigate
+      navigation_path: '[[[ return entity && entity.entity_id === "camera.entryway" ? "#camera-entryway" : "#camera-backyard"; ]]]'
 
   status_chip:
     template: nav_base
@@ -1351,152 +1209,8 @@ button_card_templates:
           `;
         ]]]
     tap_action:
-      action: javascript
-      javascript: |
-        [[[
-          const old = document.getElementById('kiosk-modal-overlay');
-          if (old) old.remove();
-
-          const w = states['weather.forecast_home_2'];
-          const attr = (w && w.attributes) ? w.attributes : {};
-          const cond = w ? w.state : 'unknown';
-
-          const gTemp = states['sensor.thermometer_garden_temperatur'] ? states['sensor.thermometer_garden_temperatur'].state : '-';
-          const gHum = states['sensor.thermometer_garden_luftfeuchtigkeit'] ? states['sensor.thermometer_garden_luftfeuchtigkeit'].state : '-';
-          const hueTemp = states['sensor.motion_detector_outside_hue_temperatur'] ? parseFloat(states['sensor.motion_detector_outside_hue_temperatur'].state).toFixed(1) : '-';
-          const pvToday = states['sensor.solcast_pv_forecast_prognose_heute'] ? parseFloat(states['sensor.solcast_pv_forecast_prognose_heute'].state).toFixed(1) : '-';
-          const pvTomorrow = states['sensor.solcast_pv_forecast_prognose_morgen'] ? parseFloat(states['sensor.solcast_pv_forecast_prognose_morgen'].state).toFixed(1) : '-';
-
-          const fmtSun = (id) => {
-            const st = states[id];
-            if (!st || !st.state || st.state === 'unknown' || st.state === 'unavailable') return '--:--';
-            try {
-              return new Date(st.state).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-            } catch (e) { return '--:--'; }
-          };
-
-          const condMap = {
-            'clear-night': { label: 'Klare Nacht', icon: 'mdi:weather-night', color: '#5c6bc0' },
-            'cloudy': { label: 'Bewölkt', icon: 'mdi:weather-cloudy', color: '#90a4ae' },
-            'exceptional': { label: 'Wetterwarnung', icon: 'mdi:alert-circle-outline', color: '#f44336' },
-            'fog': { label: 'Nebel', icon: 'mdi:weather-fog', color: '#b0bec5' },
-            'hail': { label: 'Hagel', icon: 'mdi:weather-hail', color: '#4fc3f7' },
-            'lightning': { label: 'Gewitter', icon: 'mdi:weather-lightning', color: '#ffb300' },
-            'lightning-rainy': { label: 'Gewitter & Regen', icon: 'mdi:weather-lightning-rainy', color: '#ff9800' },
-            'partlycloudy': { label: 'Teils bewölkt', icon: 'mdi:weather-partly-cloudy', color: '#ffb74d' },
-            'pouring': { label: 'Starkregen', icon: 'mdi:weather-pouring', color: '#0288d1' },
-            'rainy': { label: 'Regnerisch', icon: 'mdi:weather-rainy', color: '#29b6f6' },
-            'snowy': { label: 'Schneefall', icon: 'mdi:weather-snowy', color: '#e1f5fe' },
-            'snowy-rainy': { label: 'Schneeregen', icon: 'mdi:weather-snowy-rainy', color: '#81d4fa' },
-            'sunny': { label: 'Sonnig', icon: 'mdi:weather-sunny', color: '#ffc107' },
-            'windy': { label: 'Windig', icon: 'mdi:weather-windy', color: '#80cbc4' },
-            'windy-variant': { label: 'Stürmisch', icon: 'mdi:weather-windy-variant', color: '#4db6ac' }
-          };
-          const cInfo = condMap[cond] || { label: cond, icon: 'mdi:weather-partly-cloudy', color: 'var(--primary-color, #03a9f4)' };
-
-          const overlay = document.createElement('div');
-          overlay.id = 'kiosk-modal-overlay';
-          overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;';
-
-          const modal = document.createElement('div');
-          modal.style.cssText = 'width:92vw;height:84vh;height:84dvh;max-width:980px;max-height:860px;margin:auto;background:var(--card-background-color, #1c1c1e);color:var(--primary-text-color, #ffffff);border-radius:24px;border:1px solid var(--divider-color, rgba(128,128,128,0.3));box-shadow:0 24px 64px rgba(0,0,0,0.65);display:flex;flex-direction:column;overflow:hidden;';
-          modal.addEventListener('click', (e) => e.stopPropagation());
-
-          const closeModal = () => overlay.remove();
-          overlay.addEventListener('click', closeModal);
-
-          const header = document.createElement('div');
-          header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--divider-color, rgba(128,128,128,0.2));background:var(--secondary-background-color, rgba(128,128,128,0.08));flex-shrink:0;';
-          header.innerHTML = `
-            <div style="display:flex;align-items:center;gap:12px;">
-              <div style="width:44px;height:44px;border-radius:14px;background:rgba(3,169,244,0.14);display:flex;align-items:center;justify-content:center;color:${cInfo.color};">
-                <ha-icon icon="${cInfo.icon}" style="--mdc-icon-size:28px;"></ha-icon>
-              </div>
-              <div>
-                <div style="font-size:19px;font-weight:700;">Wetterbericht & Außensensoren</div>
-                <div style="font-size:12px;color:var(--secondary-text-color);">Aktuell: ${cInfo.label} &bull; Garten: ${gTemp} °C (${gHum}% rF)</div>
-              </div>
-            </div>
-          `;
-          const closeBtn = document.createElement('button');
-          closeBtn.style.cssText = 'width:40px;height:40px;border-radius:50%;border:1px solid var(--divider-color, rgba(128,128,128,0.3));background:var(--card-background-color);color:var(--primary-text-color);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;';
-          closeBtn.innerHTML = '<ha-icon icon="mdi:close" style="--mdc-icon-size:22px;"></ha-icon>';
-          closeBtn.addEventListener('click', closeModal);
-          header.appendChild(closeBtn);
-
-          const body = document.createElement('div');
-          body.style.cssText = 'padding:20px 22px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:16px;flex:1 1 auto;min-height:0;';
-
-          const boxStyle = 'padding:12px 14px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));';
-
-          const metricsHtml = `
-            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));gap:10px;">
-              <div style="${boxStyle}">
-                <div style="font-size:11px;color:var(--secondary-text-color);">Garten Temperatur</div>
-                <div style="font-size:18px;font-weight:800;margin-top:2px;">${gTemp} °C</div>
-                <div style="font-size:11px;color:var(--secondary-text-color);">Einfahrt Hue: ${hueTemp} °C</div>
-              </div>
-              <div style="${boxStyle}">
-                <div style="font-size:11px;color:var(--secondary-text-color);">Luftfeuchte & Taupunkt</div>
-                <div style="font-size:18px;font-weight:800;margin-top:2px;color:#29b6f6;">${gHum} %</div>
-                <div style="font-size:11px;color:var(--secondary-text-color);">Taupunkt: ${attr.dew_point !== undefined ? attr.dew_point + ' °C' : '-'}</div>
-              </div>
-              <div style="${boxStyle}">
-                <div style="font-size:11px;color:var(--secondary-text-color);">Wind & Luftdruck</div>
-                <div style="font-size:18px;font-weight:800;margin-top:2px;color:#80cbc4;">${attr.wind_speed !== undefined ? attr.wind_speed : '-'} ${attr.wind_speed_unit || 'm/s'}</div>
-                <div style="font-size:11px;color:var(--secondary-text-color);">${attr.pressure !== undefined ? attr.pressure + ' ' + (attr.pressure_unit || 'hPa') : '-'}</div>
-              </div>
-              <div style="${boxStyle}">
-                <div style="font-size:11px;color:var(--secondary-text-color);">Bewölkung & UV-Index</div>
-                <div style="font-size:18px;font-weight:800;margin-top:2px;">${attr.cloud_coverage !== undefined ? Math.round(attr.cloud_coverage) + ' %' : '-'}</div>
-                <div style="font-size:11px;color:var(--secondary-text-color);">UV-Index: ${attr.uv_index !== undefined ? attr.uv_index : '-'}</div>
-              </div>
-              <div style="${boxStyle}">
-                <div style="font-size:11px;color:var(--secondary-text-color);">Solcast PV-Prognose</div>
-                <div style="font-size:18px;font-weight:800;margin-top:2px;color:#ffc107;">${pvToday} kWh</div>
-                <div style="font-size:11px;color:var(--secondary-text-color);">Morgen: ${pvTomorrow} kWh</div>
-              </div>
-              <div style="${boxStyle}">
-                <div style="font-size:11px;color:var(--secondary-text-color);">Sonnenstand</div>
-                <div style="font-size:14px;font-weight:700;margin-top:4px;">↑ ${fmtSun('sensor.sun_next_rising')} &bull; ↓ ${fmtSun('sensor.sun_next_setting')}</div>
-                <div style="font-size:11px;color:var(--secondary-text-color);">Höchststand: ${fmtSun('sensor.sun_next_noon')}</div>
-              </div>
-            </div>
-          `;
-          body.innerHTML = metricsHtml;
-
-          const createWeatherCard = (forecastType, titleText) => {
-            const sectionWrap = document.createElement('div');
-            sectionWrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
-            const lbl = document.createElement('div');
-            lbl.style.cssText = 'font-size:13px;font-weight:700;color:var(--secondary-text-color);padding-left:4px;';
-            lbl.textContent = titleText;
-            sectionWrap.appendChild(lbl);
-
-            const cardEl = document.createElement('hui-weather-forecast-card');
-            try {
-              cardEl.setConfig({
-                type: 'weather-forecast',
-                entity: 'weather.forecast_home_2',
-                show_current: false,
-                show_forecast: true,
-                forecast_type: forecastType,
-                forecast_slots: 8
-              });
-              cardEl.hass = hass;
-              sectionWrap.appendChild(cardEl);
-            } catch (e) {}
-            return sectionWrap;
-          };
-
-          body.appendChild(createWeatherCard('hourly', 'Stündliche Vorhersage'));
-          body.appendChild(createWeatherCard('daily', 'Tagesvorhersage (Nächste Tage)'));
-
-          modal.appendChild(header);
-          modal.appendChild(body);
-          overlay.appendChild(modal);
-          document.body.appendChild(overlay);
-        ]]]
+      action: navigate
+      navigation_path: '#weather-forecast'
 
   energy_node_card:
     template: nav_base
@@ -1672,379 +1386,8 @@ button_card_templates:
         }
       }
     tap_action:
-      action: javascript
-      javascript: |
-        [[[
-          const old = document.getElementById('kiosk-modal-overlay');
-          if (old) old.remove();
-
-          const nType = (variables && variables.node_type) || 'appliance';
-          const title = (variables && variables.modal_title) || (entity && entity.attributes && entity.attributes.friendly_name) || 'Gerätesteuerung';
-          const iconName = (variables && variables.modal_icon) || (entity && entity.attributes && entity.attributes.icon) || 'mdi:flash';
-          const statusEntityId = entity ? entity.entity_id : null;
-          const pwrSensorId = variables && variables.power_sensor ? variables.power_sensor : null;
-          const jsonHelperId = variables && variables.json_helper ? variables.json_helper : null;
-          const deferrableId = variables && variables.deferrable_sensor ? variables.deferrable_sensor : null;
-          const chartSensorId = variables && variables.chart_sensor ? variables.chart_sensor : null;
-          const chartType = (variables && variables.chart_type) || (nType === 'pv' ? 'solcast' : (chartSensorId ? 'usage' : null));
-          const hideTibber = Boolean(variables && variables.hide_tibber) || nType === 'pv' || nType === 'grid';
-
-          const tibberState = states['sensor.tibber27a_strompreis'];
-          const price = tibberState ? (parseFloat(tibberState.state) || 0) : 0;
-          const maxPrice = (tibberState && tibberState.attributes && tibberState.attributes.max_price)
-            ? parseFloat(tibberState.attributes.max_price) : 0.30;
-          const avgPrice = (tibberState && tibberState.attributes && tibberState.attributes.avg_price)
-            ? parseFloat(tibberState.attributes.avg_price) : 0.20;
-          const minPrice = (tibberState && tibberState.attributes && tibberState.attributes.min_price)
-            ? parseFloat(tibberState.attributes.min_price) : 0.15;
-
-          const isExpensive = price >= (avgPrice * 1.10) || price >= (maxPrice - 0.015) || price >= 0.28;
-          const isNearMax = price >= (maxPrice - 0.01);
-
-          const isMobile = window.innerWidth <= 600;
-          const overlay = document.createElement('div');
-          overlay.id = 'kiosk-modal-overlay';
-          overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;';
-
-          const modal = document.createElement('div');
-          modal.style.cssText = `width:${isMobile ? '94vw' : '82vw'};max-width:680px;max-height:${isMobile ? '88vh' : '86vh'};max-height:${isMobile ? '88dvh' : '86dvh'};margin:auto;background:var(--card-background-color, #1c1c1e);color:var(--primary-text-color, #ffffff);border-radius:24px;border:1px solid var(--divider-color, rgba(128,128,128,0.3));box-shadow:0 24px 64px rgba(0,0,0,0.65);display:flex;flex-direction:column;overflow:hidden;`;
-          modal.addEventListener('click', (e) => e.stopPropagation());
-
-          const closeModal = () => overlay.remove();
-          overlay.addEventListener('click', closeModal);
-
-          const header = document.createElement('div');
-          header.style.cssText = `display:flex;align-items:center;justify-content:space-between;padding:${isMobile ? '12px 16px' : '16px 22px'};border-bottom:1px solid var(--divider-color, rgba(128,128,128,0.2));background:var(--secondary-background-color, rgba(128,128,128,0.08));flex-shrink:0;`;
-          header.innerHTML = `
-            <div style="display:flex;align-items:center;gap:12px;">
-              <div style="width:42px;height:42px;border-radius:12px;background:rgba(3,169,244,0.15);display:flex;align-items:center;justify-content:center;color:var(--primary-color, #03a9f4);">
-                <ha-icon icon="${iconName}" style="--mdc-icon-size:24px;"></ha-icon>
-              </div>
-              <div>
-                <div style="font-size:${isMobile ? '16px' : '18px'};font-weight:700;">${title}</div>
-                <div style="font-size:12px;color:var(--secondary-text-color);">EMHASS Energiemanagement & Direktsteuerung</div>
-              </div>
-            </div>
-          `;
-          const closeBtn = document.createElement('button');
-          closeBtn.style.cssText = 'width:38px;height:38px;border-radius:50%;border:1px solid var(--divider-color, rgba(128,128,128,0.3));background:var(--card-background-color);color:var(--primary-text-color);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;';
-          closeBtn.innerHTML = '<ha-icon icon="mdi:close" style="--mdc-icon-size:20px;"></ha-icon>';
-          closeBtn.addEventListener('click', closeModal);
-          header.appendChild(closeBtn);
-
-          const content = document.createElement('div');
-          content.style.cssText = `padding:${isMobile ? '14px 16px' : '20px 22px'};overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:${isMobile ? '12px' : '16px'};`;
-
-          const curState = statusEntityId && states[statusEntityId] ? states[statusEntityId].state : '-';
-          const modalStateLabels = (nType === 'wallbox')
-            ? {
-                'done': 'Stop / Fertig',
-                'wait': 'EMHASS Warten',
-                'running': 'EMHASS Läuft',
-                'surplus': 'PV-Überschuss',
-                'force': 'Force',
-                'force-6': 'Force 6A (4.1 kW)',
-                'force-10': 'Force 10A (6.9 kW)',
-                'force-12': 'Force 12A (8.3 kW)',
-                'force-14': 'Force 14A (9.7 kW)',
-                'force-16': 'Force 16A (11 kW)'
-              }
-            : {
-                'done': 'Fertig (Aus)',
-                'wait': 'EMHASS Warten',
-                'running': 'EMHASS Läuft',
-                'surplus': 'PV-Überschuss',
-                'force': 'Sofort Start (Force)'
-              };
-          const curStateDisplay = modalStateLabels[curState] || curState;
-          const curPwr = pwrSensorId && states[pwrSensorId] ? Math.round(parseFloat(states[pwrSensorId].state) || 0) : 0;
-          const defPwr = deferrableId && states[deferrableId] ? Math.round(parseFloat(states[deferrableId].state) || 0) : null;
-
-          let jsonInfoHtml = '';
-          if (jsonHelperId && states[jsonHelperId] && states[jsonHelperId].state) {
-            try {
-              const parsed = JSON.parse(states[jsonHelperId].state);
-              const ssTime = parsed.ss && parsed.ss > 0
-                ? new Date(parsed.ss * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
-                : 'Nicht geplant';
-              jsonInfoHtml = `
-                <div style="flex-shrink:0;display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;padding:12px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));font-size:12px;">
-                  <div><span style="color:var(--secondary-text-color);display:block;">Nennleistung</span><strong>${parsed.po || 0} W</strong></div>
-                  <div><span style="color:var(--secondary-text-color);display:block;">Laufzeit (Rest)</span><strong>${parsed.ho || 0} h</strong></div>
-                  <div><span style="color:var(--secondary-text-color);display:block;">Geplanter Start</span><strong>${ssTime}</strong></div>
-                </div>
-              `;
-            } catch (e) {}
-          }
-
-          if (nType === 'wallbox') {
-            const carConnected = states['binary_sensor.goe_297534_car_0'] && states['binary_sensor.goe_297534_car_0'].state === 'on';
-            const carSoc = states['sensor.vr3ezzkxzpj688123_batterie'] ? states['sensor.vr3ezzkxzpj688123_batterie'].state : '-';
-            const neededWh = states['sensor.emhass_go_echarger_trigger'] ? Math.round(parseFloat(states['sensor.emhass_go_echarger_trigger'].state) || 0) : 0;
-            jsonInfoHtml += `
-              <div style="flex-shrink:0;display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;padding:12px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));font-size:12px;">
-                <div><span style="color:var(--secondary-text-color);display:block;">Fahrzeug</span><strong style="color:${carConnected ? '#4caf50' : 'var(--secondary-text-color)'};">${carConnected ? 'Verbunden' : 'Getrennt'}</strong></div>
-                <div><span style="color:var(--secondary-text-color);display:block;">Auto Akku SoC</span><strong>${carSoc} %</strong></div>
-                <div><span style="color:var(--secondary-text-color);display:block;">Ladebedarf (95%)</span><strong>${(neededWh / 1000).toFixed(1)} kWh</strong></div>
-              </div>
-            `;
-          }
-
-          if (nType === 'pv' || nType === 'grid' || nType === 'house') {
-            const soc = states['sensor.scb_battery_soc'] ? states['sensor.scb_battery_soc'].state : '-';
-            const minSoc = states['number.scb_battery_min_soc'] ? states['number.scb_battery_min_soc'].state : '-';
-            const pvDc1 = states['sensor.scb_dc1_power'] ? Math.round(parseFloat(states['sensor.scb_dc1_power'].state) || 0) : 0;
-            const pvDc2 = states['sensor.scb_dc2_power'] ? Math.round(parseFloat(states['sensor.scb_dc2_power'].state) || 0) : 0;
-            const homePwr = states['sensor.scb_home_power'] ? Math.round(parseFloat(states['sensor.scb_home_power'].state) || 0) : 0;
-            const gridPwr = states['sensor.scb_home_power_from_grid'] ? Math.round(parseFloat(states['sensor.scb_home_power_from_grid'].state) || 0) : 0;
-            const battPwr = states['sensor.scb_battery_power'] ? Math.round(parseFloat(states['sensor.scb_battery_power'].state) || 0) : 0;
-            const autarky = states['sensor.scb_autarky_day'] ? states['sensor.scb_autarky_day'].state : '-';
-            jsonInfoHtml += `
-              <div style="flex-shrink:0;display:grid;grid-template-columns:repeat(${isMobile ? 2 : 3}, 1fr);gap:10px;padding:12px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));font-size:12px;">
-                <div><span style="color:var(--secondary-text-color);display:block;">PV DC1 + DC2</span><strong style="color:#4caf50;">+${pvDc1 + pvDc2} W</strong></div>
-                <div><span style="color:var(--secondary-text-color);display:block;">Hausverbrauch</span><strong>-${homePwr} W</strong></div>
-                <div><span style="color:var(--secondary-text-color);display:block;">Netzbezug</span><strong style="color:${gridPwr > 20 ? '#f44336' : '#4caf50'};">${gridPwr > 0 ? '-' + gridPwr : '0'} W</strong></div>
-                <div><span style="color:var(--secondary-text-color);display:block;">Haus-Akku SoC</span><strong>${soc}% (Min: ${minSoc}%)</strong></div>
-                <div><span style="color:var(--secondary-text-color);display:block;">Akku Leistung</span><strong>${battPwr < 0 ? 'Lädt (' + Math.abs(battPwr) + ' W)' : (battPwr > 0 ? 'Entlädt (' + battPwr + ' W)' : '0 W')}</strong></div>
-                <div><span style="color:var(--secondary-text-color);display:block;">Autarkie heute</span><strong>${autarky} %</strong></div>
-              </div>
-            `;
-          }
-
-          const priceCompareBanner = `
-            <div style="flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:14px;background:${isExpensive ? 'rgba(244,67,54,0.14)' : 'rgba(76,175,80,0.12)'};border:1.5px solid ${isExpensive ? '#f44336' : '#4caf50'};">
-              <div style="display:flex;align-items:center;gap:10px;">
-                <ha-icon icon="${isExpensive ? 'mdi:flash-alert' : 'mdi:flash-check'}" style="color:${isExpensive ? '#f44336' : '#4caf50'};--mdc-icon-size:22px;"></ha-icon>
-                <div>
-                  <div style="font-size:13px;font-weight:700;color:${isExpensive ? '#f44336' : 'var(--primary-text-color)'};">
-                    ${isExpensive
-                      ? 'Achtung: Hoher Tibber-Strompreis!'
-                      : 'Tibber-Strompreis aktuell günstig / normal'}
-                  </div>
-                  <div style="font-size:11px;color:var(--secondary-text-color);">
-                    Aktuell: <strong>${(price * 100).toFixed(1)} ct/kWh</strong> &bull; Ø Heute: ${(avgPrice * 100).toFixed(1)} ct &bull; Min: ${(minPrice * 100).toFixed(1)} ct &bull; Max: ${(maxPrice * 100).toFixed(1)} ct
-                  </div>
-                </div>
-              </div>
-            </div>
-          `;
-
-          const metricsRow = `
-            <div style="flex-shrink:0;display:grid;grid-template-columns:repeat(${defPwr !== null ? (isMobile ? 2 : 3) : 2}, 1fr);gap:10px;">
-              <div style="padding:12px 14px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));">
-                <div style="font-size:11px;color:var(--secondary-text-color);">Aktueller Status</div>
-                <div style="font-size:16px;font-weight:700;margin-top:2px;">${curStateDisplay}</div>
-              </div>
-              <div style="padding:12px 14px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));">
-                <div style="font-size:11px;color:var(--secondary-text-color);">Live Leistung</div>
-                <div style="font-size:16px;font-weight:700;margin-top:2px;color:${nType === 'pv' ? '#4caf50' : (curPwr > 15 ? '#ff9800' : 'var(--primary-text-color)')};">${nType === 'pv' ? '+' : (curPwr > 0 ? '-' : '')}${curPwr} W</div>
-              </div>
-              ${defPwr !== null ? `
-                <div style="padding:12px 14px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));${isMobile ? 'grid-column:span 2;' : ''}">
-                  <div style="font-size:11px;color:var(--secondary-text-color);">EMHASS Plan-Soll</div>
-                  <div style="font-size:16px;font-weight:700;margin-top:2px;">${defPwr} W</div>
-                </div>
-              ` : ''}
-            </div>
-          `;
-
-          content.innerHTML = metricsRow + jsonInfoHtml + (hideTibber ? '' : priceCompareBanner);
-
-          const warnBox = document.createElement('div');
-          warnBox.style.cssText = 'flex-shrink:0;display:none;padding:14px 16px;border-radius:14px;background:rgba(244,67,54,0.18);border:2px solid #f44336;color:var(--primary-text-color);flex-direction:column;gap:10px;';
-          content.appendChild(warnBox);
-
-          if (statusEntityId && statusEntityId.startsWith('input_select.')) {
-            const actionsTitle = document.createElement('div');
-            actionsTitle.style.cssText = 'flex-shrink:0;font-size:13px;font-weight:700;color:var(--secondary-text-color);margin-top:4px;';
-            actionsTitle.textContent = 'Modus wählen (Force-Start prüft aktuellen Tibber-Strompreis):';
-            content.appendChild(actionsTitle);
-
-            const btnGrid = document.createElement('div');
-            btnGrid.style.cssText = 'flex-shrink:0;display:grid;grid-template-columns:repeat(auto-fit, minmax(125px, 1fr));gap:10px;';
-
-            const optionsList = (nType === 'wallbox')
-              ? [
-                  { opt: 'done', label: 'Stop / Fertig', icon: 'mdi:stop-circle-outline', isForce: false },
-                  { opt: 'wait', label: 'EMHASS Warten', icon: 'mdi:clock-check-outline', isForce: false },
-                  { opt: 'running', label: 'EMHASS Läuft', icon: 'mdi:calendar-clock', isForce: false },
-                  { opt: 'surplus', label: 'PV-Überschuss', icon: 'mdi:solar-power', isForce: false },
-                  { opt: 'force-6', label: 'Force 6A (4.1 kW)', icon: 'mdi:flash', isForce: true },
-                  { opt: 'force-10', label: 'Force 10A (6.9 kW)', icon: 'mdi:flash', isForce: true },
-                  { opt: 'force-12', label: 'Force 12A (8.3 kW)', icon: 'mdi:flash', isForce: true },
-                  { opt: 'force-14', label: 'Force 14A (9.7 kW)', icon: 'mdi:flash', isForce: true },
-                  { opt: 'force-16', label: 'Force 16A (11 kW)', icon: 'mdi:flash-alert', isForce: true }
-                ]
-              : [
-                  { opt: 'done', label: 'Fertig (Aus)', icon: 'mdi:check-circle-outline', isForce: false },
-                  { opt: 'wait', label: 'EMHASS Warten', icon: 'mdi:clock-outline', isForce: false },
-                  { opt: 'running', label: 'EMHASS Läuft', icon: 'mdi:play-circle-outline', isForce: false },
-                  { opt: 'force', label: 'Sofort Start (Force)', icon: 'mdi:flash-alert', isForce: true }
-                ];
-
-            const executeOption = (selectedOpt) => {
-              if (selectedOpt === 'wait' || selectedOpt === 'running') return;
-              hass.callService('input_select', 'select_option', {
-                entity_id: statusEntityId,
-                option: selectedOpt
-              });
-              closeModal();
-            };
-
-            optionsList.forEach((item) => {
-              const isActive = curState === item.opt;
-              const isReadOnly = item.opt === 'wait' || item.opt === 'running';
-              const btn = document.createElement('button');
-              const activeBorder = item.isForce ? '#f44336' : 'var(--primary-color, #03a9f4)';
-              const activeBg = isActive
-                ? 'rgba(3, 169, 244, 0.22)'
-                : (item.isForce ? 'rgba(244, 67, 54, 0.08)' : 'var(--secondary-background-color, rgba(128,128,128,0.1))');
-              btn.style.cssText = `display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:14px;border:${isActive ? '2px solid ' + activeBorder : '1px solid var(--divider-color, rgba(128,128,128,0.25))'};background:${activeBg};color:var(--primary-text-color);font-size:13px;font-weight:600;cursor:${isReadOnly ? 'default' : 'pointer'};text-align:left;`;
-              btn.innerHTML = `
-                <ha-icon icon="${item.icon}" style="--mdc-icon-size:20px;color:${item.isForce ? '#ff9800' : (isActive ? 'var(--primary-color, #03a9f4)' : 'var(--secondary-text-color)')};"></ha-icon>
-                <span>${item.label}</span>
-              `;
-              if (!isReadOnly) {
-                btn.addEventListener('click', () => {
-                  if (item.isForce && (isExpensive || isNearMax || price > minPrice + 0.02)) {
-                    warnBox.style.display = 'flex';
-                    warnBox.innerHTML = `
-                      <div style="display:flex;align-items:flex-start;gap:10px;">
-                        <ha-icon icon="mdi:alert-octagon" style="color:#f44336;--mdc-icon-size:26px;flex-shrink:0;"></ha-icon>
-                        <div style="font-size:13px;line-height:1.4;">
-                          <strong style="color:#f44336;font-size:14px;display:block;margin-bottom:4px;">
-                            Preiswarnung vor Force-Start (${item.label})
-                          </strong>
-                          Der aktuelle Tibber-Preis liegt bei <strong>${(price * 100).toFixed(1)} ct/kWh</strong>
-                          (Tages-Minimum: ${(minPrice * 100).toFixed(1)} ct/kWh, Maximum: ${(maxPrice * 100).toFixed(1)} ct/kWh).
-                          ${isExpensive ? '<strong>Der Strompreis befindet sich aktuell in der Hochpreisphase!</strong> ' : ''}
-                          Möchtest du <strong>${title}</strong> trotzdem sofort im Force-Modus starten statt auf das günstigste EMHASS-Zeitfenster zu warten?
-                        </div>
-                      </div>
-                      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;">
-                        <button id="kiosk-warn-cancel" style="padding:8px 16px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font-weight:600;cursor:pointer;">Abbrechen (EMHASS nutzen)</button>
-                        <button id="kiosk-warn-confirm" style="padding:8px 16px;border-radius:10px;border:none;background:#f44336;color:#ffffff;font-weight:700;cursor:pointer;">Trotzdem Force starten</button>
-                      </div>
-                    `;
-                    warnBox.querySelector('#kiosk-warn-cancel').addEventListener('click', () => {
-                      warnBox.style.display = 'none';
-                    });
-                    warnBox.querySelector('#kiosk-warn-confirm').addEventListener('click', () => {
-                      executeOption(item.opt);
-                    });
-                  } else {
-                    executeOption(item.opt);
-                  }
-                });
-              }
-              btnGrid.appendChild(btn);
-            });
-            content.appendChild(btnGrid);
-          }
-
-          if (chartType === 'solcast' || (chartType === 'usage' && chartSensorId)) {
-            const chartUnit = (variables && variables.chart_unit) || (chartSensorId && chartSensorId.includes('soc') ? '%' : 'W');
-            const isPercentChart = chartUnit === '%';
-            const chartWrap = document.createElement('div');
-            chartWrap.style.cssText = `flex-shrink:0;min-height:${isMobile ? '195px' : '215px'};margin-top:4px;border-radius:14px;background:var(--secondary-background-color, rgba(128,128,128,0.08));border:1px solid var(--divider-color, rgba(128,128,128,0.16));padding:10px 12px 6px 12px;box-sizing:border-box;`;
-
-            const chartTitle = document.createElement('div');
-            chartTitle.style.cssText = 'font-size:12px;font-weight:700;color:var(--secondary-text-color);margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;';
-            chartTitle.innerHTML = chartType === 'solcast'
-              ? '<span>24h Solcast PV-Prognose & Erzeugung (W)</span><span style="font-size:11px;font-weight:500;">Forecast / Ist</span>'
-              : `<span>24h ${isPercentChart ? 'Ladezustand-Verlauf' : 'Leistungsverlauf'} (${chartSensorId})</span><span style="font-size:11px;font-weight:500;">Letzte 24 Stunden</span>`;
-            chartWrap.appendChild(chartTitle);
-
-            if (customElements.get('apexcharts-card')) {
-              const apexEl = document.createElement('apexcharts-card');
-              apexEl.style.cssText = 'display:block;width:100%;min-height:165px;';
-              const baseApexConfig = {
-                chart: { height: isMobile ? '165px' : '185px', toolbar: { show: false } },
-                grid: { borderColor: 'rgba(128, 128, 128, 0.15)', strokeDashArray: 3 },
-                legend: { show: chartType === 'solcast', position: 'top', horizontalAlign: 'right', fontSize: '11px' },
-                xaxis: { labels: { datetimeUTC: false, format: 'HH:mm', style: { colors: 'var(--secondary-text-color)', fontSize: '10px' } } },
-                tooltip: { enabled: true, shared: true }
-              };
-              const cardCfg = chartType === 'solcast'
-                ? {
-                    type: 'custom:apexcharts-card',
-                    graph_span: '24h',
-                    span: { start: 'hour', offset: '-2h' },
-                    now: { show: true, label: 'Jetzt', color: '#f44336' },
-                    apex_config: baseApexConfig,
-                    yaxis: [{ id: 'power', min: 0, decimals: 0, apex_config: { tickAmount: 4 } }],
-                    series: [
-                      {
-                        entity: 'sensor.solcast_pv_forecast_prognose_heute',
-                        name: 'Solcast Forecast (W)',
-                        yaxis_id: 'power',
-                        type: 'area',
-                        curve: 'smooth',
-                        stroke_width: 2,
-                        color: '#ffc107',
-                        opacity: 0.25,
-                        show: { legend_value: false, in_header: false },
-                        data_generator: "const today = (entity && entity.attributes && entity.attributes.detailedForecast) ? entity.attributes.detailedForecast : []; const tomorrowState = hass.states['sensor.solcast_pv_forecast_prognose_morgen']; const tomorrow = (tomorrowState && tomorrowState.attributes && tomorrowState.attributes.detailedForecast) ? tomorrowState.attributes.detailedForecast : []; return today.concat(tomorrow).map(item => [new Date(item.period_start).getTime(), Math.round(item.pv_estimate * 1000)]);"
-                      },
-                      {
-                        entity: 'sensor.scb_sum_power_of_all_pv_dc_inputs',
-                        name: 'PV Ist (W)',
-                        yaxis_id: 'power',
-                        type: 'line',
-                        curve: 'smooth',
-                        stroke_width: 2,
-                        color: '#4caf50',
-                        extend_to: 'now',
-                        show: { legend_value: false, in_header: false }
-                      }
-                    ]
-                  }
-                : {
-                    type: 'custom:apexcharts-card',
-                    graph_span: '24h',
-                    apex_config: baseApexConfig,
-                    yaxis: [
-                      isPercentChart
-                        ? { id: 'power', min: 0, max: 100, decimals: 0, apex_config: { tickAmount: 4 } }
-                        : { id: 'power', min: 0, decimals: 0, apex_config: { tickAmount: 4 } }
-                    ],
-                    series: [
-                      {
-                        entity: chartSensorId,
-                        name: `${title} (${chartUnit})`,
-                        yaxis_id: 'power',
-                        type: 'area',
-                        curve: 'smooth',
-                        stroke_width: 2,
-                        color: isPercentChart ? '#4caf50' : '#03a9f4',
-                        opacity: 0.2,
-                        extend_to: 'now',
-                        show: { legend_value: false, in_header: false },
-                        group_by: { func: 'avg', duration: '10min' }
-                      }
-                    ]
-                  };
-              try {
-                apexEl.setConfig(cardCfg);
-                apexEl.hass = window._kioskLatestHass || hass;
-                chartWrap.appendChild(apexEl);
-              } catch (e) {}
-            } else if (chartSensorId && customElements.get('hui-sensor-card')) {
-              const sensorCard = document.createElement('hui-sensor-card');
-              try {
-                sensorCard.setConfig({ type: 'sensor', entity: chartSensorId, graph: 'line', hours_to_show: 24, detail: 2 });
-                sensorCard.hass = window._kioskLatestHass || hass;
-                chartWrap.appendChild(sensorCard);
-              } catch (e) {}
-            }
-            content.appendChild(chartWrap);
-          }
-
-          modal.appendChild(header);
-          modal.appendChild(content);
-          overlay.appendChild(modal);
-          document.body.appendChild(overlay);
-        ]]]
+      action: navigate
+      navigation_path: '[[[ return variables && variables.popup_hash ? variables.popup_hash : "#"; ]]]'
 
   kiosk_page_layout:
     show_icon: false
@@ -2744,6 +2087,7 @@ button_card_templates:
             - sensor.scb_battery_power
             - sensor.p_deferrable5
           variables:
+            popup_hash: '#energy-battery'
             node_type: house
             modal_title: Haus-Batterie & Kostal Speicher
             modal_icon: mdi:home-battery
@@ -2809,6 +2153,7 @@ button_card_templates:
             - sensor.waschmaschine_leistung_2
             - sensor.p_deferrable2
           variables:
+            popup_hash: '#appliance-washing-machine'
             node_type: appliance
             modal_title: Waschmaschine
             modal_icon: mdi:washing-machine
@@ -2829,6 +2174,7 @@ button_card_templates:
             - sensor.geschirrspuler_leistung
             - sensor.p_deferrable0
           variables:
+            popup_hash: '#appliance-dishwasher'
             node_type: appliance
             modal_title: Geschirrspüler
             modal_icon: mdi:dishwasher
@@ -2849,6 +2195,7 @@ button_card_templates:
             - sensor.tz3000_2putqrmw_ts011f_leistung
             - sensor.p_deferrable1
           variables:
+            popup_hash: '#appliance-dryer'
             node_type: appliance
             modal_title: Wäschetrockner
             modal_icon: mdi:tumble-dryer
@@ -2869,6 +2216,7 @@ button_card_templates:
             - sensor.heisswasser_pv_leistung
             - sensor.p_deferrable3
           variables:
+            popup_hash: '#appliance-boiler'
             node_type: appliance
             modal_title: Heißwasser-Boiler
             modal_icon: mdi:water-boiler
@@ -2885,6 +2233,7 @@ button_card_templates:
           name: PV Anlage
           icon: mdi:solar-power
           variables:
+            popup_hash: '#energy-solar'
             node_type: pv
             modal_title: PV-Anlage (Kostal DC1 + DC2)
             modal_icon: mdi:solar-power
@@ -2899,6 +2248,7 @@ button_card_templates:
           name: Stromnetz
           icon: mdi:transmission-tower
           variables:
+            popup_hash: '#energy-grid'
             node_type: grid
             modal_title: Stromnetz & Netzbezug
             modal_icon: mdi:transmission-tower
@@ -2914,6 +2264,7 @@ button_card_templates:
           name: Wallbox
           icon: mdi:ev-station
           variables:
+            popup_hash: '#appliance-wallbox'
             node_type: wallbox
             modal_title: go-eCharger Wallbox (Auto)
             modal_icon: mdi:ev-station
@@ -2930,6 +2281,7 @@ button_card_templates:
           name: Hauslast
           icon: mdi:home-lightning-bolt-outline
           variables:
+            popup_hash: '#energy-grid'
             node_type: grid
             modal_title: Hausverbrauch & Autarkie
             modal_icon: mdi:home-lightning-bolt-outline
@@ -2937,6 +2289,118 @@ button_card_templates:
             chart_sensor: sensor.emhass_config_home_power_no_var_loads
             chart_type: usage
             hide_tibber: true
+
+  emhass_status_button:
+    template: nav_base
+    show_name: true
+    show_icon: true
+    show_label: true
+    styles:
+      card:
+        - height: 56px
+        - border-radius: 14px
+        - padding: 6px 10px
+        - cursor: |
+            [[[
+              const isRo = variables && variables.readonly;
+              return isRo ? 'default' : 'pointer';
+            ]]]
+        - background: |
+            [[[
+              const isActive = entity && entity.state === variables.target_opt;
+              const isForce = variables && variables.is_force;
+              if (isActive) {
+                if (isForce) return 'rgba(244, 67, 54, 0.22)';
+                if (variables.target_opt === 'running' || variables.target_opt === 'surplus') return 'rgba(76, 175, 80, 0.22)';
+                if (variables.target_opt === 'wait') return 'rgba(255, 193, 7, 0.22)';
+                return 'rgba(3, 169, 244, 0.22)';
+              }
+              return isForce ? 'rgba(244, 67, 54, 0.06)' : 'var(--secondary-background-color, rgba(128, 128, 128, 0.08))';
+            ]]]
+        - border: |
+            [[[
+              const isActive = entity && entity.state === variables.target_opt;
+              const isForce = variables && variables.is_force;
+              if (isActive) {
+                if (isForce) return '2px solid #f44336';
+                if (variables.target_opt === 'running' || variables.target_opt === 'surplus') return '2px solid #4caf50';
+                if (variables.target_opt === 'wait') return '2px solid #ffc107';
+                return '2px solid var(--primary-color, #03a9f4)';
+              }
+              return '1px solid var(--divider-color, rgba(128, 128, 128, 0.18))';
+            ]]]
+      grid:
+        - grid-template-areas: '"i n" "i l"'
+        - grid-template-columns: 28px 1fr
+        - grid-template-rows: auto auto
+        - align-items: center
+      icon:
+        - width: 22px
+        - color: |
+            [[[
+              const isActive = entity && entity.state === variables.target_opt;
+              const isForce = variables && variables.is_force;
+              if (isActive) {
+                if (isForce) return '#f44336';
+                if (variables.target_opt === 'running' || variables.target_opt === 'surplus') return '#4caf50';
+                if (variables.target_opt === 'wait') return '#ffc107';
+                return 'var(--primary-color, #03a9f4)';
+              }
+              return isForce ? '#ff9800' : 'var(--secondary-text-color)';
+            ]]]
+      name:
+        - justify-self: start
+        - font-size: 12px
+        - font-weight: 700
+        - color: var(--primary-text-color)
+      label:
+        - justify-self: start
+        - font-size: 10px
+        - font-weight: 500
+        - color: var(--secondary-text-color)
+    label: |
+      [[[
+        if (variables && variables.label) return variables.label;
+        if (variables && variables.readonly) return 'Automatisch';
+        if (variables && variables.is_force) return 'Manuell';
+        return '';
+      ]]]
+    tap_action:
+      action: call-service
+      service: input_select.select_option
+      service_data:
+        entity_id: '[[[ return entity ? entity.entity_id : null; ]]]'
+        option: '[[[ return variables ? variables.target_opt : "done"; ]]]'
+
+  weather_sensor_chip:
+    template: nav_base
+    show_name: true
+    show_state: true
+    styles:
+      card:
+        - height: 60px
+        - border-radius: 14px
+        - padding: 6px 12px
+        - background: var(--secondary-background-color, rgba(128, 128, 128, 0.08))
+        - border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16))
+      grid:
+        - grid-template-areas: '"i n" "i s"'
+        - grid-template-columns: 28px 1fr
+        - grid-template-rows: auto auto
+        - align-items: center
+      icon:
+        - width: 22px
+        - color: var(--primary-color, #03a9f4)
+      name:
+        - justify-self: start
+        - font-size: 11px
+        - font-weight: 500
+        - color: var(--secondary-text-color)
+      state:
+        - justify-self: start
+        - font-size: 13px
+        - font-weight: 700
+        - color: var(--primary-text-color)
 
   room_header_card:
     triggers_update: all
@@ -3087,101 +2551,6 @@ button_card_templates:
             </div>
           `;
         ]]]
-
-  shutter_btn:
-    styles:
-      card:
-        - height: 42px
-        - border-radius: 12px
-        - background: var(--secondary-background-color, rgba(128, 128, 128, 0.1))
-        - border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.2))
-        - box-shadow: none
-      grid:
-        - grid-template-areas: '"i n"'
-        - grid-template-columns: auto auto
-        - justify-content: center
-        - gap: 6px
-      icon:
-        - width: 18px
-        - color: var(--primary-text-color)
-      name:
-        - font-size: 13px
-        - font-weight: 700
-        - color: var(--primary-text-color)
-
-  room_shutter_card:
-    show_icon: false
-    show_name: false
-
-    styles:
-      card:
-        - background: var(--card-background-color)
-        - border-radius: 18px
-        - border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16))
-        - padding: 14px 18px
-        - box-shadow: var(--ha-card-box-shadow, none)
-      grid:
-        - grid-template-areas: '"head" "btns"'
-        - grid-template-rows: auto auto
-        - gap: 12px
-    custom_fields:
-      head: |
-        [[[
-          const name = (variables && variables.shutter_name) || (entity && entity.attributes && entity.attributes.friendly_name) || 'Rollladen';
-          const st = entity ? entity.state : 'unknown';
-          const pos = (entity && entity.attributes && entity.attributes.current_position !== undefined)
-            ? entity.attributes.current_position
-            : (st === 'open' ? 100 : 0);
-          const isClosed = pos === 0 || st === 'closed';
-          const icon = isClosed ? 'mdi:window-shutter' : 'mdi:window-shutter-open';
-          const color = isClosed ? '#ff9800' : '#4caf50';
-          const stateLabel = isClosed ? 'Geschlossen (0%)' : (pos === 100 ? 'Offen (100%)' : `Position: ${pos}%`);
-
-          return `
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-              <div style="display:flex;align-items:center;gap:12px;">
-                <div style="width:40px;height:40px;border-radius:12px;background:var(--secondary-background-color, rgba(128,128,128,0.12));display:flex;align-items:center;justify-content:center;color:${color};">
-                  <ha-icon icon="${icon}" style="--mdc-icon-size:22px;"></ha-icon>
-                </div>
-                <div style="text-align:left;">
-                  <div style="font-size:15px;font-weight:700;color:var(--primary-text-color);">${name}</div>
-                  <div style="font-size:12px;font-weight:600;color:${color};">${stateLabel}</div>
-                </div>
-              </div>
-            </div>
-          `;
-        ]]]
-      btns:
-        card:
-          type: horizontal-stack
-          cards:
-            - type: custom:button-card
-              template: shutter_btn
-              icon: mdi:arrow-up
-              name: Auf
-              tap_action:
-                action: call-service
-                service: cover.open_cover
-                service_data:
-                  entity_id: '[[[ return entity.entity_id ]]]'
-            - type: custom:button-card
-              template: shutter_btn
-              icon: mdi:stop
-              name: Stop
-              tap_action:
-                action: call-service
-                service: cover.stop_cover
-                service_data:
-                  entity_id: '[[[ return entity.entity_id ]]]'
-            - type: custom:button-card
-              template: shutter_btn
-              icon: mdi:arrow-down
-              name: Zu
-              tap_action:
-                action: call-service
-                service: cover.close_cover
-                service_data:
-                  entity_id: '[[[ return entity.entity_id ]]]'
 
   room_device_card:
     triggers_update: all
@@ -3483,6 +2852,757 @@ views:
                   template: weather_footer_bar
                 - type: custom:button-card
                   template: version_footer
+                # ----------------------------------------------------
+                # BUBBLE CARD POP-UPS
+                # ----------------------------------------------------
+                # 1. Weather Forecast Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#weather-forecast'
+                  name: Wetter & Vorhersage
+                  icon: mdi:weather-partly-cloudy
+                  cards:
+                    - type: weather-forecast
+                      entity: weather.forecast_home_2
+                      forecast_type: daily
+                      show_current: true
+                      show_forecast: true
+                    - type: weather-forecast
+                      entity: weather.forecast_home_2
+                      forecast_type: hourly
+                      show_current: false
+                      show_forecast: true
+                    - type: custom:bubble-card
+                      card_type: separator
+                      name: Außensensoren & Solar
+                      icon: mdi:weather-sunny
+                    - type: grid
+                      columns: 2
+                      square: false
+                      cards:
+                        - type: custom:button-card
+                          template: weather_sensor_chip
+                          entity: sensor.thermometer_garden_temperatur
+                          name: Garten Temperatur
+                          icon: mdi:thermometer
+                        - type: custom:button-card
+                          template: weather_sensor_chip
+                          entity: sensor.thermometer_garden_luftfeuchtigkeit
+                          name: Garten Luftfeuchte
+                          icon: mdi:water-percent
+                        - type: custom:button-card
+                          template: weather_sensor_chip
+                          entity: sensor.motion_detector_outside_hue_beleuchtungsstarke
+                          name: Helligkeit Außen
+                          icon: mdi:brightness-6
+                        - type: custom:button-card
+                          template: weather_sensor_chip
+                          entity: sensor.scb_sum_power_of_all_pv_dc_inputs
+                          name: PV Ist-Leistung
+                          icon: mdi:solar-power
+                        - type: custom:button-card
+                          template: weather_sensor_chip
+                          entity: sensor.solcast_pv_forecast_prognose_heute
+                          name: Solcast Heute
+                          icon: mdi:solar-power-variant
+                        - type: custom:button-card
+                          template: weather_sensor_chip
+                          entity: sensor.solcast_pv_forecast_prognose_morgen
+                          name: Solcast Morgen
+                          icon: mdi:weather-sunset-up
+
+                # 2. Camera Entryway Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#camera-entryway'
+                  name: Live-Kamera Eingang
+                  icon: mdi:cctv
+                  cards:
+                    - type: picture-entity
+                      entity: camera.entryway
+                      camera_view: live
+                      show_state: false
+                      show_name: false
+
+                # 3. Camera Backyard Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#camera-backyard'
+                  name: Live-Kamera Garten
+                  icon: mdi:cctv
+                  cards:
+                    - type: picture-entity
+                      entity: camera.backyard
+                      camera_view: live
+                      show_state: false
+                      show_name: false
+
+                # 4. Dishwasher Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#appliance-dishwasher'
+                  name: Geschirrspüler
+                  icon: mdi:dishwasher
+                  cards:
+                    - type: custom:bubble-card
+                      card_type: separator
+                      name: Steuerung (EMHASS)
+                      icon: mdi:tune
+                    - type: grid
+                      columns: 2
+                      square: false
+                      cards:
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.dishwasher_emhass_status
+                          name: Fertig (Aus)
+                          icon: mdi:check-circle-outline
+                          variables:
+                            target_opt: done
+                            label: Aus / Bereit
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.dishwasher_emhass_status
+                          name: Sofort Start (Force)
+                          icon: mdi:flash-alert
+                          variables:
+                            target_opt: force
+                            is_force: true
+                            label: Sofortstart
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.dishwasher_emhass_status
+                          name: EMHASS Warten
+                          icon: mdi:clock-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: wait
+                            readonly: true
+                            label: Automatisch
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.dishwasher_emhass_status
+                          name: EMHASS Läuft
+                          icon: mdi:play-circle-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: running
+                            readonly: true
+                            label: Automatisch
+                    - type: entities
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.geschirrspuler_leistung
+                          name: Aktuelle Leistung
+                        - entity: sensor.p_deferrable0
+                          name: EMHASS Planleistung
+                        - entity: sensor.geschirrspulerstatistik10
+                          name: 10-Min Durchschnitt
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: Leistungsverlauf (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      series:
+                        - entity: sensor.geschirrspuler_leistung
+                          name: Leistung
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#4caf50'
+                          opacity: 0.2
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+
+                # 5. Washing Machine Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#appliance-washing-machine'
+                  name: Waschmaschine
+                  icon: mdi:washing-machine
+                  cards:
+                    - type: custom:bubble-card
+                      card_type: separator
+                      name: Steuerung (EMHASS)
+                      icon: mdi:tune
+                    - type: grid
+                      columns: 2
+                      square: false
+                      cards:
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.washing_machine_emhass_status
+                          name: Fertig (Aus)
+                          icon: mdi:check-circle-outline
+                          variables:
+                            target_opt: done
+                            label: Aus / Bereit
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.washing_machine_emhass_status
+                          name: Sofort Start (Force)
+                          icon: mdi:flash-alert
+                          variables:
+                            target_opt: force
+                            is_force: true
+                            label: Sofortstart
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.washing_machine_emhass_status
+                          name: EMHASS Warten
+                          icon: mdi:clock-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: wait
+                            readonly: true
+                            label: Automatisch
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.washing_machine_emhass_status
+                          name: EMHASS Läuft
+                          icon: mdi:play-circle-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: running
+                            readonly: true
+                            label: Automatisch
+                    - type: entities
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.waschmaschine_leistung_2
+                          name: Aktuelle Leistung
+                        - entity: sensor.p_deferrable2
+                          name: EMHASS Planleistung
+                        - entity: sensor.waschmaschinestatistik10
+                          name: 10-Min Durchschnitt
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: Leistungsverlauf (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      series:
+                        - entity: sensor.waschmaschine_leistung_2
+                          name: Leistung
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#4caf50'
+                          opacity: 0.2
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+
+                # 6. Tumble Dryer Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#appliance-dryer'
+                  name: Wäschetrockner
+                  icon: mdi:tumble-dryer
+                  cards:
+                    - type: custom:bubble-card
+                      card_type: separator
+                      name: Steuerung (EMHASS)
+                      icon: mdi:tune
+                    - type: grid
+                      columns: 2
+                      square: false
+                      cards:
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.tumble_dryer_emhass_status
+                          name: Fertig (Aus)
+                          icon: mdi:check-circle-outline
+                          variables:
+                            target_opt: done
+                            label: Aus / Bereit
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.tumble_dryer_emhass_status
+                          name: Sofort Start (Force)
+                          icon: mdi:flash-alert
+                          variables:
+                            target_opt: force
+                            is_force: true
+                            label: Sofortstart
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.tumble_dryer_emhass_status
+                          name: EMHASS Warten
+                          icon: mdi:clock-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: wait
+                            readonly: true
+                            label: Automatisch
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.tumble_dryer_emhass_status
+                          name: EMHASS Läuft
+                          icon: mdi:play-circle-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: running
+                            readonly: true
+                            label: Automatisch
+                    - type: entities
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.tz3000_2putqrmw_ts011f_leistung
+                          name: Aktuelle Leistung
+                        - entity: sensor.p_deferrable1
+                          name: EMHASS Planleistung
+                        - entity: sensor.waschetrocknerstatistik10
+                          name: 10-Min Durchschnitt
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: Leistungsverlauf (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      series:
+                        - entity: sensor.tz3000_2putqrmw_ts011f_leistung
+                          name: Leistung
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#4caf50'
+                          opacity: 0.2
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+
+                # 7. Water Boiler Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#appliance-boiler'
+                  name: Heißwasser-Boiler
+                  icon: mdi:water-boiler
+                  cards:
+                    - type: custom:bubble-card
+                      card_type: separator
+                      name: Steuerung (EMHASS)
+                      icon: mdi:tune
+                    - type: grid
+                      columns: 2
+                      square: false
+                      cards:
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.water_bioler_emhass_status
+                          name: Fertig (Aus)
+                          icon: mdi:check-circle-outline
+                          variables:
+                            target_opt: done
+                            label: Aus / Bereit
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.water_bioler_emhass_status
+                          name: Sofort Start (Force)
+                          icon: mdi:flash-alert
+                          variables:
+                            target_opt: force
+                            is_force: true
+                            label: Sofortstart
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.water_bioler_emhass_status
+                          name: EMHASS Warten
+                          icon: mdi:clock-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: wait
+                            readonly: true
+                            label: Automatisch
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.water_bioler_emhass_status
+                          name: EMHASS Läuft
+                          icon: mdi:play-circle-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: running
+                            readonly: true
+                            label: Automatisch
+                    - type: entities
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.heisswasser_pv_leistung
+                          name: Aktuelle Heizleistung
+                        - entity: sensor.p_deferrable3
+                          name: EMHASS Planleistung
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: Heizleistungsverlauf (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      series:
+                        - entity: sensor.heisswasser_pv_leistung
+                          name: Leistung
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#ff9800'
+                          opacity: 0.2
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+
+                # 8. Wallbox Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#appliance-wallbox'
+                  name: go-eCharger Wallbox
+                  icon: mdi:ev-station
+                  cards:
+                    - type: custom:bubble-card
+                      card_type: separator
+                      name: Lademodus (Solar / Automatik)
+                      icon: mdi:tune
+                    - type: grid
+                      columns: 2
+                      square: false
+                      cards:
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: Stop / Bereit
+                          icon: mdi:stop-circle-outline
+                          variables:
+                            target_opt: done
+                            label: Aus / Standby
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: PV-Überschuss
+                          icon: mdi:solar-power
+                          variables:
+                            target_opt: surplus
+                            label: Dynamisch Solar
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: EMHASS Warten
+                          icon: mdi:clock-check-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: wait
+                            readonly: true
+                            label: Automatisch
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: EMHASS Läuft
+                          icon: mdi:calendar-clock
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: running
+                            readonly: true
+                            label: Automatisch
+                    - type: custom:bubble-card
+                      card_type: separator
+                      name: Sofortladen (Netz-Force)
+                      icon: mdi:flash-alert
+                    - type: grid
+                      columns: 3
+                      square: false
+                      cards:
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: Force 6A
+                          icon: mdi:flash
+                          variables:
+                            target_opt: force-6
+                            is_force: true
+                            label: 4.1 kW Netz
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: Force 10A
+                          icon: mdi:flash
+                          variables:
+                            target_opt: force-10
+                            is_force: true
+                            label: 6.9 kW Netz
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: Force 12A
+                          icon: mdi:flash
+                          variables:
+                            target_opt: force-12
+                            is_force: true
+                            label: 8.3 kW Netz
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: Force 14A
+                          icon: mdi:flash
+                          variables:
+                            target_opt: force-14
+                            is_force: true
+                            label: 9.7 kW Netz
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: Force 16A
+                          icon: mdi:flash-alert
+                          variables:
+                            target_opt: force-16
+                            is_force: true
+                            label: 11 kW (Max)
+                    - type: entities
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.goe_297534_nrg_11
+                          name: Ladeleistung (Gesamt)
+                        - entity: sensor.p_deferrable4
+                          name: EMHASS Planleistung
+                        - entity: binary_sensor.goe_297534_car_0
+                          name: Fahrzeug verbunden
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: Ladeleistung (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      series:
+                        - entity: sensor.goe_297534_nrg_11
+                          name: Ladeleistung
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#03a9f4'
+                          opacity: 0.2
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+
+                # 9. Battery Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#energy-battery'
+                  name: Haus-Batterie & Kostal Speicher
+                  icon: mdi:home-battery
+                  cards:
+                    - type: custom:bubble-card
+                      card_type: separator
+                      name: Steuerung & Modus
+                      icon: mdi:tune
+                    - type: grid
+                      columns: 2
+                      square: false
+                      cards:
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.pv_battery_emhass_status
+                          name: Normal (Auto)
+                          icon: mdi:battery-check-outline
+                          variables:
+                            target_opt: done
+                            label: Normalbetrieb
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.pv_battery_emhass_status
+                          name: Netz-Laden (Force)
+                          icon: mdi:flash-alert
+                          variables:
+                            target_opt: force
+                            is_force: true
+                            label: Sofortstart
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.pv_battery_emhass_status
+                          name: EMHASS Warten
+                          icon: mdi:clock-check-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: wait
+                            readonly: true
+                            label: Automatisch
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.pv_battery_emhass_status
+                          name: EMHASS Läuft
+                          icon: mdi:battery-charging-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: running
+                            readonly: true
+                            label: Automatisch
+                    - type: entities
+                      title: Speicher-Parameter
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.scb_battery_soc
+                          name: Ladezustand (SoC)
+                        - entity: sensor.scb_battery_power
+                          name: Batterieleistung (+Entladung / -Ladung)
+                        - entity: number.scb_battery_min_soc
+                          name: Dynamischer Min-SoC (Sperre)
+                          card_mod:
+                            style: |
+                              :host {
+                                pointer-events: none !important;
+                                cursor: default !important;
+                              }
+                              ha-textfield, input {
+                                pointer-events: none !important;
+                              }
+                        - entity: sensor.p_batt_forecast
+                          name: EMHASS Batterie Prognose
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: Batterie SoC & Leistung (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      yaxis:
+                        - id: soc
+                          min: 0
+                          max: 100
+                          decimals: 0
+                          apex_config:
+                            tickAmount: 4
+                        - id: power
+                          opposite: true
+                          decimals: 0
+                      series:
+                        - entity: sensor.scb_battery_soc
+                          name: SoC (%)
+                          yaxis_id: soc
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#4caf50'
+                          opacity: 0.2
+                          extend_to: now
+                        - entity: sensor.scb_battery_power
+                          name: Leistung (W)
+                          yaxis_id: power
+                          type: line
+                          curve: smooth
+                          stroke_width: 1.5
+                          color: '#ff9800'
+                          extend_to: now
+
+                # 10. Solar PV Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#energy-solar'
+                  name: Solaranlage & Prognose
+                  icon: mdi:solar-power
+                  cards:
+                    - type: entities
+                      title: PV Erzeugung & Solcast
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.scb_sum_power_of_all_pv_dc_inputs
+                          name: PV Gesamtleistung DC
+                        - entity: sensor.scb_dc1_power
+                          name: String 1 Leistung
+                        - entity: sensor.scb_dc2_power
+                          name: String 2 Leistung
+                        - entity: sensor.solcast_pv_forecast_prognose_heute
+                          name: Solcast Prognose Heute
+                        - entity: sensor.solcast_pv_forecast_prognose_morgen
+                          name: Solcast Prognose Morgen
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: PV Produktion (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      series:
+                        - entity: sensor.scb_sum_power_of_all_pv_dc_inputs
+                          name: DC Gesamt
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#ffc107'
+                          opacity: 0.2
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+
+                # 11. Grid & Load Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#energy-grid'
+                  name: Stromnetz & Hausverbrauch
+                  icon: mdi:transmission-tower
+                  cards:
+                    - type: entities
+                      title: Netzbezug & Einspeisung
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.scb_home_power_from_grid
+                          name: Netzbezug
+                        - entity: sensor.scb_grid_power
+                          name: Netzleistung
+                        - entity: sensor.emhass_config_home_power_no_var_loads
+                          name: Grundlast Haus
+                        - entity: sensor.tibber27a_strompreis
+                          name: Tibber Strompreis
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: Netz & Hausverbrauch (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      series:
+                        - entity: sensor.scb_home_power_from_grid
+                          name: Netzbezug
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#f44336'
+                          opacity: 0.2
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+                        - entity: sensor.emhass_config_home_power_no_var_loads
+                          name: Hauslast
+                          type: line
+                          curve: smooth
+                          stroke_width: 1.5
+                          color: '#03a9f4'
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+
 
   - title: Wohnen
     path: wohnzimmer
@@ -3548,16 +3668,56 @@ views:
                                   border-radius: 18px !important;
                                   border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
                                 }
-                          - type: custom:button-card
-                            template: room_shutter_card
+                          - type: custom:bubble-card
+                            card_type: cover
                             entity: cover.hmip_broll_2_0036a269a0b6ee
-                            variables:
-                              shutter_name: Rollladen Garten
-                          - type: custom:button-card
-                            template: room_shutter_card
+                            name: Rollladen Garten
+                            icon: mdi:window-shutter
+                            show_state: true
+                            show_attribute: false
+                            show_buttons: true
+                            styles: |
+                              .bubble-card-container,
+                              .bubble-background,
+                              .bubble-cover-background,
+                              .bubble-range-slider,
+                              ha-card {
+                                border-radius: 18px !important;
+                              }
+                            card_mod:
+                              style: |
+                                ha-card {
+                                  border-radius: 18px !important;
+                                  border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                                  overflow: hidden !important;
+                                  --bubble-border-radius: 18px !important;
+                                  --bubble-button-border-radius: 18px !important;
+                                }
+                          - type: custom:bubble-card
+                            card_type: cover
                             entity: cover.wohnzimmer_rolladen_hof
-                            variables:
-                              shutter_name: Rollladen Hof
+                            name: Rollladen Hof
+                            icon: mdi:window-shutter
+                            show_state: true
+                            show_attribute: false
+                            show_buttons: true
+                            styles: |
+                              .bubble-card-container,
+                              .bubble-background,
+                              .bubble-cover-background,
+                              .bubble-range-slider,
+                              ha-card {
+                                border-radius: 18px !important;
+                              }
+                            card_mod:
+                              style: |
+                                ha-card {
+                                  border-radius: 18px !important;
+                                  border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                                  overflow: hidden !important;
+                                  --bubble-border-radius: 18px !important;
+                                  --bubble-button-border-radius: 18px !important;
+                                }
                           - type: custom:button-card
                             template: room_device_card
                             entity: media_player.fernseher_im_wohnzimmer_2
@@ -3655,11 +3815,31 @@ views:
                                 }
                           - type: vertical-stack
                             cards:
-                              - type: custom:button-card
-                                template: room_shutter_card
+                              - type: custom:bubble-card
+                                card_type: cover
                                 entity: cover.kuche_rolladen
-                                variables:
-                                  shutter_name: Rollladen Küche
+                                name: Rollladen Küche
+                                icon: mdi:window-shutter
+                                show_state: true
+                                show_attribute: false
+                                show_buttons: true
+                                styles: |
+                                  .bubble-card-container,
+                                  .bubble-background,
+                                  .bubble-cover-background,
+                                  .bubble-range-slider,
+                                  ha-card {
+                                    border-radius: 18px !important;
+                                  }
+                                card_mod:
+                                  style: |
+                                    ha-card {
+                                      border-radius: 18px !important;
+                                      border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                                      overflow: hidden !important;
+                                      --bubble-border-radius: 18px !important;
+                                      --bubble-button-border-radius: 18px !important;
+                                    }
                               - type: custom:button-card
                                 template: room_device_card
                                 entity: input_select.dishwasher_emhass_status
@@ -3767,11 +3947,31 @@ views:
                                 }
                           - type: vertical-stack
                             cards:
-                              - type: custom:button-card
-                                template: room_shutter_card
+                              - type: custom:bubble-card
+                                card_type: cover
                                 entity: cover.eltern_rolladen
-                                variables:
-                                  shutter_name: Rollladen Eltern
+                                name: Rollladen Eltern
+                                icon: mdi:window-shutter
+                                show_state: true
+                                show_attribute: false
+                                show_buttons: true
+                                styles: |
+                                  .bubble-card-container,
+                                  .bubble-background,
+                                  .bubble-cover-background,
+                                  .bubble-range-slider,
+                                  ha-card {
+                                    border-radius: 18px !important;
+                                  }
+                                card_mod:
+                                  style: |
+                                    ha-card {
+                                      border-radius: 18px !important;
+                                      border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                                      overflow: hidden !important;
+                                      --bubble-border-radius: 18px !important;
+                                      --bubble-button-border-radius: 18px !important;
+                                    }
                 - type: custom:homematicip-local-climate-schedule-card
                   card_mod:
                     style: |
@@ -3851,11 +4051,31 @@ views:
                                 }
                           - type: vertical-stack
                             cards:
-                              - type: custom:button-card
-                                template: room_shutter_card
+                              - type: custom:bubble-card
+                                card_type: cover
                                 entity: cover.stefan_rolladen
-                                variables:
-                                  shutter_name: Rollladen Stefan
+                                name: Rollladen Stefan
+                                icon: mdi:window-shutter
+                                show_state: true
+                                show_attribute: false
+                                show_buttons: true
+                                styles: |
+                                  .bubble-card-container,
+                                  .bubble-background,
+                                  .bubble-cover-background,
+                                  .bubble-range-slider,
+                                  ha-card {
+                                    border-radius: 18px !important;
+                                  }
+                                card_mod:
+                                  style: |
+                                    ha-card {
+                                      border-radius: 18px !important;
+                                      border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                                      overflow: hidden !important;
+                                      --bubble-border-radius: 18px !important;
+                                      --bubble-button-border-radius: 18px !important;
+                                    }
                 - type: custom:homematicip-local-climate-schedule-card
                   card_mod:
                     style: |
@@ -3935,11 +4155,31 @@ views:
                                 }
                           - type: vertical-stack
                             cards:
-                              - type: custom:button-card
-                                template: room_shutter_card
+                              - type: custom:bubble-card
+                                card_type: cover
                                 entity: cover.simon_rolladen
-                                variables:
-                                  shutter_name: Rollladen Simon
+                                name: Rollladen Simon
+                                icon: mdi:window-shutter
+                                show_state: true
+                                show_attribute: false
+                                show_buttons: true
+                                styles: |
+                                  .bubble-card-container,
+                                  .bubble-background,
+                                  .bubble-cover-background,
+                                  .bubble-range-slider,
+                                  ha-card {
+                                    border-radius: 18px !important;
+                                  }
+                                card_mod:
+                                  style: |
+                                    ha-card {
+                                      border-radius: 18px !important;
+                                      border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                                      overflow: hidden !important;
+                                      --bubble-border-radius: 18px !important;
+                                      --bubble-button-border-radius: 18px !important;
+                                    }
                               - type: custom:button-card
                                 template: room_device_card
                                 entity: switch.simon_tv
@@ -4026,11 +4266,31 @@ views:
                                 }
                           - type: vertical-stack
                             cards:
-                              - type: custom:button-card
-                                template: room_shutter_card
+                              - type: custom:bubble-card
+                                card_type: cover
                                 entity: cover.lukas_rolladen
-                                variables:
-                                  shutter_name: Rollladen Lukas
+                                name: Rollladen Lukas
+                                icon: mdi:window-shutter
+                                show_state: true
+                                show_attribute: false
+                                show_buttons: true
+                                styles: |
+                                  .bubble-card-container,
+                                  .bubble-background,
+                                  .bubble-cover-background,
+                                  .bubble-range-slider,
+                                  ha-card {
+                                    border-radius: 18px !important;
+                                  }
+                                card_mod:
+                                  style: |
+                                    ha-card {
+                                      border-radius: 18px !important;
+                                      border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                                      overflow: hidden !important;
+                                      --bubble-border-radius: 18px !important;
+                                      --bubble-button-border-radius: 18px !important;
+                                    }
                               - type: custom:button-card
                                 template: room_device_card
                                 entity: switch.lukas_workstation
@@ -4129,11 +4389,31 @@ views:
                                 }
                           - type: vertical-stack
                             cards:
-                              - type: custom:button-card
-                                template: room_shutter_card
+                              - type: custom:bubble-card
+                                card_type: cover
                                 entity: cover.buro_rolladen
-                                variables:
-                                  shutter_name: Rollladen Büro
+                                name: Rollladen Büro
+                                icon: mdi:window-shutter
+                                show_state: true
+                                show_attribute: false
+                                show_buttons: true
+                                styles: |
+                                  .bubble-card-container,
+                                  .bubble-background,
+                                  .bubble-cover-background,
+                                  .bubble-range-slider,
+                                  ha-card {
+                                    border-radius: 18px !important;
+                                  }
+                                card_mod:
+                                  style: |
+                                    ha-card {
+                                      border-radius: 18px !important;
+                                      border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                                      overflow: hidden !important;
+                                      --bubble-border-radius: 18px !important;
+                                      --bubble-button-border-radius: 18px !important;
+                                    }
                               - type: custom:button-card
                                 template: room_device_card
                                 entity: switch.printer
@@ -4362,3 +4642,673 @@ views:
                               sub_unit: ' kg Salz'
                 - type: custom:button-card
                   template: version_footer
+
+                # ----------------------------------------------------
+                # BUBBLE CARD POP-UPS (ENERGIE & APPLIANCES)
+                # ----------------------------------------------------
+                # 1. Dishwasher Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#appliance-dishwasher'
+                  name: Geschirrspüler
+                  icon: mdi:dishwasher
+                  cards:
+                    - type: custom:bubble-card
+                      card_type: separator
+                      name: Steuerung (EMHASS)
+                      icon: mdi:tune
+                    - type: grid
+                      columns: 2
+                      square: false
+                      cards:
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.dishwasher_emhass_status
+                          name: Fertig (Aus)
+                          icon: mdi:check-circle-outline
+                          variables:
+                            target_opt: done
+                            label: Aus / Bereit
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.dishwasher_emhass_status
+                          name: Sofort Start (Force)
+                          icon: mdi:flash-alert
+                          variables:
+                            target_opt: force
+                            is_force: true
+                            label: Sofortstart
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.dishwasher_emhass_status
+                          name: EMHASS Warten
+                          icon: mdi:clock-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: wait
+                            readonly: true
+                            label: Automatisch
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.dishwasher_emhass_status
+                          name: EMHASS Läuft
+                          icon: mdi:play-circle-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: running
+                            readonly: true
+                            label: Automatisch
+                    - type: entities
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.geschirrspuler_leistung
+                          name: Aktuelle Leistung
+                        - entity: sensor.p_deferrable0
+                          name: EMHASS Planleistung
+                        - entity: sensor.geschirrspulerstatistik10
+                          name: 10-Min Durchschnitt
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: Leistungsverlauf (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      series:
+                        - entity: sensor.geschirrspuler_leistung
+                          name: Leistung
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#4caf50'
+                          opacity: 0.2
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+
+                # 2. Washing Machine Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#appliance-washing-machine'
+                  name: Waschmaschine
+                  icon: mdi:washing-machine
+                  cards:
+                    - type: custom:bubble-card
+                      card_type: separator
+                      name: Steuerung (EMHASS)
+                      icon: mdi:tune
+                    - type: grid
+                      columns: 2
+                      square: false
+                      cards:
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.washing_machine_emhass_status
+                          name: Fertig (Aus)
+                          icon: mdi:check-circle-outline
+                          variables:
+                            target_opt: done
+                            label: Aus / Bereit
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.washing_machine_emhass_status
+                          name: Sofort Start (Force)
+                          icon: mdi:flash-alert
+                          variables:
+                            target_opt: force
+                            is_force: true
+                            label: Sofortstart
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.washing_machine_emhass_status
+                          name: EMHASS Warten
+                          icon: mdi:clock-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: wait
+                            readonly: true
+                            label: Automatisch
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.washing_machine_emhass_status
+                          name: EMHASS Läuft
+                          icon: mdi:play-circle-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: running
+                            readonly: true
+                            label: Automatisch
+                    - type: entities
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.waschmaschine_leistung_2
+                          name: Aktuelle Leistung
+                        - entity: sensor.p_deferrable2
+                          name: EMHASS Planleistung
+                        - entity: sensor.waschmaschinestatistik10
+                          name: 10-Min Durchschnitt
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: Leistungsverlauf (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      series:
+                        - entity: sensor.waschmaschine_leistung_2
+                          name: Leistung
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#4caf50'
+                          opacity: 0.2
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+
+                # 3. Tumble Dryer Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#appliance-dryer'
+                  name: Wäschetrockner
+                  icon: mdi:tumble-dryer
+                  cards:
+                    - type: custom:bubble-card
+                      card_type: separator
+                      name: Steuerung (EMHASS)
+                      icon: mdi:tune
+                    - type: grid
+                      columns: 2
+                      square: false
+                      cards:
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.tumble_dryer_emhass_status
+                          name: Fertig (Aus)
+                          icon: mdi:check-circle-outline
+                          variables:
+                            target_opt: done
+                            label: Aus / Bereit
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.tumble_dryer_emhass_status
+                          name: Sofort Start (Force)
+                          icon: mdi:flash-alert
+                          variables:
+                            target_opt: force
+                            is_force: true
+                            label: Sofortstart
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.tumble_dryer_emhass_status
+                          name: EMHASS Warten
+                          icon: mdi:clock-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: wait
+                            readonly: true
+                            label: Automatisch
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.tumble_dryer_emhass_status
+                          name: EMHASS Läuft
+                          icon: mdi:play-circle-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: running
+                            readonly: true
+                            label: Automatisch
+                    - type: entities
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.tz3000_2putqrmw_ts011f_leistung
+                          name: Aktuelle Leistung
+                        - entity: sensor.p_deferrable1
+                          name: EMHASS Planleistung
+                        - entity: sensor.waschetrocknerstatistik10
+                          name: 10-Min Durchschnitt
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: Leistungsverlauf (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      series:
+                        - entity: sensor.tz3000_2putqrmw_ts011f_leistung
+                          name: Leistung
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#4caf50'
+                          opacity: 0.2
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+
+                # 4. Water Boiler Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#appliance-boiler'
+                  name: Heißwasser-Boiler
+                  icon: mdi:water-boiler
+                  cards:
+                    - type: custom:bubble-card
+                      card_type: separator
+                      name: Steuerung (EMHASS)
+                      icon: mdi:tune
+                    - type: grid
+                      columns: 2
+                      square: false
+                      cards:
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.water_bioler_emhass_status
+                          name: Fertig (Aus)
+                          icon: mdi:check-circle-outline
+                          variables:
+                            target_opt: done
+                            label: Aus / Bereit
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.water_bioler_emhass_status
+                          name: Sofort Start (Force)
+                          icon: mdi:flash-alert
+                          variables:
+                            target_opt: force
+                            is_force: true
+                            label: Sofortstart
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.water_bioler_emhass_status
+                          name: EMHASS Warten
+                          icon: mdi:clock-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: wait
+                            readonly: true
+                            label: Automatisch
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.water_bioler_emhass_status
+                          name: EMHASS Läuft
+                          icon: mdi:play-circle-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: running
+                            readonly: true
+                            label: Automatisch
+                    - type: entities
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.heisswasser_pv_leistung
+                          name: Aktuelle Heizleistung
+                        - entity: sensor.p_deferrable3
+                          name: EMHASS Planleistung
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: Heizleistungsverlauf (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      series:
+                        - entity: sensor.heisswasser_pv_leistung
+                          name: Leistung
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#ff9800'
+                          opacity: 0.2
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+
+                # 5. Wallbox Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#appliance-wallbox'
+                  name: go-eCharger Wallbox
+                  icon: mdi:ev-station
+                  cards:
+                    - type: custom:bubble-card
+                      card_type: separator
+                      name: Lademodus (Solar / Automatik)
+                      icon: mdi:tune
+                    - type: grid
+                      columns: 2
+                      square: false
+                      cards:
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: Stop / Bereit
+                          icon: mdi:stop-circle-outline
+                          variables:
+                            target_opt: done
+                            label: Aus / Standby
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: PV-Überschuss
+                          icon: mdi:solar-power
+                          variables:
+                            target_opt: surplus
+                            label: Dynamisch Solar
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: EMHASS Warten
+                          icon: mdi:clock-check-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: wait
+                            readonly: true
+                            label: Automatisch
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: EMHASS Läuft
+                          icon: mdi:calendar-clock
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: running
+                            readonly: true
+                            label: Automatisch
+                    - type: custom:bubble-card
+                      card_type: separator
+                      name: Sofortladen (Netz-Force)
+                      icon: mdi:flash-alert
+                    - type: grid
+                      columns: 3
+                      square: false
+                      cards:
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: Force 6A
+                          icon: mdi:flash
+                          variables:
+                            target_opt: force-6
+                            is_force: true
+                            label: 4.1 kW Netz
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: Force 10A
+                          icon: mdi:flash
+                          variables:
+                            target_opt: force-10
+                            is_force: true
+                            label: 6.9 kW Netz
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: Force 12A
+                          icon: mdi:flash
+                          variables:
+                            target_opt: force-12
+                            is_force: true
+                            label: 8.3 kW Netz
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: Force 14A
+                          icon: mdi:flash
+                          variables:
+                            target_opt: force-14
+                            is_force: true
+                            label: 9.7 kW Netz
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.wallbox_emhass_status
+                          name: Force 16A
+                          icon: mdi:flash-alert
+                          variables:
+                            target_opt: force-16
+                            is_force: true
+                            label: 11 kW (Max)
+                    - type: entities
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.goe_297534_nrg_11
+                          name: Ladeleistung (Gesamt)
+                        - entity: sensor.p_deferrable4
+                          name: EMHASS Planleistung
+                        - entity: binary_sensor.goe_297534_car_0
+                          name: Fahrzeug verbunden
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: Ladeleistung (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      series:
+                        - entity: sensor.goe_297534_nrg_11
+                          name: Ladeleistung
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#03a9f4'
+                          opacity: 0.2
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+
+                # 6. Battery Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#energy-battery'
+                  name: Haus-Batterie & Kostal Speicher
+                  icon: mdi:home-battery
+                  cards:
+                    - type: custom:bubble-card
+                      card_type: separator
+                      name: Steuerung & Modus
+                      icon: mdi:tune
+                    - type: grid
+                      columns: 2
+                      square: false
+                      cards:
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.pv_battery_emhass_status
+                          name: Normal (Auto)
+                          icon: mdi:battery-check-outline
+                          variables:
+                            target_opt: done
+                            label: Normalbetrieb
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.pv_battery_emhass_status
+                          name: Netz-Laden (Force)
+                          icon: mdi:flash-alert
+                          variables:
+                            target_opt: force
+                            is_force: true
+                            label: Sofortstart
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.pv_battery_emhass_status
+                          name: EMHASS Warten
+                          icon: mdi:clock-check-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: wait
+                            readonly: true
+                            label: Automatisch
+                        - type: custom:button-card
+                          template: emhass_status_button
+                          entity: input_select.pv_battery_emhass_status
+                          name: EMHASS Läuft
+                          icon: mdi:battery-charging-outline
+                          tap_action:
+                            action: none
+                          variables:
+                            target_opt: running
+                            readonly: true
+                            label: Automatisch
+                    - type: entities
+                      title: Speicher-Parameter
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.scb_battery_soc
+                          name: Ladezustand (SoC)
+                        - entity: sensor.scb_battery_power
+                          name: Batterieleistung (+Entladung / -Ladung)
+                        - entity: number.scb_battery_min_soc
+                          name: Dynamischer Min-SoC (Sperre)
+                          card_mod:
+                            style: |
+                              :host {
+                                pointer-events: none !important;
+                                cursor: default !important;
+                              }
+                              ha-textfield, input {
+                                pointer-events: none !important;
+                              }
+                        - entity: sensor.p_batt_forecast
+                          name: EMHASS Batterie Prognose
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: Batterie SoC & Leistung (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      yaxis:
+                        - id: soc
+                          min: 0
+                          max: 100
+                          decimals: 0
+                          apex_config:
+                            tickAmount: 4
+                        - id: power
+                          opposite: true
+                          decimals: 0
+                      series:
+                        - entity: sensor.scb_battery_soc
+                          name: SoC (%)
+                          yaxis_id: soc
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#4caf50'
+                          opacity: 0.2
+                          extend_to: now
+                        - entity: sensor.scb_battery_power
+                          name: Leistung (W)
+                          yaxis_id: power
+                          type: line
+                          curve: smooth
+                          stroke_width: 1.5
+                          color: '#ff9800'
+                          extend_to: now
+
+                # 7. Solar PV Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#energy-solar'
+                  name: Solaranlage & Prognose
+                  icon: mdi:solar-power
+                  cards:
+                    - type: entities
+                      title: PV Erzeugung & Solcast
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.scb_sum_power_of_all_pv_dc_inputs
+                          name: PV Gesamtleistung DC
+                        - entity: sensor.scb_dc1_power
+                          name: String 1 Leistung
+                        - entity: sensor.scb_dc2_power
+                          name: String 2 Leistung
+                        - entity: sensor.solcast_pv_forecast_prognose_heute
+                          name: Solcast Prognose Heute
+                        - entity: sensor.solcast_pv_forecast_prognose_morgen
+                          name: Solcast Prognose Morgen
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: PV Produktion (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      series:
+                        - entity: sensor.scb_sum_power_of_all_pv_dc_inputs
+                          name: DC Gesamt
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#ffc107'
+                          opacity: 0.2
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+
+                # 8. Grid & Load Pop-up
+                - type: custom:bubble-card
+                  card_type: pop-up
+                  hash: '#energy-grid'
+                  name: Stromnetz & Hausverbrauch
+                  icon: mdi:transmission-tower
+                  cards:
+                    - type: entities
+                      title: Netzbezug & Einspeisung
+                      show_header_toggle: false
+                      entities:
+                        - entity: sensor.scb_home_power_from_grid
+                          name: Netzbezug
+                        - entity: sensor.scb_grid_power
+                          name: Netzleistung
+                        - entity: sensor.emhass_config_home_power_no_var_loads
+                          name: Grundlast Haus
+                        - entity: sensor.tibber27a_strompreis
+                          name: Tibber Strompreis
+                    - type: custom:apexcharts-card
+                      header:
+                        show: true
+                        title: Netz & Hausverbrauch (24h)
+                        show_states: true
+                        colorize_states: true
+                      graph_span: 24h
+                      series:
+                        - entity: sensor.scb_home_power_from_grid
+                          name: Netzbezug
+                          type: area
+                          curve: smooth
+                          stroke_width: 2
+                          color: '#f44336'
+                          opacity: 0.2
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+                        - entity: sensor.emhass_config_home_power_no_var_loads
+                          name: Hauslast
+                          type: line
+                          curve: smooth
+                          stroke_width: 1.5
+                          color: '#03a9f4'
+                          extend_to: now
+                          group_by:
+                            func: avg
+                            duration: 10min
+
