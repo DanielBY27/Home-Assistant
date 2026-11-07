@@ -2498,7 +2498,7 @@ button_card_templates:
       - sensor.scb_dc2_power
       - sensor.scb_sum_power_of_all_pv_dc_inputs
       - sensor.scb_home_power_from_grid
-      - sensor.scb_home_power
+      - sensor.emhass_config_home_power_no_var_loads
       - sensor.scb_battery_power
       - sensor.scb_battery_soc
       - sensor.goe_297534_nrg_11
@@ -2609,7 +2609,7 @@ button_card_templates:
           const pvW = Math.round((dc1 + dc2) > 0 ? (dc1 + dc2) : pvSum);
           const gridW = Math.round(getVal('sensor.scb_home_power_from_grid'));
           const carW = Math.round(getVal('sensor.goe_297534_nrg_11'));
-          const homeW = Math.round(getVal('sensor.scb_home_power'));
+          const homeW = Math.round(getVal('sensor.emhass_config_home_power_no_var_loads'));
 
           const lines = [
             {
@@ -2926,15 +2926,15 @@ button_card_templates:
         card:
           type: custom:button-card
           template: energy_node_card
-          entity: sensor.scb_home_power
+          entity: sensor.emhass_config_home_power_no_var_loads
           name: Hauslast
           icon: mdi:home-lightning-bolt-outline
           variables:
             node_type: grid
             modal_title: Hausverbrauch & Autarkie
             modal_icon: mdi:home-lightning-bolt-outline
-            power_sensor: sensor.scb_home_power
-            chart_sensor: sensor.scb_home_power
+            power_sensor: sensor.emhass_config_home_power_no_var_loads
+            chart_sensor: sensor.emhass_config_home_power_no_var_loads
             chart_type: usage
             hide_tibber: true
 
@@ -3468,7 +3468,7 @@ views:
                       show:
                         legend_value: false
                         in_header: false
-                    - entity: sensor.scb_home_power
+                    - entity: sensor.emhass_config_home_power_no_var_loads
                       name: Hauslast (W)
                       yaxis_id: power
                       type: line

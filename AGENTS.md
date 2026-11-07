@@ -19,6 +19,7 @@ Apply these instructions in **EVERY** chat session in this workspace without bei
 Before performing tasks in specific domains, review and apply the corresponding persistent skill instructions from `.agents/skills/*/SKILL.md`:
 - `emhass-develop`: EMHASS architecture, blueprints, deferrable loads, battery/SoC logic.
 - `emhass-update`: Safe update procedure for the EMHASS add-on with automated backup and verification.
+- `ha-dashboard-update`: Safe inspection, validation, conversion, and live update workflow for Lovelace dashboards via container-first tooling (`tools/run_dashboard_cli.ps1`) and ha_mcp.
 - `ha-develop`: General repository and Home Assistant development guidelines.
 - `ha-system-health`: Deep health checks, orphaned entities, broken cards, database bloat.
 - `ha-system-update-check`: Comprehensive update and compatibility check across versions, changelogs, live logs, dashboards, blueprints, and persistent knowledge graph.
