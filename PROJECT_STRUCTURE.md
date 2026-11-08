@@ -17,7 +17,6 @@ Home-Assistant/
 │       ├── README.md                              # Documentation for Blueprints module
 │       ├── emhass_basic.yaml                     # Central EMHASS controller (the "brain")
 │       ├── emhass_basic_trigger.yaml             # Generic deferrable load controller
-│       ├── emhass_basic_trigger_go_echarger.yaml  # Specialized wallbox load controller
 │       ├── emhass_modbus_writer.yaml             # Modbus registers writer
 │       └── room_control.yaml                     # Climate and shutter room automation
 │
@@ -107,7 +106,6 @@ graph TD
    - Acts as "satellites." Each deferrable load (dishwasher, wallbox, water heater) has its own automation instance using the `device_type` selector (`standard` or `go-e`).
    - Maintains status (`done`, `wait`, `running`, `force`, `surplus`) and outputs a standardized JSON payload in an `input_text` helper consumed by the basic controller.
    - Reacts to optimized schedule sensors (`sensor.p_deferrableX`) to switch physical devices on/off.
-   - *Legacy note*: `emhass_basic_trigger_go_echarger.yaml` is retained for backwards compatibility.
 
 3. **Modbus Writer (`emhass_modbus_writer.yaml`)**:
    - Writes directly to inverter Modbus registers (e.g. Kostal Plenticore) to set parameters like minimum battery State of Charge (`scb_battery_min_soc`) when grid charges or wallbox charges are active.

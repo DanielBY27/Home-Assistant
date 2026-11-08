@@ -89,7 +89,7 @@ The go-eCharger controller (`examples/blueprints/emhass_basic_trigger_go_echarge
 
 ### Priority, State Machine & Active Charging Control Loop:
 - **State Grouping Variables (`force_states`, `surplus_states`, `running_states`)**:
-  Both `emhass_basic_trigger.yaml` and `emhass_basic_trigger_go_echarger.yaml` define top-level list variables (`force_states`, `surplus_states`, `running_states`) to keep the blueprints diff-identical across shared state transitions:
+  `emhass_basic_trigger.yaml` defines top-level list variables (`force_states`, `surplus_states`, `running_states`) for state transitions:
   - `force_states`: `['force', 'force-6', 'force-10', 'force-12', 'force-14', 'force-16']`
   - `surplus_states`: `['surplus']`
   - `running_states`: `['running'] + surplus_states + force_states`
@@ -100,7 +100,7 @@ The go-eCharger controller (`examples/blueprints/emhass_basic_trigger_go_echarge
 - **Interruptible vs. Non-Interruptible Loads (`emhass_basic_trigger.yaml`)**:
   - **Non-interruptible (`si: true`, e.g., Dishwasher)**: Stays in `running` with switch `on` until `stop_sensor` drops below threshold (`trigger_strategy: "1"`).
   - **Interruptible (`si: false`, `trigger_strategy: "5"`, e.g., Water Boiler)**: Stays in `running` across multiple EMHASS blocks while `sum(p_deferrable) > 0`, but dynamically pauses the physical switch (`pause_interruptible_switch` -> `value_switch: "off"`) during intermediate 0 W timesteps and turns it back `on` when `p_deferrable > 0`.
-- **Active Charging Control Loop (`emhass_basic_trigger_go_echarger.yaml`)**:
+- **Active Charging Control Loop (`emhass_basic_trigger.yaml` with `device_type: 'go-e'`)**:
   Runs while the EV is connected and charging (`st in running_states`):
   1. **Full Charge Detection:** When `sensor.emhass_go_echarger_trigger < 10` Wh (target SoC reached), stops charging (`frc = 1`), disables surplus (`fup = off`), sets status and JSON to `done`, and exits the loop.
   2. **Force Mode (`st in force_states`):** Guarantees charging to 100% full at 16A (or selected `force-X` current). Never interrupted by zero EMHASS power.

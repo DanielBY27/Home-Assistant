@@ -15,7 +15,7 @@ This repository serves as the single source of truth for all Home Assistant cust
 
 | Directory | Purpose |
 | :--- | :--- |
-| `blueprints/automation/` | Master automation blueprints (e.g. `emhass_basic.yaml`, `emhass_basic_trigger.yaml`, `emhass_basic_trigger_go_echarger.yaml`). |
+| `blueprints/automation/` | Master automation blueprints (e.g. `emhass_basic.yaml`, `emhass_basic_trigger.yaml`, `room_control.yaml`). |
 | `examples/automation/` | Reusable standalone automations (e.g. `kostal_min_soc_controller.yaml`, `emhass_pv_battery_status_controller.yaml`, `ha_database_purge.yaml`). |
 | `examples/blueprints/` | Tested blueprint configurations and input payloads. |
 | `examples/sensors/` | Custom template sensors and trigger calculation configurations. |

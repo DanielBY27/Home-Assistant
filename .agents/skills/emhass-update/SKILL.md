@@ -25,7 +25,7 @@ Update procedure for the Home Assistant EMHASS add-on (`5b918bf2_emhass` / `upda
 - If `installed_version == latest_version` or entity state is `"off"`, exit cleanly: *"No update available."*
 
 ### 3. Architecture & Dependency Review
-Check [README.md](../../../README.md) for configured loads, sensor bindings, and active trigger blueprints (`emhass_basic_trigger.yaml`, `emhass_basic_trigger_go_echarger.yaml`).
+Check [README.md](../../../README.md) for configured loads, sensor bindings, and active trigger blueprints (`emhass_basic_trigger.yaml`).
 
 ### 4. Docker Service & Local Tests
 Before touching HA, verify the Docker engine and run local unit tests:
