@@ -1,3 +1,8 @@
+---
+name: ha-dashboard-update
+description: Safe inspection, validation, conversion, and live update workflow for Lovelace dashboards via container-first tooling (tools/run_dashboard_cli.ps1) and ha_mcp.
+---
+
 # HA Dashboard Update Skill
 
 ## Purpose
