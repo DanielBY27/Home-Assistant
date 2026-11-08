@@ -3051,42 +3051,125 @@ views:
               show_forecast: true
             - type: custom:bubble-card
               card_type: separator
-              name: Außensensoren & Solar
+              name: Außensensoren
               icon: mdi:weather-sunny
             - type: grid
               columns: 2
               square: false
               cards:
-              - type: custom:button-card
-                template: weather_sensor_chip
-                entity: sensor.thermometer_garden_temperatur
-                name: Garten Temperatur
-                icon: mdi:thermometer
-              - type: custom:button-card
-                template: weather_sensor_chip
-                entity: sensor.thermometer_garden_luftfeuchtigkeit
-                name: Garten Luftfeuchte
-                icon: mdi:water-percent
-              - type: custom:button-card
-                template: weather_sensor_chip
-                entity: sensor.motion_detector_outside_hue_beleuchtungsstarke
-                name: Helligkeit Außen
-                icon: mdi:brightness-6
-              - type: custom:button-card
-                template: weather_sensor_chip
-                entity: sensor.scb_sum_power_of_all_pv_dc_inputs
-                name: PV Ist-Leistung
-                icon: mdi:solar-power
-              - type: custom:button-card
-                template: weather_sensor_chip
-                entity: sensor.solcast_pv_forecast_prognose_heute
-                name: Solcast Heute
-                icon: mdi:solar-power-variant
-              - type: custom:button-card
-                template: weather_sensor_chip
-                entity: sensor.solcast_pv_forecast_prognose_morgen
-                name: Solcast Morgen
-                icon: mdi:weather-sunset-up
+                - type: custom:bubble-card
+                  card_type: button
+                  button_type: state
+                  entity: sensor.thermometer_garden_temperatur
+                  tap_action:
+                    action: none
+                  button_action:
+                    tap_action:
+                      action: none
+                    hold_action:
+                      action: none
+                  show_icon: true
+                  icon: mdi:thermometer
+                  name: Garten Temperatur
+                  scrolling_effect: false
+                - type: custom:bubble-card
+                  card_type: button
+                  button_type: state
+                  entity: sensor.thermometer_garden_luftfeuchtigkeit
+                  tap_action:
+                    action: none
+                  button_action:
+                    tap_action:
+                      action: none
+                    hold_action:
+                      action: none
+                  show_icon: true
+                  icon: mdi:water-percent
+                  name: Garten Luftfeuchte
+                  scrolling_effect: false
+                - type: custom:bubble-card
+                  card_type: button
+                  button_type: state
+                  entity: sensor.motion_detector_outside_hue_temperatur
+                  tap_action:
+                    action: none
+                  button_action:
+                    tap_action:
+                      action: none
+                    hold_action:
+                      action: none
+                  show_icon: true
+                  icon: mdi:thermometer
+                  name: Hof Temperatur
+                  scrolling_effect: false
+                - type: custom:bubble-card
+                  card_type: button
+                  button_type: state
+                  entity: sensor.motion_detector_outside_hue_beleuchtungsstarke
+                  tap_action:
+                    action: none
+                  button_action:
+                    tap_action:
+                      action: none
+                    hold_action:
+                      action: none
+                  show_icon: true
+                  icon: mdi:brightness-6
+                  name: Helligkeit Außen
+                  scrolling_effect: false
+            - type: custom:bubble-card
+              card_type: separator
+              name: Solar
+              icon: mdi:solar-power-variant-outline
+            - type: grid
+              columns: 2
+              square: false
+              cards:
+                - type: custom:bubble-card
+                  card_type: button
+                  button_type: state
+                  entity: sensor.scb_sum_power_of_all_pv_dc_inputs
+                  tap_action:
+                    action: none
+                  button_action:
+                    tap_action:
+                      action: none
+                    hold_action:
+                      action: none
+                  show_icon: true
+                  icon: mdi:solar-power
+                  name: PV Ist-Leistung
+                  scrolling_effect: false
+                - type: custom:bubble-card
+                  card_type: button
+                  button_type: state
+                  entity: sensor.solcast_pv_forecast_prognose_heute
+                  tap_action:
+                    action: none
+                  button_action:
+                    tap_action:
+                      action: none
+                    hold_action:
+                      action: none
+                  show_icon: true
+                  icon: mdi:solar-power-variant
+                  name: Solcast Heute
+                  scrolling_effect: false
+                - type: custom:bubble-card
+                  card_type: button
+                  button_type: state
+                  entity: sensor.solcast_pv_forecast_prognose_morgen
+                  tap_action:
+                    action: none
+                  button_action:
+                    tap_action:
+                      action: none
+                    hold_action:
+                      action: none
+                  show_icon: true
+                  icon: mdi:weather-sunset-up
+                  name: Solcast Morgen
+                  scrolling_effect: false
           - type: custom:bubble-card
             card_type: pop-up
             hash: '#camera-entryway'
