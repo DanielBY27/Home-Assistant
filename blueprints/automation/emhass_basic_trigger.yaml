@@ -136,7 +136,7 @@ blueprint:
           name: Threshold for 'Wait' Status
           description: >
             The value that the 'Wait Sensor' **must exceed** to set the status to 'wait'.
-          default:
+          default: 0
           selector:
             number:
               min: 1
@@ -175,7 +175,7 @@ blueprint:
           name: Threshold for 'Done' Status
           description: >
             The value that the 'Done Sensor' **must fall below** to set the status to 'done'.
-          default:
+          default: 0
           selector:
             number:
               min: 1
@@ -370,7 +370,7 @@ blueprint:
           name: Nominal Power (po)
           description: >
             The power consumption of the load in Watts (W) when it is running. (Parameter: `po`)
-          default:
+          default: 1000
           selector:
             number:
               min: 10
@@ -389,7 +389,7 @@ blueprint:
           name: Earliest Start Timestep (st)
           description: >
             The earliest time the load is allowed to start. This is an index, not a time. (e.g., `0` = 0 Hours, `6` = 3 Hours, for 30min steps). (Parameter: `st`)
-          default:
+          default: 0
           selector:
             number:
               min: 0
@@ -449,7 +449,7 @@ blueprint:
           name: Minimum Power (mp)
           description: >
             The minimum power in Watts (W) that must be scheduled when the load is running. (Parameter: `mp`)
-          default:
+          default: 0
           selector:
             number:
               min: 10
@@ -822,7 +822,7 @@ actions:
         {% set config = snapshot | from_json %}
         {% set step_min = (config.emhass_step_value | int(30)) %}
         {% set step_hour = config.emhass_step_value_hour | float(0.5) %}
-        
+
         {# --- 1. Combined Initialization --- #}
         {# Intermediate Calculated Fields (formerly calc_params) #}
         {# Final Target Fields #}
@@ -855,7 +855,7 @@ actions:
         {% endif %}
 
         {# 2.2 Work Progress (ho) #}
-        {% if config.emhass_deferrable_count > 0 %}
+        {% if config.emhass_deferrable_count > 0 and config.emhass_us != 'done' %}
           {% if config.automation_si == true %}
             {% set res.sensor_ho = config.emhass_deferrable_count_open_work * step_hour %}
             {% set res.et = config.emhass_deferrable_count_open %}
@@ -1526,7 +1526,7 @@ actions:
           - action: switch.turn_on
             target:
               entity_id: !input goe_surplus_sensor
-        else: 
+        else:
           - action: switch.turn_off
             target:
               entity_id: !input goe_surplus_sensor
