@@ -142,8 +142,36 @@ def cmd_from_json(args):
     return 0
 
 
+def _ascii_repr(obj):
+    """Serialize object into a safe Python literal expression where non-ASCII characters
+    are escaped as \\uXXXX. AST-safe without imports.
+    """
+    # json.dumps with ensure_ascii=True followed by parsing booleans/nulls in python repr
+    # Or recursive representation:
+    if isinstance(obj, dict):
+        items = []
+        for k, v in obj.items():
+            k_repr = json.dumps(str(k), ensure_ascii=True)
+            v_repr = _ascii_repr(v)
+            items.append(f"{k_repr}: {v_repr}")
+        return "{" + ", ".join(items) + "}"
+    elif isinstance(obj, list):
+        items = [_ascii_repr(x) for x in obj]
+        return "[" + ", ".join(items) + "]"
+    elif isinstance(obj, str):
+        return json.dumps(obj, ensure_ascii=True)
+    elif isinstance(obj, bool):
+        return "True" if obj else "False"
+    elif obj is None:
+        return "None"
+    elif isinstance(obj, (int, float)):
+        return repr(obj)
+    else:
+        return json.dumps(str(obj), ensure_ascii=True)
+
+
 def cmd_validate(args):
-    """Validate dashboard YAML syntax and basic structure."""
+    """Validate dashboard YAML syntax, structure, and check for duplicate popup hashes."""
     file_path = args.file
     if not os.path.exists(file_path):
         print(f"Error: File not found at {file_path}", file=sys.stderr)
@@ -168,6 +196,40 @@ def cmd_validate(args):
     if views:
         view_names = [v.get("path", v.get("title", f"view_{i}")) for i, v in enumerate(views)]
         print(f"  View paths: {', '.join(view_names)}")
+
+    # Check for duplicate popup hashes across all views
+    popups_found = {}  # hash -> list of (view_idx, view_name)
+    duplicate_errors = []
+
+    def scan_for_popups(obj, view_idx, view_name):
+        if isinstance(obj, dict):
+            if obj.get("card_type") == "pop-up" and "hash" in obj:
+                h = obj["hash"]
+                popups_found.setdefault(h, []).append((view_idx, view_name))
+            for v in obj.values():
+                scan_for_popups(v, view_idx, view_name)
+        elif isinstance(obj, list):
+            for item in obj:
+                scan_for_popups(item, view_idx, view_name)
+
+    for i, v in enumerate(views):
+        v_name = v.get("path", v.get("title", f"view_{i}"))
+        scan_for_popups(v, i, v_name)
+
+    for h, occurrences in popups_found.items():
+        if len(occurrences) > 1:
+            locs = ", ".join([f"View {idx} ({name})" for idx, name in occurrences])
+            duplicate_errors.append(f"Duplicate popup hash '{h}' found in: {locs}")
+
+    if duplicate_errors:
+        print("\nWARNING / VALIDATION ISSUE: Duplicate popups detected!", file=sys.stderr)
+        for err in duplicate_errors:
+            print(f"  - {err}", file=sys.stderr)
+        if args.strict:
+            return 1
+    else:
+        print(f"  Pop-up hashes scanned: {len(popups_found)} unique (no duplicates)")
+
     return 0
 
 
@@ -268,7 +330,7 @@ def cmd_build_transform(args):
 
     if args.full:
         # Full dashboard replacement without imports: assign directly to config
-        py_lines.append(f"new_cfg = {repr(data)}")
+        py_lines.append(f"new_cfg = {_ascii_repr(data)}")
         py_lines.append("config.clear()")
         py_lines.append("config.update(new_cfg)")
     elif args.view:
@@ -276,7 +338,7 @@ def cmd_build_transform(args):
         try:
             target_obj, keys = resolve_path(data, view_path)
             path_expr = format_config_path(keys)
-            py_lines.append(f"{path_expr} = {repr(target_obj)}")
+            py_lines.append(f"{path_expr} = {_ascii_repr(target_obj)}")
         except Exception as e:
             print(f"Error building transform for view '{args.view}': {e}", file=sys.stderr)
             return 1
@@ -285,7 +347,7 @@ def cmd_build_transform(args):
         try:
             target_obj, keys = resolve_path(data, t_path)
             path_expr = format_config_path(keys)
-            py_lines.append(f"{path_expr} = {repr(target_obj)}")
+            py_lines.append(f"{path_expr} = {_ascii_repr(target_obj)}")
         except Exception as e:
             print(f"Error building transform for template '{args.template}': {e}", file=sys.stderr)
             return 1
@@ -294,7 +356,7 @@ def cmd_build_transform(args):
             try:
                 target_obj, keys = resolve_path(data, sec)
                 path_expr = format_config_path(keys)
-                py_lines.append(f"{path_expr} = {repr(target_obj)}")
+                py_lines.append(f"{path_expr} = {_ascii_repr(target_obj)}")
             except Exception as e:
                 print(f"Error building transform for section '{sec}': {e}", file=sys.stderr)
                 return 1
@@ -311,6 +373,102 @@ def cmd_build_transform(args):
     else:
         print(transform_code)
     return 0
+
+
+def cmd_diff(args):
+    """Compare local Git YAML dashboard with live Home Assistant JSON export."""
+    local_path = args.file
+    live_path = args.live_json
+
+    if not os.path.exists(local_path):
+        print(f"Error: Local file not found at {local_path}", file=sys.stderr)
+        return 1
+    if not os.path.exists(live_path):
+        print(f"Error: Live JSON file not found at {live_path}", file=sys.stderr)
+        return 1
+
+    try:
+        with open(local_path, "r", encoding="utf-8") as f:
+            local_data = yaml.safe_load(f)
+    except Exception as e:
+        print(f"Error reading local YAML: {e}", file=sys.stderr)
+        return 1
+
+    try:
+        with open(live_path, "r", encoding="utf-8") as f:
+            live_raw = json.load(f)
+            # If exported from ha_config_get_dashboard, it may wrap config inside a "config" key
+            live_data = live_raw.get("config", live_raw)
+    except Exception as e:
+        print(f"Error reading live JSON: {e}", file=sys.stderr)
+        return 1
+
+    diffs = []
+
+    # 1. Compare top-level keys
+    local_keys = set(local_data.keys())
+    live_keys = set(live_data.keys())
+    for k in local_keys - live_keys:
+        diffs.append(f"Root key missing in Live HA: {k}")
+    for k in live_keys - local_keys:
+        diffs.append(f"Root key extra in Live HA: {k}")
+
+    # 2. Compare Views
+    local_views = local_data.get("views", [])
+    live_views = live_data.get("views", [])
+    if len(local_views) != len(live_views):
+        diffs.append(f"View count mismatch: Local has {len(local_views)}, Live HA has {len(live_views)}")
+
+    local_view_map = {v.get("path", f"idx_{i}"): v for i, v in enumerate(local_views)}
+    live_view_map = {v.get("path", f"idx_{i}"): v for i, v in enumerate(live_views)}
+
+    for path, l_view in local_view_map.items():
+        if path not in live_view_map:
+            diffs.append(f"View '{path}' missing in Live HA")
+            continue
+        r_view = live_view_map[path]
+
+        # Scan and compare popups inside view
+        def get_popups(obj):
+            found = []
+            if isinstance(obj, dict):
+                if obj.get("card_type") == "pop-up":
+                    found.append(obj.get("hash", "unknown"))
+                for v in obj.values():
+                    found.extend(get_popups(v))
+            elif isinstance(obj, list):
+                for x in obj:
+                    found.extend(get_popups(x))
+            return found
+
+        local_popups = get_popups(l_view)
+        live_popups = get_popups(r_view)
+        if local_popups != live_popups:
+            diffs.append(f"Pop-ups mismatch in view '{path}': Local={local_popups} vs Live={live_popups}")
+
+    for path in live_view_map:
+        if path not in local_view_map:
+            diffs.append(f"View '{path}' extra in Live HA")
+
+    # 3. Compare button_card_templates count & keys
+    local_tmpls = local_data.get("button_card_templates", {})
+    live_tmpls = live_data.get("button_card_templates", {})
+    tmpl_diff_missing = set(local_tmpls.keys()) - set(live_tmpls.keys())
+    tmpl_diff_extra = set(live_tmpls.keys()) - set(local_tmpls.keys())
+    for t in tmpl_diff_missing:
+        diffs.append(f"button_card_template missing in Live HA: {t}")
+    for t in tmpl_diff_extra:
+        diffs.append(f"button_card_template extra in Live HA: {t}")
+
+    # Output results
+    if not diffs:
+        print("Diff check OK: Local Git file and Live HA configuration are structurally in sync!")
+        return 0
+    else:
+        print(f"Diff check found {len(diffs)} difference(s):", file=sys.stderr)
+        for d in diffs:
+            print(f"  - {d}", file=sys.stderr)
+        return 1
 
 
 def main():
@@ -330,6 +488,12 @@ def main():
     # validate
     val_parser = subparsers.add_parser("validate", help="Validate YAML syntax and structure")
     val_parser.add_argument("file", help="Path to dashboard YAML file")
+    val_parser.add_argument("--strict", action="store_true", help="Fail with non-zero exit code on warnings (e.g. duplicate popups)")
+
+    # diff
+    diff_parser = subparsers.add_parser("diff", help="Compare local Git YAML dashboard with live Home Assistant JSON export")
+    diff_parser.add_argument("file", help="Path to dashboard YAML file")
+    diff_parser.add_argument("--live-json", required=True, help="Path to live Home Assistant JSON export (from ha_config_get_dashboard)")
 
     # to-json
     json_parser = subparsers.add_parser("to-json", help="Convert YAML dashboard to JSON")
@@ -363,6 +527,8 @@ def main():
         sys.exit(cmd_from_json(args))
     elif args.command == "validate":
         sys.exit(cmd_validate(args))
+    elif args.command == "diff":
+        sys.exit(cmd_diff(args))
     elif args.command == "to-json":
         sys.exit(cmd_to_json(args))
     elif args.command == "extract":

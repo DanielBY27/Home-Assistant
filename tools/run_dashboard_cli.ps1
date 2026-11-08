@@ -1,11 +1,13 @@
 <#
 .SYNOPSIS
-    Runs the Dashboard YAML/JSON conversion and python_transform generator inside Docker.
+    Runs the Dashboard YAML/JSON conversion, validation, diff, and python_transform generator inside Docker.
 .DESCRIPTION
     Executes tools/dashboard_cli.py inside the container 'home-assistant-tests' without
     requiring a host Python installation.
 .EXAMPLE
-    .\tools\run_dashboard_cli.ps1 validate dashboards/kiosk.yaml
+    .\tools\run_dashboard_cli.ps1 validate dashboards/kiosk.yaml --strict
+.EXAMPLE
+    .\tools\run_dashboard_cli.ps1 diff dashboards/kiosk.yaml --live-json tests/live_export.tmp.json
 .EXAMPLE
     .\tools\run_dashboard_cli.ps1 to-json dashboards/kiosk.yaml -o dashboards/kiosk.json
 .EXAMPLE

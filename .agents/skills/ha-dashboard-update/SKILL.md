@@ -12,8 +12,9 @@ This skill provides the standardized workflow for safely inspecting, validating,
 
 ## 1. Environment & Prerequisites
 - **Container-First**: In this repository, Python is executed inside the Docker container `home-assistant-tests`. Never assume host Python or host dependencies exist.
-- **CLI Runner**: Always run `.\tools\run_dashboard_cli.ps1 <subcommand>` (e.g. `validate`, `to-json`, `extract`, `build-transform`).
+- **CLI Runner**: Always run `.\tools\run_dashboard_cli.ps1 <subcommand>` (e.g. `validate`, `diff`, `to-json`, `extract`, `build-transform`).
   - *Note on PowerShell/Docker*: Run with `BypassSandbox: true` if terminal permissions block the local Docker pipe `//./pipe/docker_engine`.
+  - *Temporary Files*: Always save intermediate JSON/diff exports inside `tests/*.tmp.json` (covered by `.gitignore`) rather than outside the repository or in `.gemini`.
 - **MCP Tool**: Use `ha_mcp` tools:
   - `ha_config_get_dashboard(list_only=True)`: Lists all storage dashboards and their `url_path` (e.g. `dashboard-kiosk`).
   - `ha_config_get_dashboard(url_path="<path>")`: Fetches live configuration, views, and `config_hash`.
@@ -31,20 +32,23 @@ This skill provides the standardized workflow for safely inspecting, validating,
                            |
                            v
 +-------------------------------------------------------+
-| 2. Validate YAML via Container CLI                    |
+| 2. Validate YAML & Duplicates via Container CLI       |
 |    .\tools\run_dashboard_cli.ps1 validate <file.yaml> |
+|      --strict                                         |
 +-------------------------------------------------------+
                            |
                            v
 +-------------------------------------------------------+
-| 3. Query Live Dashboard & Best Practice Key           |
-|    - ha_config_get_dashboard(url_path=...)            |
-|    - ha_get_skill_guide('references/dashboard-guide') |
+| 3. Compare with Live HA Configuration (Diff)          |
+|    - Fetch live JSON via ha_config_get_dashboard      |
+|    - Save to tests/live_export.tmp.json               |
+|    - Run .\tools\run_dashboard_cli.ps1 diff           |
+|        <file.yaml> --live-json tests/live_export...   |
 +-------------------------------------------------------+
                            |
                            v
 +-------------------------------------------------------+
-| 4. Generate Target Transform (AST-safe, no imports)  |
+| 4. Generate Target Transform (AST-safe, ASCII-escaped)|
 |    .\tools\run_dashboard_cli.ps1 build-transform      |
 |      <file.yaml> [--view <name> | --sections ...]     |
 +-------------------------------------------------------+
@@ -57,7 +61,10 @@ This skill provides the standardized workflow for safely inspecting, validating,
                            |
                            v
 +-------------------------------------------------------+
-| 6. Verify Post-Write State & Render Paths             |
+| 6. Verify Post-Write State & Clean Temporary Files    |
+|    - Confirm render_paths & config_hash               |
+|    - Re-run diff to guarantee 100% synchronization    |
+|    - Remove tests/*.tmp.json                          |
 +-------------------------------------------------------+
 ```
 
@@ -71,13 +78,19 @@ This skill provides the standardized workflow for safely inspecting, validating,
 ```
 
 ### Subcommands
-1. **`validate <yaml_path>`**
-   Checks YAML syntax, ensures required Lovelace structure (views, templates, cards), and reports view count.
+1. **`validate <yaml_path> [--strict]`**
+   Checks YAML syntax, ensures required Lovelace structure (views, templates, cards), scans for duplicate popup hashes across views, and reports unique popups. With `--strict`, fails with an exit code if duplicate popup hashes exist.
    ```powershell
-   .\tools\run_dashboard_cli.ps1 validate dashboards/kiosk.yaml
+   .\tools\run_dashboard_cli.ps1 validate dashboards/kiosk.yaml --strict
    ```
 
-2. **`extract <yaml_path> (--view <path_or_idx> | --template <name> | --path <dot.path>) [--output <file>] [--yaml] [--pretty]`**
+2. **`diff <yaml_path> --live-json <live_export.json>`**
+   Compares local Git YAML configuration with the live Home Assistant JSON export. Identifies missing/extra views, popup mismatches per view, and missing/extra button-card templates.
+   ```powershell
+   .\tools\run_dashboard_cli.ps1 diff dashboards/kiosk.yaml --live-json tests/live_kiosk.tmp.json
+   ```
+
+3. **`extract <yaml_path> (--view <path_or_idx> | --template <name> | --path <dot.path>) [--output <file>] [--yaml] [--pretty]`**
    Extracts a single view definition, button-card template, or arbitrary path as JSON or YAML.
    ```powershell
    # Extract by view path
@@ -90,8 +103,8 @@ This skill provides the standardized workflow for safely inspecting, validating,
    .\tools\run_dashboard_cli.ps1 extract dashboards/kiosk.yaml --path "views.0.cards.0.custom_fields.main"
    ```
 
-3. **`build-transform <yaml_path> (--view <path_or_idx> | --template <name> | --sections <dot_paths...> | --full) [--output <file>]`**
-   Generates a pure, AST-compliant `python_transform` snippet for `ha_config_set_dashboard` (strictly no `import json` or base64 decode needed).
+4. **`build-transform <yaml_path> (--view <path_or_idx> | --template <name> | --sections <dot_paths...> | --full) [--output <file>]`**
+   Generates a pure, AST-compliant `python_transform` snippet for `ha_config_set_dashboard` with full ASCII-escaping (`\uXXXX`) to prevent pipe encoding errors across Windows and Docker.
    ```powershell
    # Target a specific view by name
    .\tools\run_dashboard_cli.ps1 build-transform dashboards/kiosk.yaml --view wohnzimmer
@@ -100,28 +113,31 @@ This skill provides the standardized workflow for safely inspecting, validating,
    .\tools\run_dashboard_cli.ps1 build-transform dashboards/kiosk.yaml --sections "views.0.cards.0.custom_fields.main.card.cards.6"
    ```
 
-4. **`to-json <yaml_path> [--section <dot.path>] [--pretty] [-o <output.json>]`**
+5. **`to-json <yaml_path> [--section <dot.path>] [--pretty] [-o <output.json>]`**
    Converts a YAML dashboard cleanly into JSON without formatting or encoding errors.
 
-5. **`from-json <json_path> [-o <target.yaml>]`**
+6. **`from-json <json_path> [-o <target.yaml>]`**
    Converts a JSON dashboard config back to YAML.
 
 ---
 
 ## 4. Best Practices for `ha_config_set_dashboard` & Token Efficiency
 
-1. **Targeted Python Transforms over Full Replacement**:
-   Home Assistant dashboards (especially large ones like `kiosk.yaml` > 170 KB) can fail or time out if replaced in bulk. Use `python_transform` with targeted assignments (generated via `build-transform`).
-2. **Forbidden AST Syntax in `python_transform`**:
+1. **Popup Deduplication Rule**:
+   - Lovelace hashes (`#appliance-dishwasher`, `#energy-battery`) resolve globally in the browser.
+   - Popups must exist **only once** (on View 0 / Home). Never duplicate pop-up cards into secondary views (e.g., Energie). Run `validate --strict` to detect accidental duplicates.
+2. **Targeted Python Transforms over Full Replacement**:
+   Home Assistant dashboards (especially large ones like `kiosk.yaml` > 170 KB) can fail or time out if replaced in bulk. Use `python_transform` with targeted assignments (generated via `build-transform`). For views with numerous cards, update specific card indices directly.
+3. **Forbidden AST Syntax in `python_transform`**:
    The AST validator blocks certain Python language features:
    - **NO `import` statements**: The transform executes in a restricted sandbox (`import` throws `Forbidden node type: Import`).
    - **NO `try / except` blocks**: Use `isinstance(...)`, `in`, and `.get()` checks instead.
-   - **Pure object literals**: Rely on `repr()` literals produced by `build-transform`.
-3. **Always Pass `MandatoryBPS=false` After First Call**:
+   - **Pure object literals**: Rely on `_ascii_repr()` literals produced by `build-transform`.
+4. **Always Pass `MandatoryBPS=false` After First Call**:
    To avoid receiving the ~20 KB markdown reference guide in tool output repeatedly, include `"MandatoryBPS": false` on subsequent write calls.
-4. **Correct Dashboard URL Path**:
+5. **Correct Dashboard URL Path**:
    Check `ha_config_get_dashboard(list_only=True)`. The Kiosk dashboard URL path in Home Assistant is `dashboard-kiosk` (not `kiosk`).
-5. **Always Pass `BestPracticeKey`**:
+6. **Always Pass `BestPracticeKey`**:
    Retrieve the current hourly key before updating:
    ```json
    {
@@ -132,5 +148,5 @@ This skill provides the standardized workflow for safely inspecting, validating,
      "python_transform": "..."
    }
    ```
-6. **Post-Write Verification**:
+7. **Post-Write Verification**:
    Inspect `write_committed: true` and `post_write_verified: true` in the response to confirm successful persistence to `.storage/lovelace.<url_path>`.

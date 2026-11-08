@@ -3202,24 +3202,48 @@ views:
               columns: 3
               square: false
               cards:
-              - type: custom:button-card
-                template: modal_status_tile
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: input_select.dishwasher_emhass_status
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: Status
-                variables:
-                  map:
-                    done: Fertig
-                    wait: Wartet
-                    running: Läuft
-                    force: Sofortstart
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.geschirrspuler_leistung
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: Live-Leistung
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.p_deferrable0
-                name: EMHASS Plan-Soll
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
+                name: Plan-Leistung
+                scrolling_effect: false
             - type: custom:button-card
               template: modal_price_chip
             - type: custom:bubble-card
@@ -3310,24 +3334,48 @@ views:
               columns: 3
               square: false
               cards:
-              - type: custom:button-card
-                template: modal_status_tile
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: input_select.washing_machine_emhass_status
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: Status
-                variables:
-                  map:
-                    done: Fertig
-                    wait: Wartet
-                    running: Läuft
-                    force: Sofortstart
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.waschmaschine_leistung_2
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: Live-Leistung
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.p_deferrable2
-                name: EMHASS Plan-Soll
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
+                name: Plan-Leistung
+                scrolling_effect: false
             - type: custom:button-card
               template: modal_price_chip
             - type: custom:bubble-card
@@ -3418,24 +3466,48 @@ views:
               columns: 3
               square: false
               cards:
-              - type: custom:button-card
-                template: modal_status_tile
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: input_select.tumble_dryer_emhass_status
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: Status
-                variables:
-                  map:
-                    done: Fertig
-                    wait: Wartet
-                    running: Läuft
-                    force: Sofortstart
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.tz3000_2putqrmw_ts011f_leistung
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: Live-Leistung
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.p_deferrable1
-                name: EMHASS Plan-Soll
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
+                name: Plan-Leistung
+                scrolling_effect: false
             - type: custom:button-card
               template: modal_price_chip
             - type: custom:bubble-card
@@ -3526,24 +3598,48 @@ views:
               columns: 3
               square: false
               cards:
-              - type: custom:button-card
-                template: modal_status_tile
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: input_select.water_bioler_emhass_status
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: Status
-                variables:
-                  map:
-                    done: Fertig
-                    wait: Wartet
-                    running: Läuft
-                    force: Sofortstart
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.heisswasser_pv_leistung
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: Live-Leistung
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.p_deferrable3
-                name: EMHASS Plan-Soll
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
+                name: Plan-Leistung
+                scrolling_effect: false
             - type: custom:button-card
               template: modal_price_chip
             - type: custom:bubble-card
@@ -3634,30 +3730,48 @@ views:
               columns: 3
               square: false
               cards:
-              - type: custom:button-card
-                template: modal_status_tile
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: input_select.wallbox_emhass_status
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: Status
-                variables:
-                  map:
-                    done: Stop/Fertig
-                    wait: EMHASS Warten
-                    running: EMHASS Läuft
-                    surplus: PV-Überschuss
-                    force: Force
-                    force-6: Force 6A
-                    force-10: Force 10A
-                    force-12: Force 12A
-                    force-14: Force 14A
-                    force-16: Force 16A
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.goe_297534_nrg_11
-                name: Ladeleistung
-              - type: custom:button-card
-                template: modal_stat_tile
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
+                name: Live-Leistung
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.p_deferrable4
-                name: EMHASS Plan-Soll
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
+                name: Plan-Leistung
+                scrolling_effect: false
             - type: custom:button-card
               template: modal_price_chip
             - type: custom:bubble-card
@@ -3850,24 +3964,62 @@ views:
               columns: 3
               square: false
               cards:
-              - type: custom:button-card
-                template: modal_status_tile
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: input_select.pv_battery_emhass_status
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: Status
-                variables:
-                  map:
-                    done: Normalbetrieb
-                    wait: EMHASS Warten
-                    running: EMHASS Läuft
-                    force: Netz-Laden
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.scb_battery_soc
-                name: Ladezustand (SoC)
-              - type: custom:button-card
-                template: modal_stat_tile
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
+                name: Ladezustand
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
+                entity: number.scb_battery_min_soc
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
+                name: Min-Ladezustand
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.scb_battery_power
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: Batterieleistung
+                scrolling_effect: false
             - type: custom:button-card
               template: modal_price_chip
             - type: custom:bubble-card
@@ -3927,20 +4079,40 @@ views:
                   label: Automatisch
             - type: custom:bubble-card
               card_type: separator
-              name: Speicher-Parameter
-              icon: mdi:battery-lock
+              name: EMHASS-Parameter
+              icon: mdi:home-analytics
             - type: grid
               columns: 2
               square: false
               cards:
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: number.scb_battery_min_soc
-                name: Dynamischer Min-SoC
-              - type: custom:button-card
-                template: modal_stat_tile
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
+                entity: sensor.soc_batt_forecast
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
+                name: Lade Prognose
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.p_batt_forecast
-                name: EMHASS Batterie Prognose
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
+                name: Last Prognose
+                scrolling_effect: false
             - type: custom:bubble-card
               card_type: separator
               name: Verlauf
@@ -3990,26 +4162,76 @@ views:
               columns: 3
               square: false
               cards:
-              - type: custom:button-card
-                template: modal_stat_tile
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.scb_sum_power_of_all_pv_dc_inputs
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: PV Gesamt (DC)
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.scb_dc1_power
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: String 1
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.scb_dc2_power
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: String 2
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.solcast_pv_forecast_prognose_heute
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: Solcast Heute
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.solcast_pv_forecast_prognose_morgen
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: Solcast Morgen
+                scrolling_effect: false
             - type: custom:bubble-card
               card_type: separator
               name: Verlauf
@@ -4043,18 +4265,48 @@ views:
               columns: 3
               square: false
               cards:
-              - type: custom:button-card
-                template: modal_stat_tile
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.scb_home_power_from_grid
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: Netzbezug
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.emhass_config_home_power_no_var_loads
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
                 name: Grundlast Haus
-              - type: custom:button-card
-                template: modal_stat_tile
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.tibber27a_strompreis
-                name: Tibber Preis
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
+                name: Strompreis
+                scrolling_effect: false
             - type: custom:bubble-card
               card_type: separator
               name: Verlauf
@@ -5054,8 +5306,6 @@ views:
               room_subtitle: Kostal PV & Batterie • EMHASS Großverbraucher • Haustechnik
               room_icon: mdi:solar-power-variant-outline
           - type: custom:button-card
-            template: energy_flow_section
-          - type: custom:button-card
             template: room_grid_wrapper
             custom_fields:
               grid:
@@ -5118,899 +5368,4 @@ views:
                       sub_unit: ' kg Salz'
           - type: custom:button-card
             template: version_footer
-          - type: custom:bubble-card
-            card_type: pop-up
-            hash: '#appliance-dishwasher'
-            name: Geschirrspüler
-            icon: mdi:dishwasher
-            cards:
-            - type: grid
-              columns: 3
-              square: false
-              cards:
-              - type: custom:button-card
-                template: modal_status_tile
-                entity: input_select.dishwasher_emhass_status
-                name: Status
-                variables:
-                  map:
-                    done: Fertig
-                    wait: Wartet
-                    running: Läuft
-                    force: Sofortstart
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.geschirrspuler_leistung
-                name: Live-Leistung
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.p_deferrable0
-                name: EMHASS Plan-Soll
-            - type: custom:button-card
-              template: modal_price_chip
-            - type: custom:bubble-card
-              card_type: separator
-              name: Steuerung (EMHASS)
-              icon: mdi:tune
-            - type: grid
-              columns: 2
-              square: false
-              cards:
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.dishwasher_emhass_status
-                name: Fertig (Aus)
-                icon: mdi:check-circle-outline
-                variables:
-                  target_opt: done
-                  label: Aus / Bereit
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.dishwasher_emhass_status
-                name: Sofort Start (Force)
-                icon: mdi:flash-alert
-                tap_action:
-                  action: call-service
-                  service: input_select.select_option
-                  service_data:
-                    entity_id: input_select.dishwasher_emhass_status
-                    option: force
-                  confirmation:
-                    text: Geschirrspüler jetzt sofort starten statt auf das günstigste EMHASS-Zeitfenster zu warten?
-                variables:
-                  target_opt: force
-                  is_force: true
-                  label: Sofortstart
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.dishwasher_emhass_status
-                name: EMHASS Warten
-                icon: mdi:clock-outline
-                tap_action:
-                  action: none
-                variables:
-                  target_opt: wait
-                  readonly: true
-                  label: Automatisch
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.dishwasher_emhass_status
-                name: EMHASS Läuft
-                icon: mdi:play-circle-outline
-                tap_action:
-                  action: none
-                variables:
-                  target_opt: running
-                  readonly: true
-                  label: Automatisch
-            - type: custom:bubble-card
-              card_type: separator
-              name: Verlauf
-              icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: Leistungsverlauf (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              series:
-              - entity: sensor.geschirrspuler_leistung
-                name: Leistung
-                type: area
-                curve: smooth
-                stroke_width: 2
-                color: '#4caf50'
-                opacity: 0.2
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
-          - type: custom:bubble-card
-            card_type: pop-up
-            hash: '#appliance-washing-machine'
-            name: Waschmaschine
-            icon: mdi:washing-machine
-            cards:
-            - type: grid
-              columns: 3
-              square: false
-              cards:
-              - type: custom:button-card
-                template: modal_status_tile
-                entity: input_select.washing_machine_emhass_status
-                name: Status
-                variables:
-                  map:
-                    done: Fertig
-                    wait: Wartet
-                    running: Läuft
-                    force: Sofortstart
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.waschmaschine_leistung_2
-                name: Live-Leistung
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.p_deferrable2
-                name: EMHASS Plan-Soll
-            - type: custom:button-card
-              template: modal_price_chip
-            - type: custom:bubble-card
-              card_type: separator
-              name: Steuerung (EMHASS)
-              icon: mdi:tune
-            - type: grid
-              columns: 2
-              square: false
-              cards:
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.washing_machine_emhass_status
-                name: Fertig (Aus)
-                icon: mdi:check-circle-outline
-                variables:
-                  target_opt: done
-                  label: Aus / Bereit
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.washing_machine_emhass_status
-                name: Sofort Start (Force)
-                icon: mdi:flash-alert
-                tap_action:
-                  action: call-service
-                  service: input_select.select_option
-                  service_data:
-                    entity_id: input_select.washing_machine_emhass_status
-                    option: force
-                  confirmation:
-                    text: Waschmaschine jetzt sofort starten statt auf das günstigste EMHASS-Zeitfenster zu warten?
-                variables:
-                  target_opt: force
-                  is_force: true
-                  label: Sofortstart
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.washing_machine_emhass_status
-                name: EMHASS Warten
-                icon: mdi:clock-outline
-                tap_action:
-                  action: none
-                variables:
-                  target_opt: wait
-                  readonly: true
-                  label: Automatisch
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.washing_machine_emhass_status
-                name: EMHASS Läuft
-                icon: mdi:play-circle-outline
-                tap_action:
-                  action: none
-                variables:
-                  target_opt: running
-                  readonly: true
-                  label: Automatisch
-            - type: custom:bubble-card
-              card_type: separator
-              name: Verlauf
-              icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: Leistungsverlauf (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              series:
-              - entity: sensor.waschmaschine_leistung_2
-                name: Leistung
-                type: area
-                curve: smooth
-                stroke_width: 2
-                color: '#4caf50'
-                opacity: 0.2
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
-          - type: custom:bubble-card
-            card_type: pop-up
-            hash: '#appliance-dryer'
-            name: Wäschetrockner
-            icon: mdi:tumble-dryer
-            cards:
-            - type: grid
-              columns: 3
-              square: false
-              cards:
-              - type: custom:button-card
-                template: modal_status_tile
-                entity: input_select.tumble_dryer_emhass_status
-                name: Status
-                variables:
-                  map:
-                    done: Fertig
-                    wait: Wartet
-                    running: Läuft
-                    force: Sofortstart
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.tz3000_2putqrmw_ts011f_leistung
-                name: Live-Leistung
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.p_deferrable1
-                name: EMHASS Plan-Soll
-            - type: custom:button-card
-              template: modal_price_chip
-            - type: custom:bubble-card
-              card_type: separator
-              name: Steuerung (EMHASS)
-              icon: mdi:tune
-            - type: grid
-              columns: 2
-              square: false
-              cards:
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.tumble_dryer_emhass_status
-                name: Fertig (Aus)
-                icon: mdi:check-circle-outline
-                variables:
-                  target_opt: done
-                  label: Aus / Bereit
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.tumble_dryer_emhass_status
-                name: Sofort Start (Force)
-                icon: mdi:flash-alert
-                tap_action:
-                  action: call-service
-                  service: input_select.select_option
-                  service_data:
-                    entity_id: input_select.tumble_dryer_emhass_status
-                    option: force
-                  confirmation:
-                    text: Wäschetrockner jetzt sofort starten statt auf das günstigste EMHASS-Zeitfenster zu warten?
-                variables:
-                  target_opt: force
-                  is_force: true
-                  label: Sofortstart
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.tumble_dryer_emhass_status
-                name: EMHASS Warten
-                icon: mdi:clock-outline
-                tap_action:
-                  action: none
-                variables:
-                  target_opt: wait
-                  readonly: true
-                  label: Automatisch
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.tumble_dryer_emhass_status
-                name: EMHASS Läuft
-                icon: mdi:play-circle-outline
-                tap_action:
-                  action: none
-                variables:
-                  target_opt: running
-                  readonly: true
-                  label: Automatisch
-            - type: custom:bubble-card
-              card_type: separator
-              name: Verlauf
-              icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: Leistungsverlauf (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              series:
-              - entity: sensor.tz3000_2putqrmw_ts011f_leistung
-                name: Leistung
-                type: area
-                curve: smooth
-                stroke_width: 2
-                color: '#4caf50'
-                opacity: 0.2
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
-          - type: custom:bubble-card
-            card_type: pop-up
-            hash: '#appliance-boiler'
-            name: Heißwasser-Boiler
-            icon: mdi:water-boiler
-            cards:
-            - type: grid
-              columns: 3
-              square: false
-              cards:
-              - type: custom:button-card
-                template: modal_status_tile
-                entity: input_select.water_bioler_emhass_status
-                name: Status
-                variables:
-                  map:
-                    done: Fertig
-                    wait: Wartet
-                    running: Läuft
-                    force: Sofortstart
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.heisswasser_pv_leistung
-                name: Live-Leistung
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.p_deferrable3
-                name: EMHASS Plan-Soll
-            - type: custom:button-card
-              template: modal_price_chip
-            - type: custom:bubble-card
-              card_type: separator
-              name: Steuerung (EMHASS)
-              icon: mdi:tune
-            - type: grid
-              columns: 2
-              square: false
-              cards:
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.water_bioler_emhass_status
-                name: Fertig (Aus)
-                icon: mdi:check-circle-outline
-                variables:
-                  target_opt: done
-                  label: Aus / Bereit
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.water_bioler_emhass_status
-                name: Sofort Start (Force)
-                icon: mdi:flash-alert
-                tap_action:
-                  action: call-service
-                  service: input_select.select_option
-                  service_data:
-                    entity_id: input_select.water_bioler_emhass_status
-                    option: force
-                  confirmation:
-                    text: Heißwasser-Boiler jetzt sofort starten statt auf das günstigste EMHASS-Zeitfenster zu warten?
-                variables:
-                  target_opt: force
-                  is_force: true
-                  label: Sofortstart
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.water_bioler_emhass_status
-                name: EMHASS Warten
-                icon: mdi:clock-outline
-                tap_action:
-                  action: none
-                variables:
-                  target_opt: wait
-                  readonly: true
-                  label: Automatisch
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.water_bioler_emhass_status
-                name: EMHASS Läuft
-                icon: mdi:play-circle-outline
-                tap_action:
-                  action: none
-                variables:
-                  target_opt: running
-                  readonly: true
-                  label: Automatisch
-            - type: custom:bubble-card
-              card_type: separator
-              name: Verlauf
-              icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: Heizleistungsverlauf (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              series:
-              - entity: sensor.heisswasser_pv_leistung
-                name: Leistung
-                type: area
-                curve: smooth
-                stroke_width: 2
-                color: '#ff9800'
-                opacity: 0.2
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
-          - type: custom:bubble-card
-            card_type: pop-up
-            hash: '#appliance-wallbox'
-            name: go-eCharger Wallbox
-            icon: mdi:ev-station
-            cards:
-            - type: grid
-              columns: 3
-              square: false
-              cards:
-              - type: custom:button-card
-                template: modal_status_tile
-                entity: input_select.wallbox_emhass_status
-                name: Status
-                variables:
-                  map:
-                    done: Stop/Fertig
-                    wait: EMHASS Warten
-                    running: EMHASS Läuft
-                    surplus: PV-Überschuss
-                    force: Force
-                    force-6: Force 6A
-                    force-10: Force 10A
-                    force-12: Force 12A
-                    force-14: Force 14A
-                    force-16: Force 16A
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.goe_297534_nrg_11
-                name: Ladeleistung
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.p_deferrable4
-                name: EMHASS Plan-Soll
-            - type: custom:button-card
-              template: modal_price_chip
-            - type: custom:bubble-card
-              card_type: separator
-              name: Lademodus (Solar / Automatik)
-              icon: mdi:tune
-            - type: grid
-              columns: 2
-              square: false
-              cards:
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.wallbox_emhass_status
-                name: Stop / Bereit
-                icon: mdi:stop-circle-outline
-                variables:
-                  target_opt: done
-                  label: Aus / Standby
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.wallbox_emhass_status
-                name: PV-Überschuss
-                icon: mdi:solar-power
-                variables:
-                  target_opt: surplus
-                  label: Dynamisch Solar
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.wallbox_emhass_status
-                name: EMHASS Warten
-                icon: mdi:clock-check-outline
-                tap_action:
-                  action: none
-                variables:
-                  target_opt: wait
-                  readonly: true
-                  label: Automatisch
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.wallbox_emhass_status
-                name: EMHASS Läuft
-                icon: mdi:calendar-clock
-                tap_action:
-                  action: none
-                variables:
-                  target_opt: running
-                  readonly: true
-                  label: Automatisch
-            - type: custom:bubble-card
-              card_type: separator
-              name: Sofortladen (Netz-Force)
-              icon: mdi:flash-alert
-            - type: grid
-              columns: 3
-              square: false
-              cards:
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.wallbox_emhass_status
-                name: Force 6A
-                icon: mdi:flash
-                tap_action:
-                  action: call-service
-                  service: input_select.select_option
-                  service_data:
-                    entity_id: input_select.wallbox_emhass_status
-                    option: force-6
-                  confirmation:
-                    text: Wallbox jetzt mit 6A (4.1 kW) aus dem Netz laden statt auf EMHASS zu warten?
-                variables:
-                  target_opt: force-6
-                  is_force: true
-                  label: 4.1 kW Netz
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.wallbox_emhass_status
-                name: Force 10A
-                icon: mdi:flash
-                tap_action:
-                  action: call-service
-                  service: input_select.select_option
-                  service_data:
-                    entity_id: input_select.wallbox_emhass_status
-                    option: force-10
-                  confirmation:
-                    text: Wallbox jetzt mit 10A (6.9 kW) aus dem Netz laden statt auf EMHASS zu warten?
-                variables:
-                  target_opt: force-10
-                  is_force: true
-                  label: 6.9 kW Netz
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.wallbox_emhass_status
-                name: Force 12A
-                icon: mdi:flash
-                tap_action:
-                  action: call-service
-                  service: input_select.select_option
-                  service_data:
-                    entity_id: input_select.wallbox_emhass_status
-                    option: force-12
-                  confirmation:
-                    text: Wallbox jetzt mit 12A (8.3 kW) aus dem Netz laden statt auf EMHASS zu warten?
-                variables:
-                  target_opt: force-12
-                  is_force: true
-                  label: 8.3 kW Netz
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.wallbox_emhass_status
-                name: Force 14A
-                icon: mdi:flash
-                tap_action:
-                  action: call-service
-                  service: input_select.select_option
-                  service_data:
-                    entity_id: input_select.wallbox_emhass_status
-                    option: force-14
-                  confirmation:
-                    text: Wallbox jetzt mit 14A (9.7 kW) aus dem Netz laden statt auf EMHASS zu warten?
-                variables:
-                  target_opt: force-14
-                  is_force: true
-                  label: 9.7 kW Netz
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.wallbox_emhass_status
-                name: Force 16A
-                icon: mdi:flash-alert
-                tap_action:
-                  action: call-service
-                  service: input_select.select_option
-                  service_data:
-                    entity_id: input_select.wallbox_emhass_status
-                    option: force-16
-                  confirmation:
-                    text: Wallbox jetzt mit maximal 16A (11 kW) aus dem Netz laden statt auf EMHASS zu warten?
-                variables:
-                  target_opt: force-16
-                  is_force: true
-                  label: 11 kW (Max)
-            - type: custom:bubble-card
-              card_type: separator
-              name: Fahrzeugstatus
-              icon: mdi:car-electric
-            - type: grid
-              columns: 1
-              square: false
-              cards:
-              - type: custom:button-card
-                template: modal_fact_chip
-                entity: binary_sensor.goe_297534_car_0
-                variables:
-                  icon_on: mdi:car-electric
-                  icon_off: mdi:car-off
-                  label_on: Fahrzeug verbunden
-                  label_off: Kein Fahrzeug verbunden
-                  active: true
-                  active_color: '#4caf50'
-            - type: custom:bubble-card
-              card_type: separator
-              name: Verlauf
-              icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: Ladeleistung (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              series:
-              - entity: sensor.goe_297534_nrg_11
-                name: Ladeleistung
-                type: area
-                curve: smooth
-                stroke_width: 2
-                color: '#03a9f4'
-                opacity: 0.2
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
-          - type: custom:bubble-card
-            card_type: pop-up
-            hash: '#energy-battery'
-            name: Haus-Batterie & Kostal Speicher
-            icon: mdi:home-battery
-            cards:
-            - type: grid
-              columns: 3
-              square: false
-              cards:
-              - type: custom:button-card
-                template: modal_status_tile
-                entity: input_select.pv_battery_emhass_status
-                name: Status
-                variables:
-                  map:
-                    done: Normalbetrieb
-                    wait: EMHASS Warten
-                    running: EMHASS Läuft
-                    force: Netz-Laden
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.scb_battery_soc
-                name: Ladezustand (SoC)
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.scb_battery_power
-                name: Batterieleistung
-            - type: custom:button-card
-              template: modal_price_chip
-            - type: custom:bubble-card
-              card_type: separator
-              name: Steuerung & Modus
-              icon: mdi:tune
-            - type: grid
-              columns: 2
-              square: false
-              cards:
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.pv_battery_emhass_status
-                name: Normal (Auto)
-                icon: mdi:battery-check-outline
-                variables:
-                  target_opt: done
-                  label: Normalbetrieb
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.pv_battery_emhass_status
-                name: Netz-Laden (Force)
-                icon: mdi:flash-alert
-                tap_action:
-                  action: call-service
-                  service: input_select.select_option
-                  service_data:
-                    entity_id: input_select.pv_battery_emhass_status
-                    option: force
-                  confirmation:
-                    text: Hausbatterie jetzt sofort aus dem Netz laden statt auf das günstigste EMHASS-Zeitfenster zu warten?
-                variables:
-                  target_opt: force
-                  is_force: true
-                  label: Sofortstart
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.pv_battery_emhass_status
-                name: EMHASS Warten
-                icon: mdi:clock-check-outline
-                tap_action:
-                  action: none
-                variables:
-                  target_opt: wait
-                  readonly: true
-                  label: Automatisch
-              - type: custom:button-card
-                template: emhass_status_button
-                entity: input_select.pv_battery_emhass_status
-                name: EMHASS Läuft
-                icon: mdi:battery-charging-outline
-                tap_action:
-                  action: none
-                variables:
-                  target_opt: running
-                  readonly: true
-                  label: Automatisch
-            - type: custom:bubble-card
-              card_type: separator
-              name: Speicher-Parameter
-              icon: mdi:battery-lock
-            - type: grid
-              columns: 2
-              square: false
-              cards:
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: number.scb_battery_min_soc
-                name: Dynamischer Min-SoC
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.p_batt_forecast
-                name: EMHASS Batterie Prognose
-            - type: custom:bubble-card
-              card_type: separator
-              name: Verlauf
-              icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: Batterie SoC & Leistung (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              yaxis:
-              - id: soc
-                min: 0
-                max: 100
-                decimals: 0
-                apex_config:
-                  tickAmount: 4
-              - id: power
-                opposite: true
-                decimals: 0
-              series:
-              - entity: sensor.scb_battery_soc
-                name: SoC (%)
-                yaxis_id: soc
-                type: area
-                curve: smooth
-                stroke_width: 2
-                color: '#4caf50'
-                opacity: 0.2
-                extend_to: now
-              - entity: sensor.scb_battery_power
-                name: Leistung (W)
-                yaxis_id: power
-                type: line
-                curve: smooth
-                stroke_width: 1.5
-                color: '#ff9800'
-                extend_to: now
-          - type: custom:bubble-card
-            card_type: pop-up
-            hash: '#energy-solar'
-            name: Solaranlage & Prognose
-            icon: mdi:solar-power
-            cards:
-            - type: grid
-              columns: 3
-              square: false
-              cards:
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.scb_sum_power_of_all_pv_dc_inputs
-                name: PV Gesamt (DC)
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.scb_dc1_power
-                name: String 1
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.scb_dc2_power
-                name: String 2
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.solcast_pv_forecast_prognose_heute
-                name: Solcast Heute
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.solcast_pv_forecast_prognose_morgen
-                name: Solcast Morgen
-            - type: custom:bubble-card
-              card_type: separator
-              name: Verlauf
-              icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: PV Produktion (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              series:
-              - entity: sensor.scb_sum_power_of_all_pv_dc_inputs
-                name: DC Gesamt
-                type: area
-                curve: smooth
-                stroke_width: 2
-                color: '#ffc107'
-                opacity: 0.2
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
-          - type: custom:bubble-card
-            card_type: pop-up
-            hash: '#energy-grid'
-            name: Stromnetz & Hausverbrauch
-            icon: mdi:transmission-tower
-            cards:
-            - type: grid
-              columns: 3
-              square: false
-              cards:
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.scb_home_power_from_grid
-                name: Netzbezug
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.emhass_config_home_power_no_var_loads
-                name: Grundlast Haus
-              - type: custom:button-card
-                template: modal_stat_tile
-                entity: sensor.tibber27a_strompreis
-                name: Tibber Preis
-            - type: custom:bubble-card
-              card_type: separator
-              name: Verlauf
-              icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: Netz & Hausverbrauch (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              series:
-              - entity: sensor.scb_home_power_from_grid
-                name: Netzbezug
-                type: area
-                curve: smooth
-                stroke_width: 2
-                color: '#f44336'
-                opacity: 0.2
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
-              - entity: sensor.emhass_config_home_power_no_var_loads
-                name: Hauslast
-                type: line
-                curve: smooth
-                stroke_width: 1.5
-                color: '#03a9f4'
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
+
