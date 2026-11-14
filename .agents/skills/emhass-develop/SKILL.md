@@ -141,8 +141,8 @@ The go-eCharger controller (`examples/blueprints/emhass_basic_trigger_go_echarge
 The Kostal BYD/home battery system operates with a strict hardware floor at 10% to prevent deep discharge degradation.
 The previous 20% recovery hysteresis was intentionally removed because it caused the inverter to buy 100% of household power from the grid while routing all solar production into battery charging whenever SoC reached $\le 10\%$.
 
-### Kostal Min SoC Controller (`examples/automation/kostal_min_soc_controller.yaml`)
-Dynamically controls `number.scb_battery_min_soc` and coordinates with EMHASS forecasts and Wallbox modes:
+### Kostal Min SoC Controller Blueprint (`blueprints/automation/emhass_kostal_min_soc_controller.yaml`)
+Dynamically controls `number.scb_battery_min_soc` and coordinates with EMHASS forecasts and Wallbox modes (instantiated via `examples/blueprints/emhass_kostal_min_soc_controller.yaml` / `automation.kostal_min_soc_controller_blueprint`):
 - **Triggers**: Time pattern every 5 minutes (`minutes: "/5"`, `seconds: 10`) synchronized after EMHASS optimization runs, plus immediate state changes of `input_select.pv_battery_emhass_status`, `input_select.wallbox_emhass_status`, and `select.goe_297534_lmo`. High-frequency sensor triggers (PV DC power, Solcast, SoC, Tibber) are omitted to eliminate spam executions.
 - **Redundant Modbus Write Suppression**: All `number.set_value` actions are gated with `if: {{ current_min_setting != target_soc }}` to avoid continuous Modbus TCP bus traffic.
 - **Upper Limit Clamp (85% Maximum)**: All target SoC calculations are strictly clamped to a maximum of 85% (`[10, [target, 85] | min] | max`). This preserves a 5% margin below the water boiler stop condition (`stop_value: 90%` in `emhass_basic_trigger_water_boiler.yaml`), preventing the boiler from pulling expensive grid power when solar drops.

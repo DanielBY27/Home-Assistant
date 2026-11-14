@@ -1,0 +1,27 @@
+{
+  "_comment": "Scenario 2: Wallbox Surplus Mode with Enough PV and Forecast -> Min SoC kept at 10% hardware floor",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "input_select.wallbox_emhass_status": "surplus",
+    "select.goe_297534_lmo": "4",
+    "sensor.scb_dc1_power": "1000",
+    "sensor.scb_dc2_power": "1000",
+    "sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute": "5.0",
+    "sensor.scb_battery_soc": "40",
+    "number.scb_battery_min_soc": "30"
+  },
+  "trigger": {
+    "id": "wallbox_status_changed"
+  },
+  "now": "2026-11-14T12:00:00+01:00",
+  "expected": {
+    "context": {
+      "state": "WALLBOX_SURPLUS_BUFFER",
+      "target_soc": 10,
+      "is_surplus_mode": true,
+      "has_enough_pv": true,
+      "need_soc_update": true
+    }
+  }
+}

@@ -1,0 +1,37 @@
+alias: Kostal min SoC Controller
+description: "Controls the minimum SoC of the Kostal inverter based on EMHASS targets and dynamic Tibber tariffs, protecting battery capacity during cheap tariff hours for upcoming peaks while allowing natural self-consumption in solar abundance and protecting the battery during Wallbox EV charging."
+use_blueprint:
+  path: emhass_kostal_min_soc_controller.yaml
+  input:
+    battery_soc_sensor: sensor.scb_battery_soc
+    battery_min_soc_number: number.scb_battery_min_soc
+    battery_usage_mode_select: select.battery_charging_usage_mode
+    battery_status_helper: input_select.pv_battery_emhass_status
+    hardware_floor_soc: 10
+    max_protect_soc: 85
+
+    pv_dc1_power_sensor: sensor.scb_dc1_power
+    pv_dc2_power_sensor: sensor.scb_dc2_power
+    solcast_remaining_today_sensor: sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute
+
+    emhass_p_batt_forecast_sensor: sensor.p_batt_forecast
+    emhass_soc_batt_forecast_sensor: sensor.soc_batt_forecast
+    emhass_p_pv_forecast_sensor: sensor.p_pv_forecast
+    emhass_p_load_forecast_sensor: sensor.p_load_forecast
+    emhass_hold_power_threshold: 50
+
+    wallbox_status_helper: input_select.wallbox_emhass_status
+    wallbox_logic_mode_select: select.goe_297534_lmo
+    wallbox_surplus_min_pv_power: 1500
+    wallbox_surplus_min_remaining_pv: 3.0
+
+    tibber_price_sensor: sensor.tibber27a_strompreis
+    tibber_peak_threshold_factor: 1.15
+
+    abundance_min_soc: 60
+    abundance_min_pv_power: 2500
+    abundance_min_solcast_kwh: 12.0
+    abundance_min_forecast_soc: 80.0
+
+    automation_logger_level: INFO
+    automation_trace_count: 10

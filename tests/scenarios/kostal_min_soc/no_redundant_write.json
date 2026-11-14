@@ -1,0 +1,28 @@
+{
+  "_comment": "Scenario 6: No Redundant Write -> Target SoC already matches current_min_setting",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "sensor.scb_battery_soc": "30",
+    "number.scb_battery_min_soc": "10",
+    "sensor.tibber27a_strompreis": {
+      "state": "0.35",
+      "attributes": {
+        "avg_price": 0.28,
+        "max_price": 0.36
+      }
+    }
+  },
+  "trigger": {
+    "id": "time_pattern_cycle"
+  },
+  "now": "2026-11-14T19:00:00+01:00",
+  "expected": {
+    "context": {
+      "state": "NORMAL_SELF_CONSUMPTION",
+      "target_soc": 10,
+      "current_min_setting": 10,
+      "need_soc_update": false
+    }
+  }
+}

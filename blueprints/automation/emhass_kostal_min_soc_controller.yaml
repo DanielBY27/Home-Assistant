@@ -1,0 +1,595 @@
+blueprint:
+  name: EMHASS Kostal min SoC Controller (v202611)
+  description: |
+    Controls the minimum SoC of the Kostal Plenticore inverter based on EMHASS targets and dynamic Tibber tariffs.
+    Protects battery capacity during cheap tariff hours for upcoming peaks while allowing natural self-consumption in solar abundance and protecting the battery during Wallbox EV charging.
+
+    **Core Functions:**
+    * **EMHASS Grid Charging:** Dynamically raises `battery_min_soc` to EMHASS target SoC when battery charging is active.
+    * **Wallbox EV Protection:** Prevents home battery discharge into the car during grid EV charging or insufficient solar surplus.
+    * **Economic Tariff Safeguard:** Holds battery capacity during cheap hours when an expensive peak lies ahead and solar is scarce.
+    * **Solar Abundance Bypass:** Allows natural self-consumption down to hardware floor (10%) when solar generation/forecast is abundant.
+    * **Bus Traffic Optimization:** Suppresses redundant Modbus writes when target equals current setting.
+
+    **Requirements:**
+    * Kostal Plenticore inverter integration (`number.scb_battery_min_soc`, `select.battery_charging_usage_mode`).
+    * EMHASS add-on and battery forecasts (`sensor.p_batt_forecast`, `sensor.soc_batt_forecast`).
+    * (Optional) Tibber integration (`sensor.tibber27a_strompreis`) and go-eCharger wallbox.
+  domain: automation
+  source_url: https://github.com/DanielBY27/Home-Assistant/blob/main/blueprints/automation/emhass_kostal_min_soc_controller.yaml
+  author: DanielBY27
+  homeassistant:
+    min_version: 2025.10.0
+
+# --------------------------------
+# --- Kostal Min SoC Controller Inputs
+# --------------------------------
+
+  input:
+
+    # --- Battery Configuration
+    battery_config:
+      name: Battery Configuration
+      description: Inverter entities, helper status, and SoC boundary parameters.
+      collapsed: false
+      input:
+        battery_soc_sensor:
+          name: Battery SoC Sensor
+          description: Sensor providing the current home battery State of Charge in %.
+          default: sensor.scb_battery_soc
+          selector:
+            entity:
+              filter:
+                domain: sensor
+        battery_min_soc_number:
+          name: Battery Minimum SoC Number Entity
+          description: Inverter entity to write the dynamic minimum SoC floor to.
+          default: number.scb_battery_min_soc
+          selector:
+            entity:
+              filter:
+                domain: number
+        battery_usage_mode_select:
+          name: Battery Usage Mode Select Entity
+          description: Inverter usage mode select entity (kept at 'None' to avoid automatic override).
+          default: select.battery_charging_usage_mode
+          selector:
+            entity:
+              filter:
+                domain: select
+        battery_status_helper:
+          name: Battery EMHASS Status Helper
+          description: Helper indicating active EMHASS battery charging ('running' or 'force').
+          default: input_select.pv_battery_emhass_status
+          selector:
+            entity:
+              filter:
+                domain: input_select
+        hardware_floor_soc:
+          name: Hardware Minimum SoC Floor (%)
+          description: Strict lower limit for battery minimum SoC (hardware protection).
+          default: 10
+          selector:
+            number:
+              min: 5
+              max: 30
+              step: 1
+              unit_of_measurement: "%"
+              mode: box
+        max_protect_soc:
+          name: Maximum Protect SoC (%)
+          description: Upper ceiling for min SoC protection (leaves safety margin for water boiler shutoff at 90%).
+          default: 85
+          selector:
+            number:
+              min: 50
+              max: 100
+              step: 1
+              unit_of_measurement: "%"
+              mode: box
+
+    # --- PV Configuration
+    pv_config:
+      name: Photovoltaic Configuration
+      description: Real PV power string sensors and Solcast daily remaining forecast.
+      collapsed: true
+      input:
+        pv_dc1_power_sensor:
+          name: PV String DC1 Power Sensor
+          description: Instantaneous power on DC string 1 in Watts.
+          default: sensor.scb_dc1_power
+          selector:
+            entity:
+              filter:
+                domain: sensor
+        pv_dc2_power_sensor:
+          name: PV String DC2 Power Sensor
+          description: Instantaneous power on DC string 2 in Watts.
+          default: sensor.scb_dc2_power
+          selector:
+            entity:
+              filter:
+                domain: sensor
+        solcast_remaining_today_sensor:
+          name: Solcast Remaining PV Today Sensor
+          description: Estimated remaining PV generation for today in kWh.
+          default: sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute
+          selector:
+            entity:
+              filter:
+                domain: sensor
+
+    # --- EMHASS Plan Configuration
+    emhass_config:
+      name: EMHASS Plan Configuration
+      description: Forecast sensors and hold power threshold from the EMHASS optimizer.
+      collapsed: true
+      input:
+        emhass_p_batt_forecast_sensor:
+          name: EMHASS Battery Power Forecast Sensor
+          description: Forecasted battery power in Watts (sensor.p_batt_forecast).
+          default: sensor.p_batt_forecast
+          selector:
+            entity:
+              filter:
+                domain: sensor
+        emhass_soc_batt_forecast_sensor:
+          name: EMHASS Battery SoC Forecast Sensor
+          description: Forecasted battery SoC in % (sensor.soc_batt_forecast).
+          default: sensor.soc_batt_forecast
+          selector:
+            entity:
+              filter:
+                domain: sensor
+        emhass_p_pv_forecast_sensor:
+          name: EMHASS PV Forecast Sensor
+          description: Forecasted PV power (sensor.p_pv_forecast).
+          default: sensor.p_pv_forecast
+          selector:
+            entity:
+              filter:
+                domain: sensor
+        emhass_p_load_forecast_sensor:
+          name: EMHASS Load Forecast Sensor
+          description: Forecasted household load power (sensor.p_load_forecast).
+          default: sensor.p_load_forecast
+          selector:
+            entity:
+              filter:
+                domain: sensor
+        emhass_hold_power_threshold:
+          name: EMHASS Hold Power Threshold (W)
+          description: Threshold below which battery power forecast is considered holding/charging.
+          default: 50
+          selector:
+            number:
+              min: 0
+              max: 500
+              step: 10
+              unit_of_measurement: "W"
+              mode: box
+
+    # --- Wallbox Configuration
+    wallbox_config:
+      name: Wallbox Configuration
+      description: EV Wallbox status helper, logic mode, and PV surplus thresholds.
+      collapsed: true
+      input:
+        wallbox_status_helper:
+          name: Wallbox EMHASS Status Helper
+          description: Helper indicating active wallbox charging ('running', 'surplus', 'force-X').
+          default: input_select.wallbox_emhass_status
+          selector:
+            entity:
+              filter:
+                domain: input_select
+        wallbox_logic_mode_select:
+          name: Wallbox Logic Mode Select Entity
+          description: "Logic mode select entity (e.g. go-e LMO: '4' = Eco/Surplus, '3' = Default)."
+          default: select.goe_297534_lmo
+          selector:
+            entity:
+              filter:
+                domain: select
+        wallbox_surplus_min_pv_power:
+          name: Wallbox Surplus Minimum PV Power (W)
+          description: Minimum instantaneous PV generation required to allow battery buffering during surplus charging.
+          default: 1500
+          selector:
+            number:
+              min: 500
+              max: 5000
+              step: 100
+              unit_of_measurement: "W"
+              mode: box
+        wallbox_surplus_min_remaining_pv:
+          name: Wallbox Surplus Minimum Remaining PV (kWh)
+          description: Minimum remaining Solcast PV forecast today to permit battery surplus buffering.
+          default: 3.0
+          selector:
+            number:
+              min: 0.5
+              max: 15.0
+              step: 0.5
+              unit_of_measurement: "kWh"
+              mode: box
+
+    # --- Dynamic Tariff Configuration
+    tariff_config:
+      name: Dynamic Tariff Configuration
+      description: Tibber price sensor and peak price ratio threshold.
+      collapsed: true
+      input:
+        tibber_price_sensor:
+          name: Tibber Electricity Price Sensor
+          description: Current dynamic electricity price sensor with avg_price and max_price attributes.
+          default: sensor.tibber27a_strompreis
+          selector:
+            entity:
+              filter:
+                domain: sensor
+        tibber_peak_threshold_factor:
+          name: Tibber Peak Threshold Factor
+          description: Factor above current price that defines a significantly higher peak (e.g. 1.15 = +15%).
+          default: 1.15
+          selector:
+            number:
+              min: 1.05
+              max: 2.00
+              step: 0.05
+              mode: box
+
+    # --- Solar Abundance Safeguard Configuration
+    solar_abundance_config:
+      name: Solar Abundance Safeguard Configuration
+      description: Thresholds for solar abundance bypass to allow full self-consumption during cheap hours.
+      collapsed: true
+      input:
+        abundance_min_soc:
+          name: Abundance Minimum SoC (%)
+          description: Battery SoC threshold indicating sufficient charge to bypass peak protection.
+          default: 60
+          selector:
+            number:
+              min: 30
+              max: 95
+              step: 5
+              unit_of_measurement: "%"
+              mode: box
+        abundance_min_pv_power:
+          name: Abundance Minimum PV Power (W)
+          description: Current PV generation threshold for solar abundance.
+          default: 2500
+          selector:
+            number:
+              min: 1000
+              max: 8000
+              step: 250
+              unit_of_measurement: "W"
+              mode: box
+        abundance_min_solcast_kwh:
+          name: Abundance Minimum Solcast Remaining (kWh)
+          description: Solcast remaining forecast today threshold for solar abundance.
+          default: 12.0
+          selector:
+            number:
+              min: 5.0
+              max: 30.0
+              step: 1.0
+              unit_of_measurement: "kWh"
+              mode: box
+        abundance_min_forecast_soc:
+          name: Abundance Minimum Forecast SoC (%)
+          description: Peak predicted battery SoC in EMHASS schedule threshold for solar abundance.
+          default: 80.0
+          selector:
+            number:
+              min: 50.0
+              max: 100.0
+              step: 5.0
+              unit_of_measurement: "%"
+              mode: box
+
+    # --- Notifications & Logging
+    logging_config:
+      name: Logging & Trace Configuration
+      description: Configures execution tracing and log verbosity.
+      collapsed: true
+      input:
+        automation_logger_level:
+          name: Automation Logger Level
+          description: Log verbosity for system log output.
+          default: INFO
+          selector:
+            select:
+              options:
+                - label: DEBUG
+                  value: DEBUG
+                - label: WARNING
+                  value: WARNING
+                - label: INFO
+                  value: INFO
+        automation_trace_count:
+          name: Number of Traces
+          description: Number of automation traces stored.
+          default: 10
+          selector:
+            number:
+              min: 5
+              max: 90
+              step: 1
+              mode: box
+
+# --------------------------------
+# --- Kostal Min SoC Controller Variables
+# --------------------------------
+
+variables:
+  blueprint_version: v202611
+  automation_logger_name: "homeassistant.components.automation.{{ this.entity_id.split('.')[1] | default('emhass_kostal_min_soc_controller') }}"
+  input_automation_logger_level: !input automation_logger_level
+  input_automation_trace_count: !input automation_trace_count
+
+  input_battery_soc_sensor: !input battery_soc_sensor
+  input_battery_min_soc_number: !input battery_min_soc_number
+  input_battery_usage_mode_select: !input battery_usage_mode_select
+  input_battery_status_helper: !input battery_status_helper
+  input_hardware_floor_soc: !input hardware_floor_soc
+  input_max_protect_soc: !input max_protect_soc
+
+  input_pv_dc1_power_sensor: !input pv_dc1_power_sensor
+  input_pv_dc2_power_sensor: !input pv_dc2_power_sensor
+  input_solcast_remaining_today_sensor: !input solcast_remaining_today_sensor
+
+  input_emhass_p_batt_forecast_sensor: !input emhass_p_batt_forecast_sensor
+  input_emhass_soc_batt_forecast_sensor: !input emhass_soc_batt_forecast_sensor
+  input_emhass_p_pv_forecast_sensor: !input emhass_p_pv_forecast_sensor
+  input_emhass_p_load_forecast_sensor: !input emhass_p_load_forecast_sensor
+  input_emhass_hold_power_threshold: !input emhass_hold_power_threshold
+
+  input_wallbox_status_helper: !input wallbox_status_helper
+  input_wallbox_logic_mode_select: !input wallbox_logic_mode_select
+  input_wallbox_surplus_min_pv_power: !input wallbox_surplus_min_pv_power
+  input_wallbox_surplus_min_remaining_pv: !input wallbox_surplus_min_remaining_pv
+
+  input_tibber_price_sensor: !input tibber_price_sensor
+  input_tibber_peak_threshold_factor: !input tibber_peak_threshold_factor
+
+  input_abundance_min_soc: !input abundance_min_soc
+  input_abundance_min_pv_power: !input abundance_min_pv_power
+  input_abundance_min_solcast_kwh: !input abundance_min_solcast_kwh
+  input_abundance_min_forecast_soc: !input abundance_min_forecast_soc
+
+  # Step 1: Snapshot creation
+  snapshot: >
+    {% set current_soc = states(input_battery_soc_sensor) | int(10) %}
+    {% set current_min_setting = states(input_battery_min_soc_number) | int(10) %}
+    {% set current_usage_mode = states(input_battery_usage_mode_select) | default('None', true) %}
+    {% set battery_status = states(input_battery_status_helper) | default('done', true) %}
+    {% set wallbox_status = states(input_wallbox_status_helper) | default('done', true) %}
+    {% set wallbox_lmo = states(input_wallbox_logic_mode_select) | default('3', true) %}
+    {% set dc1_power = states(input_pv_dc1_power_sensor) | float(0.0) %}
+    {% set dc2_power = states(input_pv_dc2_power_sensor) | float(0.0) %}
+    {% set pv_power = dc1_power + dc2_power %}
+    {% set solcast_remaining = states(input_solcast_remaining_today_sensor) | float(0.0) %}
+    {% set tibber_price = states(input_tibber_price_sensor) | float(0.0) %}
+    {% set tibber_avg = state_attr(input_tibber_price_sensor, 'avg_price') | float(0.0) %}
+    {% set tibber_max = state_attr(input_tibber_price_sensor, 'max_price') | float(0.0) %}
+    {% set p_batt_fc = states(input_emhass_p_batt_forecast_sensor) | float(0.0) %}
+    {% set emhass_target_soc = states(input_emhass_soc_batt_forecast_sensor) | float(current_soc) %}
+    {% set is_emhass_valid = (
+      states(input_emhass_soc_batt_forecast_sensor) not in ['unknown', 'unavailable', 'None', ''] and
+      states(input_emhass_p_batt_forecast_sensor) not in ['unknown', 'unavailable', 'None', '']
+    ) %}
+    {% set scheduled_soc_list = state_attr(input_emhass_soc_batt_forecast_sensor, 'battery_scheduled_soc') | default([], true) %}
+    {% set max_forecast_soc = (scheduled_soc_list | map(attribute='soc_batt_forecast') | map('float', 0.0) | list | max) if (scheduled_soc_list | length > 0) else 0.0 %}
+    {% set snap_dict = {
+      "current_soc": current_soc,
+      "current_min_setting": current_min_setting,
+      "current_usage_mode": current_usage_mode,
+      "battery_status": battery_status,
+      "wallbox_status": wallbox_status,
+      "wallbox_lmo": wallbox_lmo,
+      "pv_power": pv_power,
+      "solcast_remaining": solcast_remaining,
+      "tibber_price": tibber_price,
+      "tibber_avg": tibber_avg,
+      "tibber_max": tibber_max,
+      "p_batt_fc": p_batt_fc,
+      "emhass_target_soc": emhass_target_soc,
+      "is_emhass_valid": is_emhass_valid,
+      "max_forecast_soc": max_forecast_soc,
+      "hardware_floor_soc": input_hardware_floor_soc | int(10),
+      "max_protect_soc": input_max_protect_soc | int(85),
+      "wallbox_surplus_min_pv": input_wallbox_surplus_min_pv_power | float(1500.0),
+      "wallbox_surplus_min_rem": input_wallbox_surplus_min_remaining_pv | float(3.0),
+      "emhass_hold_threshold": input_emhass_hold_power_threshold | float(50.0),
+      "tibber_peak_factor": input_tibber_peak_threshold_factor | float(1.15),
+      "abundance_min_soc": input_abundance_min_soc | float(60.0),
+      "abundance_min_pv": input_abundance_min_pv_power | float(2500.0),
+      "abundance_min_rem": input_abundance_min_solcast_kwh | float(12.0),
+      "abundance_min_fc_soc": input_abundance_min_forecast_soc | float(80.0),
+      "logger_level": input_automation_logger_level | default('INFO', true)
+    } %}
+    {{ snap_dict | to_json }}
+
+# --------------------------------
+# --- Kostal Min SoC Controller Triggers
+# --------------------------------
+
+triggers:
+
+  # Time pattern trigger: every 5 minutes at 10 seconds (shortly after EMHASS optimization run)
+  - trigger: time_pattern
+    minutes: "/5"
+    seconds: 10
+    id: time_pattern_cycle
+
+  # State triggers for Wallbox and Battery mode changes requiring prompt protection
+  - trigger: state
+    entity_id:
+      - !input battery_status_helper
+    for:
+      seconds: 3
+    id: battery_status_changed
+
+  - trigger: state
+    entity_id:
+      - !input wallbox_status_helper
+    for:
+      seconds: 3
+    id: wallbox_status_changed
+
+  - trigger: state
+    entity_id:
+      - !input wallbox_logic_mode_select
+    for:
+      seconds: 3
+    id: wallbox_lmo_changed
+
+  # Home Assistant Startup Event
+  - trigger: homeassistant
+    event: start
+    id: ha_started
+
+# --------------------------------
+# --- Kostal Min SoC Controller Conditions
+# --------------------------------
+
+conditions: []
+
+# --------------------------------
+# --- Kostal Min SoC Controller Actions
+# --------------------------------
+
+actions:
+
+  # Step 2: Context evaluation & Flat state machine resolution
+  - variables:
+      context: >
+        {% set config = snapshot | from_json %}
+
+        {# --- Derived flags --- #}
+        {% set is_surplus_mode = (config.wallbox_lmo == '4') %}
+        {% set has_enough_pv = (config.pv_power >= config.wallbox_surplus_min_pv and config.solcast_remaining >= config.wallbox_surplus_min_rem) %}
+        {% set has_solar_abundance = (
+          config.current_soc >= config.abundance_min_soc or
+          config.pv_power >= config.abundance_min_pv or
+          config.solcast_remaining >= config.abundance_min_rem or
+          config.max_forecast_soc >= config.abundance_min_fc_soc
+        ) %}
+        {% set is_cheap_tariff = (
+          config.tibber_price > 0 and config.tibber_avg > 0 and
+          config.tibber_price <= config.tibber_avg and
+          config.tibber_max > (config.tibber_price * config.tibber_peak_factor)
+        ) %}
+        {% set protect_battery_for_peak = (is_cheap_tariff and not has_solar_abundance) %}
+        {% set emhass_wants_hold = (config.is_emhass_valid and config.p_batt_fc <= config.emhass_hold_threshold) %}
+
+        {# --- Calculated Target SoC Options --- #}
+        {% set rounded_current = ((config.current_soc / 5) | round(0) * 5) | int(10) %}
+        {% set tariff_protect_soc = [config.hardware_floor_soc, [rounded_current, config.max_protect_soc] | min] | max %}
+
+        {% set target_rounded_charge = ((config.emhass_target_soc / 5) | round(0, 'ceil') * 5) | int(10) %}
+        {% set emhass_grid_charge_soc = [config.hardware_floor_soc, [target_rounded_charge, config.max_protect_soc] | min] | max %}
+
+        {% set hold_raw = [config.emhass_target_soc, config.current_soc] | min %}
+        {% set hold_rounded = ((hold_raw / 5) | round(0) * 5) | int(10) %}
+        {% set emhass_hold_soc = [config.hardware_floor_soc, [hold_rounded, config.max_protect_soc] | min] | max %}
+
+        {% set rounded_current_ceil = ((config.current_soc / 5) | round(0, 'ceil') * 5) | int(10) %}
+        {% set wallbox_protect_soc = [config.hardware_floor_soc, [rounded_current_ceil, config.max_protect_soc] | min] | max %}
+
+        {# --- Flat State Machine --- #}
+        {% set is_battery_grid_charging = config.battery_status in ['running', 'force'] %}
+        {% set is_wallbox_active = config.wallbox_status in ['running', 'surplus', 'force', 'force-6', 'force-10', 'force-12', 'force-14', 'force-16'] %}
+
+        {% if is_battery_grid_charging %}
+          {% set state_name = 'GRID_CHARGE' %}
+          {% set target_soc = emhass_grid_charge_soc %}
+        {% elif is_wallbox_active %}
+          {% if is_surplus_mode and has_enough_pv %}
+            {% set state_name = 'WALLBOX_SURPLUS_BUFFER' %}
+            {% set target_soc = config.hardware_floor_soc %}
+          {% else %}
+            {% set state_name = 'WALLBOX_PROTECT' %}
+            {% set target_soc = wallbox_protect_soc %}
+          {% endif %}
+        {% elif protect_battery_for_peak %}
+          {% set state_name = 'TARIFF_PEAK_PROTECT' %}
+          {% set target_soc = [tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else config.hardware_floor_soc] | max %}
+        {% else %}
+          {% set state_name = 'NORMAL_SELF_CONSUMPTION' %}
+          {% set target_soc = config.hardware_floor_soc %}
+        {% endif %}
+
+        {% set need_soc_update = (config.current_min_setting != target_soc) %}
+        {% set need_usage_mode_update = (config.current_usage_mode != 'None') %}
+
+        {% set res = {
+          "state": state_name,
+          "target_soc": target_soc,
+          "current_min_setting": config.current_min_setting,
+          "need_soc_update": need_soc_update,
+          "need_usage_mode_update": need_usage_mode_update,
+          "protect_battery_for_peak": protect_battery_for_peak,
+          "has_solar_abundance": has_solar_abundance,
+          "is_surplus_mode": is_surplus_mode,
+          "has_enough_pv": has_enough_pv,
+          "emhass_wants_hold": emhass_wants_hold,
+          "emhass_grid_charge_soc": emhass_grid_charge_soc,
+          "wallbox_protect_soc": wallbox_protect_soc,
+          "tariff_protect_soc": tariff_protect_soc,
+          "emhass_hold_soc": emhass_hold_soc
+        } %}
+        {{ res | to_json }}
+
+  # Step 3: Logging & Tracing
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ (snapshot | from_json).logger_level == 'DEBUG' }}"
+        sequence:
+          - action: system_log.write
+            data:
+              level: debug
+              logger: "{{ automation_logger_name }}"
+              message: >
+                [DEBUG] Kostal min SoC Controller:
+                Snapshot: {{ snapshot }}
+                Context: {{ context }}
+
+      - conditions:
+          - condition: template
+            value_template: "{{ (snapshot | from_json).logger_level in ['INFO', 'WARNING'] and (context | from_json).need_soc_update }}"
+        sequence:
+          - action: system_log.write
+            data:
+              level: info
+              logger: "{{ automation_logger_name }}"
+              message: >
+                [INFO] Kostal min SoC Controller: State '{{ (context | from_json).state }}' -> Updating min SoC from {{ (context | from_json).current_min_setting }}% to {{ (context | from_json).target_soc }}%
+
+  # Step 4: Modbus bus traffic protected actions
+  - if:
+      - condition: template
+        value_template: "{{ (context | from_json).need_soc_update }}"
+    then:
+      - action: number.set_value
+        target:
+          entity_id: !input battery_min_soc_number
+        data:
+          value: "{{ (context | from_json).target_soc }}"
+
+  - if:
+      - condition: template
+        value_template: "{{ (context | from_json).need_usage_mode_update }}"
+    then:
+      - action: select.select_option
+        target:
+          entity_id: !input battery_usage_mode_select
+        data:
+          option: "None"
+
+mode: restart
+max_exceeded: silent
