@@ -1,0 +1,41 @@
+{
+  "_comment": "Battery ceiling 85%: Battery is at 85%, forecast wants 95% -> Ceiling locks target_soc to max_protect_soc (85%), no overcharging",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "sensor.scb_battery_soc": "85",
+    "sensor.scb_dc1_power": "500",
+    "sensor.scb_dc2_power": "500",
+    "sensor.p_pv_forecast": "3000",
+    "sensor.p_batt_forecast": "-2000",
+    "sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute": "3.0",
+    "sensor.tibber27a_strompreis": {
+      "state": "0.18",
+      "attributes": {
+        "avg_price": 0.26,
+        "max_price": 0.38
+      }
+    },
+    "sensor.soc_batt_forecast": {
+      "state": "95",
+      "attributes": {
+        "battery_scheduled_soc": [
+          {"soc_batt_forecast": 95}
+        ]
+      }
+    },
+    "number.scb_battery_min_soc": "10"
+  },
+  "trigger": {
+    "id": "time_pattern_cycle"
+  },
+  "now": "2026-11-14T11:00:00+01:00",
+  "expected": {
+    "context": {
+      "has_solar_abundance": true,
+      "is_opportunity_charge": false,
+      "state": "NORMAL_SELF_CONSUMPTION",
+      "target_soc": 10
+    }
+  }
+}

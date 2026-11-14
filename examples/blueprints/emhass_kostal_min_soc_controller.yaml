@@ -33,5 +33,10 @@ use_blueprint:
     abundance_min_solcast_kwh: 12.0
     abundance_min_forecast_soc: 80.0
 
+    opportunity_charge_enabled: true
+    opportunity_min_deficit_soc: 10
+    opportunity_min_pv_deficit_w: 500
+    opportunity_max_solcast_rem_kwh: 8.0
+
     automation_logger_level: INFO
     automation_trace_count: 10

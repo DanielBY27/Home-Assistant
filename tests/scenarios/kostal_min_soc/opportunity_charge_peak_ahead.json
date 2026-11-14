@@ -1,0 +1,42 @@
+{
+  "_comment": "Peak ahead scenario: Cheap tariff, peak ahead at 18:00, PV scarce, deficit >= 10% -> Opportunity grid charge lifts min SoC to target",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "sensor.scb_battery_soc": "15",
+    "sensor.scb_dc1_power": "300",
+    "sensor.scb_dc2_power": "300",
+    "sensor.p_pv_forecast": "3500",
+    "sensor.p_batt_forecast": "-2000",
+    "sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute": "3.5",
+    "sensor.tibber27a_strompreis": {
+      "state": "0.20",
+      "attributes": {
+        "avg_price": 0.28,
+        "max_price": 0.45
+      }
+    },
+    "sensor.soc_batt_forecast": {
+      "state": "35",
+      "attributes": {
+        "battery_scheduled_soc": [
+          {"soc_batt_forecast": 35},
+          {"soc_batt_forecast": 30}
+        ]
+      }
+    },
+    "number.scb_battery_min_soc": "10"
+  },
+  "trigger": {
+    "id": "time_pattern_cycle"
+  },
+  "now": "2026-11-14T03:00:00+01:00",
+  "expected": {
+    "context": {
+      "state": "OPPORTUNITY_GRID_CHARGE",
+      "is_opportunity_charge": true,
+      "target_soc": 35,
+      "need_soc_update": true
+    }
+  }
+}

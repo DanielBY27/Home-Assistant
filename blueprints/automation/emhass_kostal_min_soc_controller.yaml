@@ -290,6 +290,52 @@ blueprint:
               unit_of_measurement: "%"
               mode: box
 
+    # --- Opportunity Grid Charging Configuration
+    opportunity_charge_config:
+      name: Opportunity Grid Charging Configuration
+      description: Compensate for PV forecast deficit (fog/overcast) during cheap tariff windows before expensive peaks.
+      collapsed: true
+      input:
+        opportunity_charge_enabled:
+          name: Enable Opportunity Grid Charging
+          description: Allow dynamic grid charging and min SoC lift when real PV underperforms EMHASS forecast during cheap tariff hours.
+          default: true
+          selector:
+            boolean: {}
+        opportunity_min_deficit_soc:
+          name: Opportunity Minimum SoC Deficit (%)
+          description: Minimum gap between EMHASS target SoC and current battery SoC to trigger opportunity charging.
+          default: 10
+          selector:
+            number:
+              min: 5
+              max: 40
+              step: 5
+              unit_of_measurement: "%"
+              mode: box
+        opportunity_min_pv_deficit_w:
+          name: Opportunity Minimum PV Deficit (W)
+          description: Minimum deficit between forecasted PV power and real DC generation.
+          default: 500
+          selector:
+            number:
+              min: 100
+              max: 3000
+              step: 100
+              unit_of_measurement: "W"
+              mode: box
+        opportunity_max_solcast_rem_kwh:
+          name: Opportunity Maximum Solcast Remaining (kWh)
+          description: Upper threshold for remaining Solcast forecast today (guards against grid charging when afternoon sun is expected).
+          default: 8.0
+          selector:
+            number:
+              min: 2.0
+              max: 20.0
+              step: 1.0
+              unit_of_measurement: "kWh"
+              mode: box
+
     # --- Notifications & Logging
     logging_config:
       name: Logging & Trace Configuration
@@ -360,6 +406,11 @@ variables:
   input_abundance_min_solcast_kwh: !input abundance_min_solcast_kwh
   input_abundance_min_forecast_soc: !input abundance_min_forecast_soc
 
+  input_opportunity_charge_enabled: !input opportunity_charge_enabled
+  input_opportunity_min_deficit_soc: !input opportunity_min_deficit_soc
+  input_opportunity_min_pv_deficit_w: !input opportunity_min_pv_deficit_w
+  input_opportunity_max_solcast_rem_kwh: !input opportunity_max_solcast_rem_kwh
+
   # Step 1: Snapshot creation
   snapshot: >
     {% set current_soc = states(input_battery_soc_sensor) | int(10) %}
@@ -375,6 +426,8 @@ variables:
     {% set tibber_price = states(input_tibber_price_sensor) | float(0.0) %}
     {% set tibber_avg = state_attr(input_tibber_price_sensor, 'avg_price') | float(0.0) %}
     {% set tibber_max = state_attr(input_tibber_price_sensor, 'max_price') | float(0.0) %}
+    {% set p_pv_fc = states(input_emhass_p_pv_forecast_sensor) | float(0.0) %}
+    {% set p_load_fc = states(input_emhass_p_load_forecast_sensor) | float(0.0) %}
     {% set p_batt_fc = states(input_emhass_p_batt_forecast_sensor) | float(0.0) %}
     {% set emhass_target_soc = states(input_emhass_soc_batt_forecast_sensor) | float(current_soc) %}
     {% set is_emhass_valid = (
@@ -395,6 +448,8 @@ variables:
       "tibber_price": tibber_price,
       "tibber_avg": tibber_avg,
       "tibber_max": tibber_max,
+      "p_pv_fc": p_pv_fc,
+      "p_load_fc": p_load_fc,
       "p_batt_fc": p_batt_fc,
       "emhass_target_soc": emhass_target_soc,
       "is_emhass_valid": is_emhass_valid,
@@ -409,6 +464,10 @@ variables:
       "abundance_min_pv": input_abundance_min_pv_power | float(2500.0),
       "abundance_min_rem": input_abundance_min_solcast_kwh | float(12.0),
       "abundance_min_fc_soc": input_abundance_min_forecast_soc | float(80.0),
+      "opportunity_charge_enabled": input_opportunity_charge_enabled | bool(true),
+      "opportunity_min_deficit_soc": input_opportunity_min_deficit_soc | float(10.0),
+      "opportunity_min_pv_deficit_w": input_opportunity_min_pv_deficit_w | float(500.0),
+      "opportunity_max_solcast_rem_kwh": input_opportunity_max_solcast_rem_kwh | float(8.0),
       "logger_level": input_automation_logger_level | default('INFO', true)
     } %}
     {{ snap_dict | to_json }}
@@ -486,12 +545,28 @@ actions:
         {% set protect_battery_for_peak = (is_cheap_tariff and not has_solar_abundance) %}
         {% set emhass_wants_hold = (config.is_emhass_valid and config.p_batt_fc <= config.emhass_hold_threshold) %}
 
+        {# --- PV Deficit & Opportunity Charging --- #}
+        {% set pv_deficit = [0.0, config.p_pv_fc - config.pv_power] | max %}
+        {% set soc_deficit = [0.0, config.emhass_target_soc - config.current_soc] | max %}
+        {% set is_opportunity_charge = (
+          config.opportunity_charge_enabled and
+          is_cheap_tariff and
+          not has_solar_abundance and
+          config.is_emhass_valid and
+          config.current_soc < config.max_protect_soc and
+          config.solcast_remaining <= config.opportunity_max_solcast_rem_kwh and
+          soc_deficit >= config.opportunity_min_deficit_soc and
+          (pv_deficit >= config.opportunity_min_pv_deficit_w or config.p_batt_fc < -500)
+        ) %}
+
         {# --- Calculated Target SoC Options --- #}
         {% set rounded_current = ((config.current_soc / 5) | round(0) * 5) | int(10) %}
         {% set tariff_protect_soc = [config.hardware_floor_soc, [rounded_current, config.max_protect_soc] | min] | max %}
 
         {% set target_rounded_charge = ((config.emhass_target_soc / 5) | round(0, 'ceil') * 5) | int(10) %}
         {% set emhass_grid_charge_soc = [config.hardware_floor_soc, [target_rounded_charge, config.max_protect_soc] | min] | max %}
+
+        {% set opportunity_charge_soc = [config.hardware_floor_soc, [target_rounded_charge, config.max_protect_soc] | min] | max %}
 
         {% set hold_raw = [config.emhass_target_soc, config.current_soc] | min %}
         {% set hold_rounded = ((hold_raw / 5) | round(0) * 5) | int(10) %}
@@ -515,6 +590,9 @@ actions:
             {% set state_name = 'WALLBOX_PROTECT' %}
             {% set target_soc = wallbox_protect_soc %}
           {% endif %}
+        {% elif is_opportunity_charge %}
+          {% set state_name = 'OPPORTUNITY_GRID_CHARGE' %}
+          {% set target_soc = opportunity_charge_soc %}
         {% elif protect_battery_for_peak %}
           {% set state_name = 'TARIFF_PEAK_PROTECT' %}
           {% set target_soc = [tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else config.hardware_floor_soc] | max %}
@@ -534,10 +612,14 @@ actions:
           "need_usage_mode_update": need_usage_mode_update,
           "protect_battery_for_peak": protect_battery_for_peak,
           "has_solar_abundance": has_solar_abundance,
+          "is_opportunity_charge": is_opportunity_charge,
+          "pv_deficit": pv_deficit,
+          "soc_deficit": soc_deficit,
           "is_surplus_mode": is_surplus_mode,
           "has_enough_pv": has_enough_pv,
           "emhass_wants_hold": emhass_wants_hold,
           "emhass_grid_charge_soc": emhass_grid_charge_soc,
+          "opportunity_charge_soc": opportunity_charge_soc,
           "wallbox_protect_soc": wallbox_protect_soc,
           "tariff_protect_soc": tariff_protect_soc,
           "emhass_hold_soc": emhass_hold_soc

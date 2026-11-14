@@ -1,17 +1,47 @@
 alias: PV Battery Modbus writer
-description: "Periodically writes to Kostal Modbus register 1034 to charge the BYD battery from the grid when EMHASS plans grid charging."
+description: "Periodically writes to Kostal Modbus register 1034 to charge the BYD battery from the grid when EMHASS plans grid charging or during opportunity charging upon PV forecast deficit."
 use_blueprint:
   path: emhass_modbus_writer.yaml
   input:
     start_condition: >-
-      {{ (states('input_select.pv_battery_emhass_status') in ['done', 'wait', 'unknown', 'unavailable'] or not states('input_select.pv_battery_emhass_status')) and
-         (states('sensor.p_batt_forecast') | float(0.0) < -500) and
-         (states('sensor.p_grid_forecast') | float(0.0) > (states('sensor.p_load_forecast') | float(0.0) + 500)) and
-         (states('sensor.scb_battery_soc') | float(0.0) < states('sensor.soc_batt_forecast') | float(0.0)) }}
+      {% set p_batt_fc = states('sensor.p_batt_forecast') | float(0.0) %}
+      {% set p_grid_fc = states('sensor.p_grid_forecast') | float(0.0) %}
+      {% set p_load_fc = states('sensor.p_load_forecast') | float(0.0) %}
+      {% set current_soc = states('sensor.scb_battery_soc') | float(0.0) %}
+      {% set target_soc = states('sensor.soc_batt_forecast') | float(0.0) %}
+      {% set status_ok = (states('input_select.pv_battery_emhass_status') in ['done', 'wait', 'unknown', 'unavailable'] or not states('input_select.pv_battery_emhass_status')) %}
+      {% set emhass_grid_plan = (p_batt_fc < -500 and p_grid_fc > (p_load_fc + 500) and current_soc < target_soc) %}
+      {% set tibber_price = states('sensor.tibber27a_strompreis') | float(0.0) %}
+      {% set tibber_avg = state_attr('sensor.tibber27a_strompreis', 'avg_price') | float(0.0) %}
+      {% set tibber_max = state_attr('sensor.tibber27a_strompreis', 'max_price') | float(0.0) %}
+      {% set is_cheap_tariff = (tibber_price > 0 and tibber_avg > 0 and tibber_price <= tibber_avg and tibber_max > (tibber_price * 1.15)) %}
+      {% set real_pv = (states('sensor.scb_dc1_power') | float(0.0)) + (states('sensor.scb_dc2_power') | float(0.0)) %}
+      {% set p_pv_fc = states('sensor.p_pv_forecast') | float(0.0) %}
+      {% set solcast_rem = states('sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute') | float(0.0) %}
+      {% set scheduled_soc_list = state_attr('sensor.soc_batt_forecast', 'battery_scheduled_soc') | default([], true) %}
+      {% set max_forecast_soc = (scheduled_soc_list | map(attribute='soc_batt_forecast') | map('float', 0.0) | list | max) if (scheduled_soc_list | length > 0) else 0.0 %}
+      {% set has_solar_abundance = (current_soc >= 60 or real_pv >= 2500 or solcast_rem >= 12.0 or max_forecast_soc >= 80.0) %}
+      {% set pv_deficit = [0.0, p_pv_fc - real_pv] | max %}
+      {% set opportunity_grid_charge = (
+        is_cheap_tariff and
+        not has_solar_abundance and
+        current_soc < 85 and
+        solcast_rem <= 8.0 and
+        (target_soc - current_soc) >= 10 and
+        (pv_deficit >= 500 or p_batt_fc < -500)
+      ) %}
+      {{ status_ok and (emhass_grid_plan or opportunity_grid_charge) }}
     stop_condition: >-
-      {{ (states('sensor.p_batt_forecast') | float(0.0) >= -100) or
-         (states('sensor.p_grid_forecast') | float(0.0) <= states('sensor.p_load_forecast') | float(0.0)) or
-         (states('sensor.scb_battery_soc') | float(0.0) >= states('sensor.soc_batt_forecast') | float(0.0)) }}
+      {% set current_soc = states('sensor.scb_battery_soc') | float(0.0) %}
+      {% set target_soc = states('sensor.soc_batt_forecast') | float(0.0) %}
+      {% set p_batt_fc = states('sensor.p_batt_forecast') | float(0.0) %}
+      {% set p_grid_fc = states('sensor.p_grid_forecast') | float(0.0) %}
+      {% set p_load_fc = states('sensor.p_load_forecast') | float(0.0) %}
+      {% set emhass_grid_stop = (p_batt_fc >= -100 or p_grid_fc <= p_load_fc) %}
+      {% set tibber_price = states('sensor.tibber27a_strompreis') | float(0.0) %}
+      {% set tibber_avg = state_attr('sensor.tibber27a_strompreis', 'avg_price') | float(0.0) %}
+      {% set opportunity_stop = (tibber_price > tibber_avg) %}
+      {{ current_soc >= target_soc or current_soc >= 85 or (emhass_grid_stop and opportunity_stop) }}
     input_status: input_select.pv_battery_emhass_status
     modbus_config_hub: PLENTICORE10
     modbus_config_address: 1034

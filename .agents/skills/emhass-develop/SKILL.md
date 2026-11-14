@@ -156,8 +156,11 @@ Dynamically controls `number.scb_battery_min_soc` and coordinates with EMHASS fo
     - Protects the home battery from discharging into the car during cheap grid EV charging (`scb_battery_min_soc` locked to `protect_soc`).
 - **Default (Normal Household Operation / Idle)**:
   - Aligns with the EMHASS battery plan and dynamic Tibber electricity tariffs:
-    - **Economic & Peak Safeguard (`protect_battery_for_peak`)**:
-      - Triggered ONLY when current tariff is cheap (`tibber_price <= tibber_avg_price` and `tibber_max_price > tibber_price * 1.15`) and solar is scarce (`not has_solar_abundance`).
+    - **Opportunity Grid Charging upon Forecast Deficit (`OPPORTUNITY_GRID_CHARGE`)**:
+      - Triggered during cheap tariff windows (`is_cheap_tariff`) when solar is scarce (`not has_solar_abundance`), remaining Solcast is modest ($\le 8\text{ kWh}$), battery is below ceiling ($< 85\%$), and an SoC deficit ($\ge 10\%$) exists alongside a significant PV deficit ($\ge 500\text{ W}$) or negative battery forecast ($p_{\text{batt}} < -500\text{ W}$).
+      - Dynamically raises `number.scb_battery_min_soc` to `opportunity_charge_soc` (`[hardware_floor, [emhass_target_soc, 85] | min] | max`), and works in unison with `examples/blueprints/emhass_modbuss_writer_pv_battery.yaml` (register 1034) to opportunistically charge from the grid before expensive peaks.
+    - **Economic & Peak Safeguard (`protect_battery_for_peak` / `TARIFF_PEAK_PROTECT`)**:
+      - Triggered when current tariff is cheap (`tibber_price <= tibber_avg_price` and `tibber_max_price > tibber_price * 1.15`) and solar is scarce (`not has_solar_abundance`).
       - In this mode, capacity is reserved for upcoming high-tariff periods via `[tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else 10] | max`.
     - **Solar Abundance Safeguard (`has_solar_abundance`)**:
       - Prevents unnecessary battery holds and forced grid imports when solar energy is plentiful (`current_soc >= 60%`, `pv_power >= 2500 W`, `solcast_remaining_today >= 12.0 kWh`, or `max_forecast_soc >= 80%`). Allows normal self-consumption down to 10% because solar recharge is assured.
@@ -166,11 +169,8 @@ Dynamically controls `number.scb_battery_min_soc` and coordinates with EMHASS fo
       - This guarantees the battery freely discharges to cover household consumption during expensive tariff periods and prevents costly grid imports even when EMHASS forecasts zero net battery draw (`p_batt_forecast <= 50 W`) due to assumed solar coverage.
   - Ensures `select.battery_charging_usage_mode` is `None` (only written if not already `None`).
 
-### EMHASS PV Battery Status Controller (`examples/automation/emhass_pv_battery_status_controller.yaml`)
+### EMHASS PV Battery Status Controller (`examples/automation/emhass_pv_battery_status_controller.yaml`) / Modbus Writer (`examples/blueprints/emhass_modbuss_writer_pv_battery.yaml`)
 - Interprets EMHASS `sensor.p_batt_forecast` to manage home battery charging and discharging.
 - **Strict Grid Charging Safety Condition:**
-  Grid charging is strictly restricted to prevent false triggers during daytime PV surplus:
-  ```jinja2
-  {{ (p_batt < -500) and (p_grid > (p_load + 500)) }}
-  ```
-  Only when EMHASS plans active battery charging from grid during cheap tariff windows does the controller switch the battery into grid-charge mode.
+  Grid charging via Kostal Modbus register 1034 triggers when EMHASS plans active battery charging from grid (`p_batt < -500 and p_grid > p_load + 500`) OR during opportunity charging when real PV underperforms forecast during cheap tariff windows before an expensive peak.
+  Strict interlocking guarantees no grid charge occurs in summer/solar abundance (`has_solar_abundance`) or when the battery reaches the 85% safety ceiling.
