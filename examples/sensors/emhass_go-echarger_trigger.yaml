@@ -9,13 +9,17 @@
       {% set efficiency_factor = 0.925 %}
       {% set goe_plugged = is_state('binary_sensor.goe_297534_car_0', 'on') | bool(false) %}
       {% set goe_loaded_wh = (states('sensor.goe_297534_wh') | float(0.0)) * 1000 %}
-      {% set emhass_data = states('input_text.wallbox_emhass_json') | from_json %}
+      {% set emhass_data = states('input_text.wallbox_emhass_json') | from_json(default={}) %}
       {% set plan_start = emhass_data.ss | int(0) %}
       {% set power_nom_w = emhass_data.po | float(0.0) %}
       {% set hours_op = emhass_data.ho | float(0.0) %}
       {% set current_us = emhass_data.us | default('done') %}
+      {% set car_batterie_pct = states('sensor.vr3ezzkxzpj688123_batterie') | float(0.0) %}
+
       {% if goe_plugged == false %}
-        {{ 0 }}
+        0
+      {% elif car_batterie_pct > target_soc_pct %}
+        0
       {% elif current_us != 'running' or hours_op == 0 %}
         {% set current_soc_pct = states('sensor.vr3ezzkxzpj688123_batterie') | float(0.0) %}
         {% set current_energy_net_wh = batt_capacity_wh * (current_soc_pct / 100) %}

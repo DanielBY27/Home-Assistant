@@ -7,13 +7,7 @@
     "sensor.scb_dc1_power": "1500",
     "sensor.scb_dc2_power": "1500",
     "sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute": "15.0",
-    "sensor.tibber27a_strompreis": {
-      "state": "0.18",
-      "attributes": {
-        "avg_price": 0.24,
-        "max_price": 0.32
-      }
-    },
+    "sensor.energy_price_tier": "LOW_COST",
     "number.scb_battery_min_soc": "10"
   },
   "trigger": {

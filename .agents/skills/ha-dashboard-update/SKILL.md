@@ -126,7 +126,12 @@ This skill provides the standardized workflow for safely inspecting, validating,
 1. **Popup Deduplication Rule**:
    - Lovelace hashes (`#appliance-dishwasher`, `#energy-battery`) resolve globally in the browser.
    - Popups must exist **only once** (on View 0 / Home). Never duplicate pop-up cards into secondary views (e.g., Energie). Run `validate --strict` to detect accidental duplicates.
-2. **Targeted Python Transforms over Full Replacement**:
+2. **Fallback on Dashboard Update Issues (Immediate Stop Directive)**:
+   - If any errors, AST validation failures, timeouts, discrepancies, or anomalies occur during an automated dashboard update, the agent **MUST IMMEDIATELY STOP** all automated deployment attempts. Do not make further attempts to push or transform the dashboard.
+   - Immediately instruct the user to update the dashboard manually in their browser via:
+     `http://homeassistant.local:8123/dashboard-kiosk/home?disable_km`
+   - **Crucial**: The `?disable_km` query parameter temporarily disables `kiosk-mode`, making the top-right three-dot menu accessible. The user can then select `Edit dashboard` -> `Raw configuration editor` (Raw-Konfigurationseditor) and overwrite the entire contents via copy & paste from the local YAML file.
+3. **Targeted Python Transforms over Full Replacement**:
    Home Assistant dashboards (especially large ones like `kiosk.yaml` > 170 KB) can fail or time out if replaced in bulk. Use `python_transform` with targeted assignments (generated via `build-transform`). For views with numerous cards, update specific card indices directly.
 3. **Forbidden AST Syntax in `python_transform`**:
    The AST validator blocks certain Python language features:

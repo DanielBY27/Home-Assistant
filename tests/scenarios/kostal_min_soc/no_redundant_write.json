@@ -5,13 +5,7 @@
   "overrides": {
     "sensor.scb_battery_soc": "30",
     "number.scb_battery_min_soc": "10",
-    "sensor.tibber27a_strompreis": {
-      "state": "0.35",
-      "attributes": {
-        "avg_price": 0.28,
-        "max_price": 0.36
-      }
-    }
+    "sensor.energy_price_tier": "HIGH_COST"
   },
   "trigger": {
     "id": "time_pattern_cycle"

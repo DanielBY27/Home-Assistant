@@ -1,20 +1,20 @@
 blueprint:
-  name: EMHASS Kostal min SoC Controller (v202611)
+  name: EMHASS Kostal min SoC Controller (v202611-1)
   description: |
-    Controls the minimum SoC of the Kostal Plenticore inverter based on EMHASS targets and dynamic Tibber tariffs.
+    Controls the minimum SoC of the Kostal Plenticore inverter based on EMHASS targets and energy price tiers.
     Protects battery capacity during cheap tariff hours for upcoming peaks while allowing natural self-consumption in solar abundance and protecting the battery during Wallbox EV charging.
 
     **Core Functions:**
     * **EMHASS Grid Charging:** Dynamically raises `battery_min_soc` to EMHASS target SoC when battery charging is active.
     * **Wallbox EV Protection:** Prevents home battery discharge into the car during grid EV charging or insufficient solar surplus.
-    * **Economic Tariff Safeguard:** Holds battery capacity during cheap hours when an expensive peak lies ahead and solar is scarce.
+    * **Economic Tariff Safeguard:** Holds battery capacity during cheap hours (LOW_COST/MODERATE) when an expensive peak lies ahead and solar is scarce.
     * **Solar Abundance Bypass:** Allows natural self-consumption down to hardware floor (10%) when solar generation/forecast is abundant.
     * **Bus Traffic Optimization:** Suppresses redundant Modbus writes when target equals current setting.
 
     **Requirements:**
     * Kostal Plenticore inverter integration (`number.scb_battery_min_soc`, `select.battery_charging_usage_mode`).
     * EMHASS add-on and battery forecasts (`sensor.p_batt_forecast`, `sensor.soc_batt_forecast`).
-    * (Optional) Tibber integration (`sensor.tibber27a_strompreis`) and go-eCharger wallbox.
+    * Energy Price Tier sensor (`sensor.energy_price_tier`) and (optional) go-eCharger wallbox.
   domain: automation
   source_url: https://github.com/DanielBY27/Home-Assistant/blob/main/blueprints/automation/emhass_kostal_min_soc_controller.yaml
   author: DanielBY27
@@ -217,27 +217,33 @@ blueprint:
     # --- Dynamic Tariff Configuration
     tariff_config:
       name: Dynamic Tariff Configuration
-      description: Tibber price sensor and peak price ratio threshold.
+      description: Energy price tier sensor and allowed battery charging price tiers.
       collapsed: true
       input:
-        tibber_price_sensor:
-          name: Tibber Electricity Price Sensor
-          description: Current dynamic electricity price sensor with avg_price and max_price attributes.
-          default: sensor.tibber27a_strompreis
+        energy_price_tier_sensor:
+          name: Energy Price Tier Sensor
+          description: Sensor providing the current energy price tier ('LOW_COST', 'MODERATE', 'HIGH_COST').
+          default: sensor.energy_price_tier
           selector:
             entity:
               filter:
                 domain: sensor
-        tibber_peak_threshold_factor:
-          name: Tibber Peak Threshold Factor
-          description: Factor above current price that defines a significantly higher peak (e.g. 1.15 = +15%).
-          default: 1.15
+        allowed_charge_price_tiers:
+          name: Allowed Battery Charging Price Tiers
+          description: Price tier states that permit battery charging and tariff protection.
+          default:
+            - LOW_COST
+            - MODERATE
           selector:
-            number:
-              min: 1.05
-              max: 2.00
-              step: 0.05
-              mode: box
+            select:
+              multiple: true
+              options:
+                - label: LOW_COST
+                  value: LOW_COST
+                - label: MODERATE
+                  value: MODERATE
+                - label: HIGH_COST
+                  value: HIGH_COST
 
     # --- Solar Abundance Safeguard Configuration
     solar_abundance_config:
@@ -398,8 +404,8 @@ variables:
   input_wallbox_surplus_min_pv_power: !input wallbox_surplus_min_pv_power
   input_wallbox_surplus_min_remaining_pv: !input wallbox_surplus_min_remaining_pv
 
-  input_tibber_price_sensor: !input tibber_price_sensor
-  input_tibber_peak_threshold_factor: !input tibber_peak_threshold_factor
+  input_energy_price_tier_sensor: !input energy_price_tier_sensor
+  input_allowed_charge_price_tiers: !input allowed_charge_price_tiers
 
   input_abundance_min_soc: !input abundance_min_soc
   input_abundance_min_pv_power: !input abundance_min_pv_power
@@ -423,9 +429,9 @@ variables:
     {% set dc2_power = states(input_pv_dc2_power_sensor) | float(0.0) %}
     {% set pv_power = dc1_power + dc2_power %}
     {% set solcast_remaining = states(input_solcast_remaining_today_sensor) | float(0.0) %}
-    {% set tibber_price = states(input_tibber_price_sensor) | float(0.0) %}
-    {% set tibber_avg = state_attr(input_tibber_price_sensor, 'avg_price') | float(0.0) %}
-    {% set tibber_max = state_attr(input_tibber_price_sensor, 'max_price') | float(0.0) %}
+    {% set price_tier = states(input_energy_price_tier_sensor) | default('HIGH_COST', true) %}
+    {% set allowed_tiers = input_allowed_charge_price_tiers | default(['LOW_COST', 'MODERATE'], true) %}
+    {% set is_cheap_tariff = price_tier in allowed_tiers %}
     {% set p_pv_fc = states(input_emhass_p_pv_forecast_sensor) | float(0.0) %}
     {% set p_load_fc = states(input_emhass_p_load_forecast_sensor) | float(0.0) %}
     {% set p_batt_fc = states(input_emhass_p_batt_forecast_sensor) | float(0.0) %}
@@ -445,9 +451,8 @@ variables:
       "wallbox_lmo": wallbox_lmo,
       "pv_power": pv_power,
       "solcast_remaining": solcast_remaining,
-      "tibber_price": tibber_price,
-      "tibber_avg": tibber_avg,
-      "tibber_max": tibber_max,
+      "price_tier": price_tier,
+      "is_cheap_tariff": is_cheap_tariff,
       "p_pv_fc": p_pv_fc,
       "p_load_fc": p_load_fc,
       "p_batt_fc": p_batt_fc,
@@ -459,7 +464,6 @@ variables:
       "wallbox_surplus_min_pv": input_wallbox_surplus_min_pv_power | float(1500.0),
       "wallbox_surplus_min_rem": input_wallbox_surplus_min_remaining_pv | float(3.0),
       "emhass_hold_threshold": input_emhass_hold_power_threshold | float(50.0),
-      "tibber_peak_factor": input_tibber_peak_threshold_factor | float(1.15),
       "abundance_min_soc": input_abundance_min_soc | float(60.0),
       "abundance_min_pv": input_abundance_min_pv_power | float(2500.0),
       "abundance_min_rem": input_abundance_min_solcast_kwh | float(12.0),
@@ -537,11 +541,7 @@ actions:
           config.solcast_remaining >= config.abundance_min_rem or
           config.max_forecast_soc >= config.abundance_min_fc_soc
         ) %}
-        {% set is_cheap_tariff = (
-          config.tibber_price > 0 and config.tibber_avg > 0 and
-          config.tibber_price <= config.tibber_avg and
-          config.tibber_max > (config.tibber_price * config.tibber_peak_factor)
-        ) %}
+        {% set is_cheap_tariff = config.is_cheap_tariff %}
         {% set protect_battery_for_peak = (is_cheap_tariff and not has_solar_abundance) %}
         {% set emhass_wants_hold = (config.is_emhass_valid and config.p_batt_fc <= config.emhass_hold_threshold) %}
 

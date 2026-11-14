@@ -1,5 +1,5 @@
 alias: Kostal min SoC Controller
-description: "Controls the minimum SoC of the Kostal inverter based on EMHASS targets and dynamic Tibber tariffs, protecting battery capacity during cheap tariff hours for upcoming peaks while allowing natural self-consumption in solar abundance and protecting the battery during Wallbox EV charging."
+description: "Controls the minimum SoC of the Kostal inverter based on EMHASS targets and energy price tiers, protecting battery capacity during cheap tariff hours for upcoming peaks while allowing natural self-consumption in solar abundance and protecting the battery during Wallbox EV charging."
 use_blueprint:
   path: emhass_kostal_min_soc_controller.yaml
   input:
@@ -25,8 +25,10 @@ use_blueprint:
     wallbox_surplus_min_pv_power: 1500
     wallbox_surplus_min_remaining_pv: 3.0
 
-    tibber_price_sensor: sensor.tibber27a_strompreis
-    tibber_peak_threshold_factor: 1.15
+    energy_price_tier_sensor: sensor.energy_price_tier
+    allowed_charge_price_tiers:
+      - LOW_COST
+      - MODERATE
 
     abundance_min_soc: 60
     abundance_min_pv_power: 2500

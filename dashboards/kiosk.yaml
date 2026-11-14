@@ -1201,117 +1201,6 @@ button_card_templates:
     tap_action:
       action: navigate
       navigation_path: '#weather-forecast'
-  modal_stat_tile:
-    template: nav_base
-    show_icon: false
-    show_name: true
-    show_label: false
-    styles:
-      card:
-      - padding: 10px 14px
-      - border-radius: 14px
-      - background: var(--secondary-background-color, rgba(128,128,128,0.08))
-      - border: 1px solid var(--divider-color, rgba(128,128,128,0.16))
-      - height: 100%
-      - box-sizing: border-box
-      - cursor: default
-      grid:
-      - grid-template-areas: '"n" "l"'
-      - grid-template-columns: 1fr
-      - grid-template-rows: auto auto
-      - justify-items: start
-      name:
-      - font-size: 11px
-      - font-weight: 600
-      - color: var(--secondary-text-color)
-      - justify-self: start
-      - margin-top: 0
-      label:
-      - font-size: 17px
-      - font-weight: 800
-      - justify-self: start
-      - margin-top: 2px
-      - color: var(--primary-text-color)
-      state:
-      - font-size: 17px
-      - font-weight: 800
-      - justify-self: start
-      - margin-top: 2px
-      - color: var(--primary-text-color)
-    tap_action:
-      action: none
-    hold_action:
-      action: none
-    double_tap_action:
-      action: none
-    show_state: true
-  modal_price_chip:
-    template: nav_base
-    show_name: false
-    show_icon: true
-    show_label: true
-    styles:
-      card:
-      - height: 44px
-      - border-radius: 16px
-      - padding: 0 14px
-      - background: |
-          [[[
-            const t = states['sensor.tibber27a_strompreis'];
-            const price = t ? (parseFloat(t.state) || 0) : 0;
-            const maxPrice = (t && t.attributes && t.attributes.max_price) ? parseFloat(t.attributes.max_price) : 0.30;
-            const avgPrice = (t && t.attributes && t.attributes.avg_price) ? parseFloat(t.attributes.avg_price) : 0.20;
-            const isExpensive = price >= (avgPrice * 1.10) || price >= (maxPrice - 0.015) || price >= 0.28;
-            return isExpensive ? 'rgba(244, 67, 54, 0.12)' : 'rgba(76, 175, 80, 0.10)';
-          ]]]
-      - border: |
-          [[[
-            const t = states['sensor.tibber27a_strompreis'];
-            const price = t ? (parseFloat(t.state) || 0) : 0;
-            const maxPrice = (t && t.attributes && t.attributes.max_price) ? parseFloat(t.attributes.max_price) : 0.30;
-            const avgPrice = (t && t.attributes && t.attributes.avg_price) ? parseFloat(t.attributes.avg_price) : 0.20;
-            const isExpensive = price >= (avgPrice * 1.10) || price >= (maxPrice - 0.015) || price >= 0.28;
-            return isExpensive ? '1.5px solid #f44336' : '1.5px solid #4caf50';
-          ]]]
-      grid:
-      - grid-template-areas: '"i l"'
-      - grid-template-columns: 24px 1fr
-      - align-items: center
-      icon:
-      - width: 20px
-      - color: |
-          [[[
-            const t = states['sensor.tibber27a_strompreis'];
-            const price = t ? (parseFloat(t.state) || 0) : 0;
-            const maxPrice = (t && t.attributes && t.attributes.max_price) ? parseFloat(t.attributes.max_price) : 0.30;
-            const avgPrice = (t && t.attributes && t.attributes.avg_price) ? parseFloat(t.attributes.avg_price) : 0.20;
-            const isExpensive = price >= (avgPrice * 1.10) || price >= (maxPrice - 0.015) || price >= 0.28;
-            return isExpensive ? '#f44336' : '#4caf50';
-          ]]]
-      label:
-      - font-size: 12px
-      - font-weight: 700
-      - justify-self: start
-      - color: var(--primary-text-color)
-    icon: |
-      [[[
-        const t = states['sensor.tibber27a_strompreis'];
-        const price = t ? (parseFloat(t.state) || 0) : 0;
-        const maxPrice = (t && t.attributes && t.attributes.max_price) ? parseFloat(t.attributes.max_price) : 0.30;
-        const avgPrice = (t && t.attributes && t.attributes.avg_price) ? parseFloat(t.attributes.avg_price) : 0.20;
-        const isExpensive = price >= (avgPrice * 1.10) || price >= (maxPrice - 0.015) || price >= 0.28;
-        return isExpensive ? 'mdi:flash-alert' : 'mdi:flash-check';
-      ]]]
-    label: |
-      [[[
-        const t = states['sensor.tibber27a_strompreis'];
-        const price = t ? (parseFloat(t.state) || 0) : 0;
-        const avgPrice = (t && t.attributes && t.attributes.avg_price) ? parseFloat(t.attributes.avg_price) : 0.20;
-        const maxPrice = (t && t.attributes && t.attributes.max_price) ? parseFloat(t.attributes.max_price) : 0.30;
-        const isExpensive = price >= (avgPrice * 1.10) || price >= (maxPrice - 0.015) || price >= 0.28;
-        const txt = (price*100).toFixed(1) + ' ct/kWh';
-        return isExpensive ? 'Teuer jetzt: ' + txt + ' (Ø ' + (avgPrice*100).toFixed(1) + ' ct)' : 'Günstig/normal: ' + txt;
-      ]]]
   energy_node_card:
     template: nav_base
     show_name: true
@@ -3244,8 +3133,65 @@ views:
                 show_icon: false
                 name: Plan-Leistung
                 scrolling_effect: false
-            - type: custom:button-card
-              template: modal_price_chip
+            - type: markdown
+              content: |
+                {% set tier = states('sensor.energy_price_tier') %}
+                {% set preis = states('sensor.tibber27a_strompreis') | float(0) | round(2) %}
+                {% if tier == 'LOW_COST' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Guter Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% elif tier == 'MODERATE' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Normaler Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% elif tier == 'HIGH_COST' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Teurer Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% else %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Aktueller Strompreis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% endif %}
+              card_mod:
+                style:
+                  .: |
+                    ha-card {
+                      {% set tier = states('sensor.energy_price_tier') %}
+                      {% if tier == 'LOW_COST' %}
+                        background: rgba(76, 175, 80, 0.15) !important;
+                        border: 1.5px solid rgba(76, 175, 80, 0.8) !important;
+                        --icon-color: rgb(76, 175, 80);
+                      {% elif tier == 'MODERATE' %}
+                        background: rgba(255, 193, 7, 0.15) !important;
+                        border: 1.5px solid rgba(255, 193, 7, 0.85) !important;
+                        --icon-color: rgb(255, 193, 7);
+                      {% elif tier == 'HIGH_COST' %}
+                        background: rgba(244, 67, 54, 0.15) !important;
+                        border: 1.5px solid rgba(244, 67, 54, 0.8) !important;
+                        --icon-color: rgb(244, 67, 54);
+                      {% else %}
+                        background: rgba(158, 158, 158, 0.12) !important;
+                        border: 1.5px solid rgba(158, 158, 158, 0.5) !important;
+                        --icon-color: rgb(158, 158, 158);
+                      {% endif %}
+                      border-radius: 28px !important;
+                      box-shadow: none !important;
+                      min-height: 50px;
+                      display: flex;
+                      align-items: center;
+                    }
+                    ha-markdown {
+                      padding: 10px 18px !important;
+                      width: 100%;
+                    }
+                  ha-markdown $: |
+                    p {
+                      margin: 0 !important;
+                      font-size: 14px !important;
+                      color: var(--primary-text-color) !important;
+                      display: flex;
+                      align-items: center;
+                      gap: 8px;
+                    }
+                    ha-icon {
+                      color: var(--icon-color) !important;
+                      --mdc-icon-size: 22px;
+                      flex-shrink: 0;
+                    }
             - type: custom:bubble-card
               card_type: separator
               name: Steuerung (EMHASS)
@@ -3376,8 +3322,65 @@ views:
                 show_icon: false
                 name: Plan-Leistung
                 scrolling_effect: false
-            - type: custom:button-card
-              template: modal_price_chip
+            - type: markdown
+              content: |
+                {% set tier = states('sensor.energy_price_tier') %}
+                {% set preis = states('sensor.tibber27a_strompreis') | float(0) | round(2) %}
+                {% if tier == 'LOW_COST' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Guter Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% elif tier == 'MODERATE' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Normaler Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% elif tier == 'HIGH_COST' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Teurer Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% else %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Aktueller Strompreis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% endif %}
+              card_mod:
+                style:
+                  .: |
+                    ha-card {
+                      {% set tier = states('sensor.energy_price_tier') %}
+                      {% if tier == 'LOW_COST' %}
+                        background: rgba(76, 175, 80, 0.15) !important;
+                        border: 1.5px solid rgba(76, 175, 80, 0.8) !important;
+                        --icon-color: rgb(76, 175, 80);
+                      {% elif tier == 'MODERATE' %}
+                        background: rgba(255, 193, 7, 0.15) !important;
+                        border: 1.5px solid rgba(255, 193, 7, 0.85) !important;
+                        --icon-color: rgb(255, 193, 7);
+                      {% elif tier == 'HIGH_COST' %}
+                        background: rgba(244, 67, 54, 0.15) !important;
+                        border: 1.5px solid rgba(244, 67, 54, 0.8) !important;
+                        --icon-color: rgb(244, 67, 54);
+                      {% else %}
+                        background: rgba(158, 158, 158, 0.12) !important;
+                        border: 1.5px solid rgba(158, 158, 158, 0.5) !important;
+                        --icon-color: rgb(158, 158, 158);
+                      {% endif %}
+                      border-radius: 28px !important;
+                      box-shadow: none !important;
+                      min-height: 50px;
+                      display: flex;
+                      align-items: center;
+                    }
+                    ha-markdown {
+                      padding: 10px 18px !important;
+                      width: 100%;
+                    }
+                  ha-markdown $: |
+                    p {
+                      margin: 0 !important;
+                      font-size: 14px !important;
+                      color: var(--primary-text-color) !important;
+                      display: flex;
+                      align-items: center;
+                      gap: 8px;
+                    }
+                    ha-icon {
+                      color: var(--icon-color) !important;
+                      --mdc-icon-size: 22px;
+                      flex-shrink: 0;
+                    }
             - type: custom:bubble-card
               card_type: separator
               name: Steuerung (EMHASS)
@@ -3508,8 +3511,65 @@ views:
                 show_icon: false
                 name: Plan-Leistung
                 scrolling_effect: false
-            - type: custom:button-card
-              template: modal_price_chip
+            - type: markdown
+              content: |
+                {% set tier = states('sensor.energy_price_tier') %}
+                {% set preis = states('sensor.tibber27a_strompreis') | float(0) | round(2) %}
+                {% if tier == 'LOW_COST' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Guter Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% elif tier == 'MODERATE' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Normaler Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% elif tier == 'HIGH_COST' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Teurer Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% else %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Aktueller Strompreis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% endif %}
+              card_mod:
+                style:
+                  .: |
+                    ha-card {
+                      {% set tier = states('sensor.energy_price_tier') %}
+                      {% if tier == 'LOW_COST' %}
+                        background: rgba(76, 175, 80, 0.15) !important;
+                        border: 1.5px solid rgba(76, 175, 80, 0.8) !important;
+                        --icon-color: rgb(76, 175, 80);
+                      {% elif tier == 'MODERATE' %}
+                        background: rgba(255, 193, 7, 0.15) !important;
+                        border: 1.5px solid rgba(255, 193, 7, 0.85) !important;
+                        --icon-color: rgb(255, 193, 7);
+                      {% elif tier == 'HIGH_COST' %}
+                        background: rgba(244, 67, 54, 0.15) !important;
+                        border: 1.5px solid rgba(244, 67, 54, 0.8) !important;
+                        --icon-color: rgb(244, 67, 54);
+                      {% else %}
+                        background: rgba(158, 158, 158, 0.12) !important;
+                        border: 1.5px solid rgba(158, 158, 158, 0.5) !important;
+                        --icon-color: rgb(158, 158, 158);
+                      {% endif %}
+                      border-radius: 28px !important;
+                      box-shadow: none !important;
+                      min-height: 50px;
+                      display: flex;
+                      align-items: center;
+                    }
+                    ha-markdown {
+                      padding: 10px 18px !important;
+                      width: 100%;
+                    }
+                  ha-markdown $: |
+                    p {
+                      margin: 0 !important;
+                      font-size: 14px !important;
+                      color: var(--primary-text-color) !important;
+                      display: flex;
+                      align-items: center;
+                      gap: 8px;
+                    }
+                    ha-icon {
+                      color: var(--icon-color) !important;
+                      --mdc-icon-size: 22px;
+                      flex-shrink: 0;
+                    }
             - type: custom:bubble-card
               card_type: separator
               name: Steuerung (EMHASS)
@@ -3640,8 +3700,65 @@ views:
                 show_icon: false
                 name: Plan-Leistung
                 scrolling_effect: false
-            - type: custom:button-card
-              template: modal_price_chip
+            - type: markdown
+              content: |
+                {% set tier = states('sensor.energy_price_tier') %}
+                {% set preis = states('sensor.tibber27a_strompreis') | float(0) | round(2) %}
+                {% if tier == 'LOW_COST' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Guter Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% elif tier == 'MODERATE' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Normaler Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% elif tier == 'HIGH_COST' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Teurer Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% else %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Aktueller Strompreis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% endif %}
+              card_mod:
+                style:
+                  .: |
+                    ha-card {
+                      {% set tier = states('sensor.energy_price_tier') %}
+                      {% if tier == 'LOW_COST' %}
+                        background: rgba(76, 175, 80, 0.15) !important;
+                        border: 1.5px solid rgba(76, 175, 80, 0.8) !important;
+                        --icon-color: rgb(76, 175, 80);
+                      {% elif tier == 'MODERATE' %}
+                        background: rgba(255, 193, 7, 0.15) !important;
+                        border: 1.5px solid rgba(255, 193, 7, 0.85) !important;
+                        --icon-color: rgb(255, 193, 7);
+                      {% elif tier == 'HIGH_COST' %}
+                        background: rgba(244, 67, 54, 0.15) !important;
+                        border: 1.5px solid rgba(244, 67, 54, 0.8) !important;
+                        --icon-color: rgb(244, 67, 54);
+                      {% else %}
+                        background: rgba(158, 158, 158, 0.12) !important;
+                        border: 1.5px solid rgba(158, 158, 158, 0.5) !important;
+                        --icon-color: rgb(158, 158, 158);
+                      {% endif %}
+                      border-radius: 28px !important;
+                      box-shadow: none !important;
+                      min-height: 50px;
+                      display: flex;
+                      align-items: center;
+                    }
+                    ha-markdown {
+                      padding: 10px 18px !important;
+                      width: 100%;
+                    }
+                  ha-markdown $: |
+                    p {
+                      margin: 0 !important;
+                      font-size: 14px !important;
+                      color: var(--primary-text-color) !important;
+                      display: flex;
+                      align-items: center;
+                      gap: 8px;
+                    }
+                    ha-icon {
+                      color: var(--icon-color) !important;
+                      --mdc-icon-size: 22px;
+                      flex-shrink: 0;
+                    }
             - type: custom:bubble-card
               card_type: separator
               name: Steuerung (EMHASS)
@@ -3772,8 +3889,65 @@ views:
                 show_icon: false
                 name: Plan-Leistung
                 scrolling_effect: false
-            - type: custom:button-card
-              template: modal_price_chip
+            - type: markdown
+              content: |
+                {% set tier = states('sensor.energy_price_tier') %}
+                {% set preis = states('sensor.tibber27a_strompreis') | float(0) | round(2) %}
+                {% if tier == 'LOW_COST' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Guter Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% elif tier == 'MODERATE' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Normaler Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% elif tier == 'HIGH_COST' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Teurer Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% else %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Aktueller Strompreis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% endif %}
+              card_mod:
+                style:
+                  .: |
+                    ha-card {
+                      {% set tier = states('sensor.energy_price_tier') %}
+                      {% if tier == 'LOW_COST' %}
+                        background: rgba(76, 175, 80, 0.15) !important;
+                        border: 1.5px solid rgba(76, 175, 80, 0.8) !important;
+                        --icon-color: rgb(76, 175, 80);
+                      {% elif tier == 'MODERATE' %}
+                        background: rgba(255, 193, 7, 0.15) !important;
+                        border: 1.5px solid rgba(255, 193, 7, 0.85) !important;
+                        --icon-color: rgb(255, 193, 7);
+                      {% elif tier == 'HIGH_COST' %}
+                        background: rgba(244, 67, 54, 0.15) !important;
+                        border: 1.5px solid rgba(244, 67, 54, 0.8) !important;
+                        --icon-color: rgb(244, 67, 54);
+                      {% else %}
+                        background: rgba(158, 158, 158, 0.12) !important;
+                        border: 1.5px solid rgba(158, 158, 158, 0.5) !important;
+                        --icon-color: rgb(158, 158, 158);
+                      {% endif %}
+                      border-radius: 28px !important;
+                      box-shadow: none !important;
+                      min-height: 50px;
+                      display: flex;
+                      align-items: center;
+                    }
+                    ha-markdown {
+                      padding: 10px 18px !important;
+                      width: 100%;
+                    }
+                  ha-markdown $: |
+                    p {
+                      margin: 0 !important;
+                      font-size: 14px !important;
+                      color: var(--primary-text-color) !important;
+                      display: flex;
+                      align-items: center;
+                      gap: 8px;
+                    }
+                    ha-icon {
+                      color: var(--icon-color) !important;
+                      --mdc-icon-size: 22px;
+                      flex-shrink: 0;
+                    }
             - type: custom:bubble-card
               card_type: separator
               name: Lademodus (Solar / Automatik)
@@ -3918,19 +4092,37 @@ views:
               name: Fahrzeugstatus
               icon: mdi:car-electric
             - type: grid
-              columns: 1
+              columns: 2
               square: false
               cards:
-              - type: custom:button-card
-                template: modal_fact_chip
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: binary_sensor.goe_297534_car_0
-                variables:
-                  icon_on: mdi:car-electric
-                  icon_off: mdi:car-off
-                  label_on: Fahrzeug verbunden
-                  label_off: Kein Fahrzeug verbunden
-                  active: true
-                  active_color: '#4caf50'
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
+                name: Fahrzeug verbunden
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
+                entity: sensor.emhass_go_echarger_trigger
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
+                name: Ladevolumen
+                scrolling_effect: false
             - type: custom:bubble-card
               card_type: separator
               name: Verlauf
@@ -4020,8 +4212,65 @@ views:
                 show_icon: false
                 name: Batterieleistung
                 scrolling_effect: false
-            - type: custom:button-card
-              template: modal_price_chip
+            - type: markdown
+              content: |
+                {% set tier = states('sensor.energy_price_tier') %}
+                {% set preis = states('sensor.tibber27a_strompreis') | float(0) | round(2) %}
+                {% if tier == 'LOW_COST' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Guter Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% elif tier == 'MODERATE' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Normaler Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% elif tier == 'HIGH_COST' %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Teurer Preis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% else %}
+                  <ha-icon icon="mdi:lightning-bolt"></ha-icon> **Aktueller Strompreis:** {{ '{:.2f}'.format(preis) }} €/kWh
+                {% endif %}
+              card_mod:
+                style:
+                  .: |
+                    ha-card {
+                      {% set tier = states('sensor.energy_price_tier') %}
+                      {% if tier == 'LOW_COST' %}
+                        background: rgba(76, 175, 80, 0.15) !important;
+                        border: 1.5px solid rgba(76, 175, 80, 0.8) !important;
+                        --icon-color: rgb(76, 175, 80);
+                      {% elif tier == 'MODERATE' %}
+                        background: rgba(255, 193, 7, 0.15) !important;
+                        border: 1.5px solid rgba(255, 193, 7, 0.85) !important;
+                        --icon-color: rgb(255, 193, 7);
+                      {% elif tier == 'HIGH_COST' %}
+                        background: rgba(244, 67, 54, 0.15) !important;
+                        border: 1.5px solid rgba(244, 67, 54, 0.8) !important;
+                        --icon-color: rgb(244, 67, 54);
+                      {% else %}
+                        background: rgba(158, 158, 158, 0.12) !important;
+                        border: 1.5px solid rgba(158, 158, 158, 0.5) !important;
+                        --icon-color: rgb(158, 158, 158);
+                      {% endif %}
+                      border-radius: 28px !important;
+                      box-shadow: none !important;
+                      min-height: 50px;
+                      display: flex;
+                      align-items: center;
+                    }
+                    ha-markdown {
+                      padding: 10px 18px !important;
+                      width: 100%;
+                    }
+                  ha-markdown $: |
+                    p {
+                      margin: 0 !important;
+                      font-size: 14px !important;
+                      color: var(--primary-text-color) !important;
+                      display: flex;
+                      align-items: center;
+                      gap: 8px;
+                    }
+                    ha-icon {
+                      color: var(--icon-color) !important;
+                      --mdc-icon-size: 22px;
+                      flex-shrink: 0;
+                    }
             - type: custom:bubble-card
               card_type: separator
               name: Steuerung & Modus

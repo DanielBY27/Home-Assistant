@@ -19,8 +19,11 @@
     "wallbox_logic_mode_select": "select.goe_297534_lmo",
     "wallbox_surplus_min_pv_power": 1500,
     "wallbox_surplus_min_remaining_pv": 3.0,
-    "tibber_price_sensor": "sensor.tibber27a_strompreis",
-    "tibber_peak_threshold_factor": 1.15,
+    "energy_price_tier_sensor": "sensor.energy_price_tier",
+    "allowed_charge_price_tiers": [
+      "LOW_COST",
+      "MODERATE"
+    ],
     "abundance_min_soc": 60,
     "abundance_min_pv_power": 2500,
     "abundance_min_solcast_kwh": 12.0,
@@ -87,12 +90,9 @@
       "state": "500",
       "attributes": {}
     },
-    "sensor.tibber27a_strompreis": {
-      "state": "0.30",
-      "attributes": {
-        "avg_price": 0.28,
-        "max_price": 0.32
-      }
+    "sensor.energy_price_tier": {
+      "state": "HIGH_COST",
+      "attributes": {}
     }
   }
 }

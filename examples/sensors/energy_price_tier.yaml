@@ -1,0 +1,24 @@
+- sensor:
+  - name: Energy Price Tier
+    unique_id: energy_price_tier
+    unit_of_measurement:
+    device_class:
+    state: >
+      {% set input_tibber_price_sensor = "sensor.tibber27a_strompreis" %}
+      {% set tibber_price = states(input_tibber_price_sensor) | float(0.0) %}
+      {% set tibber_avg = state_attr(input_tibber_price_sensor, 'avg_price') | float(0.0) %}
+      {% set tibber_max = state_attr(input_tibber_price_sensor, 'max_price') | float(0.0) %}
+      {% set tibber_peak_factor = 1.15 %}
+      {% set fix_cheap_price = 0.3 %}
+      {% if tibber_price <= 0 or
+        (tibber_price > 0 and tibber_price <= fix_cheap_price)
+      %}
+      {{ "LOW_COST" }}
+      {% elif tibber_price > 0 and tibber_avg > 0 and
+        tibber_price <= tibber_avg and
+        tibber_max > (tibber_price * tibber_peak_factor)
+      %}
+        {{ "MODERATE" }}
+      {% else %}
+        {{ "HIGH_COST" }}
+      {% endif %}

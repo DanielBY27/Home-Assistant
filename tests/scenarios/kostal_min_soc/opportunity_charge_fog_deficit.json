@@ -9,13 +9,7 @@
     "sensor.p_pv_forecast": "4800",
     "sensor.p_batt_forecast": "-2500",
     "sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute": "4.0",
-    "sensor.tibber27a_strompreis": {
-      "state": "0.22",
-      "attributes": {
-        "avg_price": 0.30,
-        "max_price": 0.42
-      }
-    },
+    "sensor.energy_price_tier": "LOW_COST",
     "sensor.soc_batt_forecast": {
       "state": "30",
       "attributes": {

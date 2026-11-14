@@ -60,6 +60,34 @@ blueprint:
               multiple: false
               filter:
                 domain: input_select
+        energy_price_tier_sensor:
+          name: Energy Price Tier Sensor
+          description: >
+            Sensor providing energy price tier classification (e.g. sensor.energy_price_tier with states LOW_COST, MODERATE, HIGH_COST).
+          default: sensor.energy_price_tier
+          selector:
+            entity:
+              multiple: false
+              filter:
+                domain: sensor
+        allowed_charge_price_tiers:
+          name: Allowed Charge Price Tiers
+          description: >
+            List of price tier states in which Modbus writing / battery charging is permitted. If the sensor reports any other tier, writing is blocked and active loops terminate immediately.
+          default:
+            - LOW_COST
+            - MODERATE
+          selector:
+            select:
+              multiple: true
+              mode: dropdown
+              options:
+                - label: Low Cost
+                  value: LOW_COST
+                - label: Moderate
+                  value: MODERATE
+                - label: High Cost
+                  value: HIGH_COST
 
     # --- Modbus Options
     modbus_config:
@@ -126,6 +154,8 @@ blueprint:
 variables:
   blueprint_version: v202611-1
   tmp_input_status: !input input_status
+  tmp_energy_price_tier_sensor: !input energy_price_tier_sensor
+  tmp_allowed_charge_price_tiers: !input allowed_charge_price_tiers
   tmp_modbus_config_hub: !input modbus_config_hub
   tmp_modbus_config_address: !input modbus_config_address
   tmp_modbus_config_slave: !input modbus_config_slave
@@ -140,6 +170,8 @@ triggers:
 
   - trigger: template
     value_template: !input start_condition
+  - trigger: state
+    entity_id: !input energy_price_tier_sensor
   - trigger: time_pattern
     minutes: "/5"
   - trigger: homeassistant
@@ -151,6 +183,12 @@ triggers:
 
 conditions:
 
+  # 1. Price tier check: Must match configured allowed tiers (e.g. LOW_COST or MODERATE)
+  - condition: template
+    value_template: >-
+      {{ tmp_energy_price_tier_sensor is not defined or not tmp_energy_price_tier_sensor or states(tmp_energy_price_tier_sensor) in (tmp_allowed_charge_price_tiers | default(['LOW_COST', 'MODERATE'], true)) }}
+
+  # 2. Start condition template
   - condition: template
     value_template: !input start_condition
 
@@ -171,13 +209,17 @@ actions:
         data:
           option: running
 
-  # 2. While loop: Continue writing Modbus until stop condition is met
+  # 2. While loop: Continue writing Modbus until stop condition is met OR price tier changes out of allowed range
   - repeat:
       while:
+        # Continue only if stop_condition is FALSE and price tier is still ALLOWED
         - condition: not
           conditions:
             - condition: template
               value_template: !input stop_condition
+        - condition: template
+          value_template: >-
+            {{ tmp_energy_price_tier_sensor is not defined or not tmp_energy_price_tier_sensor or states(tmp_energy_price_tier_sensor) in (tmp_allowed_charge_price_tiers | default(['LOW_COST', 'MODERATE'], true)) }}
       sequence:
         - action: modbus.write_register
           metadata: {}
