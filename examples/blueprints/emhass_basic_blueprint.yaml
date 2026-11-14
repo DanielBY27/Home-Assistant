@@ -13,11 +13,13 @@ use_blueprint:
       {% set tibber_avg_list = [tibber_avg] * 100 %}
 
       {% set now = now() %}
+      {% set ts_minute = (now.minute // 15) * 15 %}
+      {% set current_slot_start = now.replace(minute=ts_minute, second=0, microsecond=0) %}
 
       {% if tibber_list is not none %}
         {% set ns = namespace(data=[]) %}
         {% for item in tibber_list %}
-          {% if as_datetime(item.start_time) >= now %}
+          {% if as_datetime(item.start_time) >= current_slot_start %}
             {% set ns.data = ns.data + [item.price | default(0) | float] %}
           {% endif %}
         {% endfor %}
@@ -34,12 +36,14 @@ use_blueprint:
       'detailedForecast') %}
 
       {% set now = now() %}
+      {% set ts_minute = (now.minute // 30) * 30 %}
+      {% set current_slot_start = now.replace(minute=ts_minute, second=0, microsecond=0) %}
 
       {% if today is not none and tomorrow is not none %}
         {% set combined_forecast = today + tomorrow %}
         {% set future_forecast_watts = namespace(data=[]) %}
         {% for item in combined_forecast %}
-          {% if as_datetime(item.period_start) >= now %}
+          {% if as_datetime(item.period_start) >= current_slot_start %}
             {% set pv_estimate_wh = (item.pv_estimate | float(0) * 1000) | round(2) %}
             {% set pv_power_w = (pv_estimate_wh / 0.5) | round(0) %}
             {% set future_forecast_watts.data = future_forecast_watts.data + [pv_power_w, pv_power_w] %}
