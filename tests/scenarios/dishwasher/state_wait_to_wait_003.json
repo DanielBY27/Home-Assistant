@@ -55,7 +55,7 @@
     "now": "2026-03-14T09:00:00+01:00",
     "expected": {
         "context": {
-            "action_needed": true,
+            "action_needed": false,
             "target_status": "wait",
             "sensor": {
                 "value_switch": "off"
@@ -64,7 +64,7 @@
                 "us": "wait",
                 "ho": 1.5,
                 "st": 0,
-                "et": 8,
+                "et": 12,
                 "se": false,
                 "si": true,
                 "needs_optim": false

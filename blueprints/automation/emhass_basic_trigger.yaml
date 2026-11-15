@@ -855,7 +855,7 @@ actions:
         {% endif %}
 
         {# 2.2 Work Progress (ho) #}
-        {% if config.emhass_deferrable_count > 0 and config.emhass_us != 'done' %}
+        {% if config.emhass_deferrable_count > 0 and config.emhass_us not in ['done', 'wait'] %}
           {% if config.automation_si == true %}
             {% set res.sensor_ho = config.emhass_deferrable_count_open_work * step_hour %}
             {% set res.et = config.emhass_deferrable_count_open %}
@@ -1218,7 +1218,7 @@ actions:
             'pe': res.new_pe if json_override_allowed else config.emhass_pe,
             'us': res.new_us,
             'ss': res.new_ss,
-            'needs_optim': (res.new_us == 'wait' and (config.emhass_deferrable_power_open == 0 or config.emhass_us == 'done')) or (is_user_action == true)
+            'needs_optim': (res.new_us == 'wait' and (config.emhass_deferrable_power_open == 0 or (config.automation_si == true and config.emhass_deferrable_count_open_work == 0) or config.emhass_us == 'done')) or (is_user_action == true)
           }
         %}
 
