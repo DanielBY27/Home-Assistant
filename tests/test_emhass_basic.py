@@ -115,17 +115,17 @@ def test_emhass_basic_notification_status_codes(status_code, notify_enabled, exp
 
 
 @pytest.mark.parametrize("now_iso, battery_soc, expected_soc_final", [
-    ("2026-10-23T22:00:00+02:00", "20", 0.3),   # Night (20-10h), current < min (0.20 < 0.30) -> 0.3
-    ("2026-10-23T08:00:00+02:00", "45", 0.45),  # Night/Morning (20-10h), current > min (0.45 > 0.30) -> 0.45
-    ("2026-10-23T12:00:00+02:00", "35", 0.5),   # First half day (10-16h), current < min (0.35 < 0.50) -> 0.5
-    ("2026-10-23T14:00:00+02:00", "65", 0.65),  # First half day (10-16h), current > min (0.65 > 0.50) -> 0.65
-    ("2026-10-23T18:00:00+02:00", "25", 0.4),   # Second half day (16-20h), current < min (0.25 < 0.40) -> 0.4
-    ("2026-10-23T19:00:00+02:00", "55", 0.55),  # Second half day (16-20h), current > min (0.55 > 0.40) -> 0.55
+    ("2026-10-23T22:00:00+02:00", "20", 0.6),   # Night (20-10h), current < min (0.20 < 0.60) -> 0.60
+    ("2026-10-23T08:00:00+02:00", "75", 0.75),  # Night/Morning (20-10h), current > min (0.75 > 0.60) -> 0.75
+    ("2026-10-23T12:00:00+02:00", "35", 0.7),   # First half day (10-16h), current < min (0.35 < 0.70) -> 0.70
+    ("2026-10-23T14:00:00+02:00", "85", 0.85),  # First half day (10-16h), current > min (0.85 > 0.70) -> 0.85
+    ("2026-10-23T18:00:00+02:00", "25", 0.65),  # Second half day (16-20h), current < min (0.25 < 0.65) -> 0.65
+    ("2026-10-23T19:00:00+02:00", "70", 0.7),   # Second half day (16-20h), current > min (0.70 > 0.65) -> 0.70
 ])
 def test_emhass_basic_soc_final_calculation(now_iso, battery_soc, expected_soc_final):
     """
     Verifies that emhass_config_soc_final applies the time-based minimum SoC
-    (20-10h: 0.3, 10-16h: 0.5, 16-20h: 0.4) and preserves current_soc if higher.
+    (20-10h: 0.6, 10-16h: 0.7, 16-20h: 0.65) and preserves current_soc if higher.
     """
     mock_data = setup_basic_mock(overrides={"sensor.scb_battery_soc": battery_soc})
     mock_data["now"] = now_iso
