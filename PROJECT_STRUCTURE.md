@@ -70,7 +70,7 @@ graph TD
         BASIC["⚙️ Basic Automation Controller (emhass_basic.yaml)"]
         LOAD_DW["🔌 Dishwasher Trigger"]
         LOAD_EV["🔌 EV Charger Trigger"]
-        REST["REST Command (emhass_rest_command)"]
+        REST["REST Command (emhass_rest_command with Bearer Auth)"]
         MODBUS["Modbus Writer (emhass_modbus_writer.yaml)"]
     end
 

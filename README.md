@@ -84,7 +84,7 @@ graph TD
   - Base Load Power (W) — house consumption excluding deferrable loads (see [template sensor example](./examples/sensors/emhass_config_home_power_no_var_loads.yaml)).
 
 ### 2. Configure Home Assistant REST Command
-Add the communication endpoint to your `configuration.yaml`:
+Add the communication endpoint to your `configuration.yaml` (or `rest_command.yaml` if split). Starting with EMHASS v0.18.10+, API requests require Bearer token authentication:
 ```yaml
 rest_command:
   emhass_rest_command:
@@ -92,8 +92,16 @@ rest_command:
     timeout: 59
     method: POST
     content_type: 'application/json'
+    headers:
+      Authorization: !secret emhass_api_token
     payload: '{{ payload }}'
 ```
+
+Add your EMHASS API token to `secrets.yaml`:
+```yaml
+emhass_api_token: "Bearer <your_emhass_token_here>"
+```
+*(The token can be set in the EMHASS add-on configuration under `emhass_api_token`, or retrieved from the EMHASS Web UI under "API token").*
 
 ### 3. Create Device Helpers
 For each deferrable load, create an `input_text` (JSON payload) and an `input_select` (status) helper:

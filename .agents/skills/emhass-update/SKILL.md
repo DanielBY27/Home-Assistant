@@ -45,6 +45,7 @@ Record installed vs target version from `update.emhass_update` or:
 ### 7. Release Notes & Breaking Changes Analysis
 Inspect release notes via `ha_manage_updates(action="get", entity_ids=["update.emhass_update"], include_release_notes=True)` or GitHub tags (`davidusb-geek/emhass`).
 - **HTTP Status Codes:** EMHASS ≥v0.18 returns `200` instead of `201`. Ensure `blueprints/automation/emhass_basic.yaml` checks `response.status not in [200, 201]`.
+- **API Token Authentication (EMHASS ≥v0.18.10):** Every request except `/healthz`, `/login` and `/logout` requires `Authorization: Bearer <token>`. `rest_command.emhass_rest_command` must include `headers: Authorization: !secret emhass_api_token` with `emhass_api_token: "Bearer <token>"` in `secrets.yaml`. Fallback: `EMHASS_API_AUTH_DISABLED=true` (not recommended).
 - **Parameter Additions:** Verify `DEF_LOAD_ARRAY_PARAMS` in `emhass/utils.py` and `config_defaults.json`. Pad new deferrable load arrays with `([default] * (trigger_objs | length))` in `result_data.save`.
 - **Blueprint Sync:** When editing blueprints locally, update HA immediately:
   ```json
