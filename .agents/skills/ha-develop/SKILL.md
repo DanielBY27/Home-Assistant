@@ -50,6 +50,9 @@ flowchart TD
 3. **SSH Access (`ssh homeassistant`)**:
    - The SSH host alias `homeassistant` is pre-configured on the development workstation in `~/.ssh/config`.
    - Use SSH for host OS diagnostics, container inspection, filesystem checks, and executing diagnostic scripts (`tools/run_system_health.ps1`).
+4. **Security & Secrets Guardrail (CRITICAL)**:
+   - **Never** read, output, or modify passwords, tokens, or `/config/secrets.yaml` via SSH, SFTP, or `ha_mcp`.
+   - Whenever secrets must be processed or configured, always ask the user to perform the steps manually and provide a short instruction guide.
 
 ---
 

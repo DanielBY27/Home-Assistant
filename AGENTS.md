@@ -8,6 +8,10 @@ Apply these instructions in **EVERY** chat session in this workspace without bei
 
 ## 1. Core Directives & Universal Rules
 
+### Security & Secrets Guardrail (CRITICAL / NON-NEGOTIABLE)
+- **Zero Secret Read / Write Access**: **NEVER** read, inspect, extract, print, or modify passwords, API tokens, credentials, or sensitive configuration files on Home Assistant (such as `/config/secrets.yaml`, `.storage/*` auth tokens, or environment variables) — neither via **SSH**, **SFTP/SCP**, nor **`ha_mcp`**.
+- **Mandatory User Handoff**: Whenever a task requires adding, reading, updating, or verifying a secret or credential, **stop immediately and instruct the user to perform those steps manually**, providing a concise, clear step-by-step guide in German (e.g., which key name to add to `secrets.yaml` and how to reference it via `!secret <key_name>`).
+
 ### Communication & Language
 - **Code & Configuration**: All configuration labels, entity aliases, descriptions, code comments, commit messages, and log messages in YAML, Python, and JSON files **must be written in English** for consistency and open-source compatibility.
 - **Chat Responses**: All conversational responses, explanations, and questions to the user **must be in German (Deutsch)**.
@@ -146,6 +150,7 @@ When interacting with Home Assistant, follow this strict tool priority:
 3. **SSH (`ssh homeassistant`)**:
    - Pre-configured alias `ssh homeassistant` in `~/.ssh/config`.
    - Use SSH for OS-level diagnostics, container inspection, SQLite database queries, or running helper scripts (`tools/run_system_health.ps1`).
+   - **Strict Security Prohibition**: Never use SSH, SFTP, or `ha_mcp` to access `/config/secrets.yaml` or any other credential files; always delegate secret management to the user with a brief step-by-step instruction.
 4. **Git Repository (Single Source of Truth)**:
    - Changes are developed, tested, and validated locally in the Git repository before deploying to Home Assistant.
 
