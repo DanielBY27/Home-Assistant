@@ -131,6 +131,38 @@ def cmd_get_pivot(args):
         sys.exit(1)
 
 
+def cmd_analyze_dampening(args):
+    """Analyzes Auswertung data and prints recommended hourly damp factors."""
+    from google_workspace.solcast_sync import analyze_monthly_damp_factors
+
+    try:
+        res = analyze_monthly_damp_factors(month_number=args.month)
+        print(
+            f"\n--- Intelligente Dämpfungs-Empfehlung für {res['month_name']} (Monat {res['month_number']}) ---"
+        )
+        print(
+            f"{'Stunde':<6} | {'Alt':<5} | {'Empfohlen':<9} | {'Ist (kWh)':<9} | {'Soll (kWh)':<10} | {'Sunny / Partly / Cloudy Ratio':<30} | {'Begründung'}"
+        )
+        print("-" * 110)
+        for h in range(6, 21):
+            info = res["hours"][h]
+            w = info["weathers"]
+
+            def fmt_r(key):
+                if key in w and w[key]["forecast"] > 0.1:
+                    return f"{w[key]['actual']/w[key]['forecast']:.2f} (N={w[key]['count']})"
+                return "-"
+
+            ratios_str = f"S:{fmt_r('sunny')} P:{fmt_r('partlycloudy')} C:{fmt_r('cloudy')}"
+            diff_marker = "*" if abs(info["old"] - info["recommended"]) >= 0.03 else " "
+            print(
+                f"{h:02d}:00  | {info['old']:<5.2f} | {info['recommended']:<7.2f} {diff_marker} | {info['total_actual']:<9.1f} | {info['total_forecast']:<10.1f} | {ratios_str:<30} | {info['reason']}"
+            )
+    except Exception as e:
+        print(f"Fehler bei der Dämpfungs-Analyse: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Google Drive & Sheets Tool für Home-Assistant Projekt"
@@ -169,6 +201,13 @@ def main():
     parser_pivot = subparsers.add_parser("get-pivot", help="Dämpfungsfaktoren aus Pivot-Tabelle 1 auslesen")
     parser_pivot.add_argument("--month", type=int, default=None, help="Monatsnummer 1-12 (Default: aktueller Monat)")
 
+    # analyze-dampening
+    parser_analyze = subparsers.add_parser(
+        "analyze-dampening",
+        help="Intelligente, wettergewichtete Dämpfungs-Empfehlungen für den Monat berechnen",
+    )
+    parser_analyze.add_argument("--month", type=int, default=None, help="Monatsnummer 1-12 (Default: aktueller Monat)")
+
     args = parser.parse_args()
     if not args.command:
         parser.print_help()
@@ -188,6 +227,8 @@ def main():
         cmd_sync_solcast(args)
     elif args.command == "get-pivot":
         cmd_get_pivot(args)
+    elif args.command == "analyze-dampening":
+        cmd_analyze_dampening(args)
 
 
 if __name__ == "__main__":

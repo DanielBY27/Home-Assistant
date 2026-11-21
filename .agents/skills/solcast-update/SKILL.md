@@ -10,17 +10,21 @@ This skill synchronizes actual PV generation with Solcast forecasts and intellig
 ### Workflow Steps:
 
 #### Step 1: Synchronize Data & Read Pivot Table
-Run the automated PowerShell sync script:
+Run the automated PowerShell sync script (note: requires `BypassSandbox: true` so `ssh homeassistant` and `docker` can access host credentials and sockets):
 ```powershell
 powershell -File tools/sync_solcast_from_ha.ps1
 ```
+*(Optional flags: `-AnalyzeOnly` to skip SSH/import and only run pivot & recommendation analysis; `-Month <1..12>` to inspect a specific month).*
+
 This script automatically:
+0. Verifies that `credentials/` and Google API credentials (`service_account.json` or `token.json`/`client_secret.json`) exist upfront.
 1. Reads `/config/solcast_data_logger.csv` from Home Assistant via SSH (`homeassistant`).
-2. If empty, exits immediately.
+2. If empty, proceeds directly to the evaluation step.
 3. Appends new rows to Google Sheet `1Iq5dkjayb4yvALm_uNDdIcQKYLmsaXzeTYg05pACqgQ` (tab `Import`) via Docker Google API (implemented in `.mcp/google_workspace`).
 4. Expands formulas in tab `Auswertung` to match the new row count.
 5. Clears `/config/solcast_data_logger.csv` on Home Assistant (`sudo truncate -s 0 ...`).
 6. Fetches and outputs the latest damp factors for the active month from `Pivot-Tabelle 1`.
+7. Computes and prints a compact, weather-weighted hourly dampening recommendation table (`analyze-dampening`) directly from `Auswertung`.
 
 #### Step 2: Intelligent AI Evaluation of Damp Factors
 Do NOT just blindly copy raw numbers. Apply intelligent solar forecasting logic:

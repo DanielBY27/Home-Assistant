@@ -199,3 +199,127 @@ def get_pivot_damp_factors(month_number: Optional[int] = None) -> Dict[str, Any]
         "hourly_factors": hourly_factors,
         "raw_pivot": pivot_data,
     }
+
+
+def analyze_monthly_damp_factors(month_number: Optional[int] = None) -> Dict[str, Any]:
+    """Reads 'Auswertung' and calculates weather-weighted, smoothed damp factor recommendations."""
+    if month_number is None:
+        month_number = datetime.now().month
+
+    target_month_name = GERMAN_MONTHS.get(month_number, "Oktober")
+    _, sheets = get_services()
+
+    res = (
+        sheets.spreadsheets()
+        .values()
+        .get(spreadsheetId=SPREADSHEET_ID, range="Auswertung!A2:H5000")
+        .execute()
+    )
+    rows = res.get("values", [])
+
+    # Weather weights prioritizing high-irradiance states
+    weather_weights = {
+        "sunny": 3.0,
+        "partlycloudy": 2.0,
+        "cloudy": 1.0,
+        "fog": 0.5,
+        "rainy": 0.5,
+        "snowy-rainy": 0.5,
+    }
+
+    hourly_stats: Dict[int, Dict[str, Any]] = {
+        h: {"weathers": {}, "old_factors": []} for h in range(24)
+    }
+
+    for r in rows:
+        if len(r) < 8:
+            continue
+        if r[1].strip().lower() != target_month_name.lower():
+            continue
+
+        zeit = r[2].strip()
+        hour_match = re.match(r"^0?(\d+):", zeit)
+        if not hour_match:
+            continue
+        hour = int(hour_match.group(1))
+        if hour < 0 or hour > 23:
+            continue
+
+        try:
+            actual = float(r[3].replace(",", ".")) if r[3] else 0.0
+            forecast = float(r[4].replace(",", ".")) if r[4] else 0.0
+            damp_neu = float(r[5].replace(",", ".")) if r[5] else 1.0
+            wetter = r[6].strip().lower() if r[6] else "unknown"
+            damp_alt = float(r[7].replace(",", ".")) if r[7] else 1.0
+        except ValueError:
+            continue
+
+        hourly_stats[hour]["old_factors"].append(damp_alt)
+        w_dict = hourly_stats[hour]["weathers"].setdefault(
+            wetter, {"count": 0, "actual": 0.0, "forecast": 0.0, "damp_neu_sum": 0.0}
+        )
+        w_dict["count"] += 1
+        w_dict["actual"] += actual
+        w_dict["forecast"] += forecast
+        w_dict["damp_neu_sum"] += damp_neu
+
+    recommendations: Dict[int, Dict[str, Any]] = {}
+    for h in range(24):
+        w_data = hourly_stats[h]["weathers"]
+        old_list = hourly_stats[h]["old_factors"]
+        old_val = round(old_list[-1], 2) if old_list else 1.0
+
+        total_fc = sum(d["forecast"] for d in w_data.values())
+        total_act = sum(d["actual"] for d in w_data.values())
+        total_samples = sum(d["count"] for d in w_data.values())
+        avg_fc_per_sample = (total_fc / total_samples) if total_samples > 0 else 0.0
+
+        if total_fc < 0.5 or avg_fc_per_sample < 0.25:
+            # Negligible solar forecast (night / dawn / dusk) -> keep old factor
+            rec_val = old_val
+            reason = "Dämmerung / vernachlässigbare Prognose"
+        else:
+            weighted_sum = 0.0
+            weight_total = 0.0
+            sunny_ratio = None
+            for w_name, d in w_data.items():
+                if d["forecast"] <= 0.1:
+                    continue
+                w_ratio = min(1.0, max(0.1, d["actual"] / d["forecast"]))
+                if w_name == "sunny" and d["forecast"] >= 0.5:
+                    sunny_ratio = w_ratio
+                w_factor = weather_weights.get(w_name, 0.5) * d["forecast"]
+                weighted_sum += w_ratio * w_factor
+                weight_total += w_factor
+
+            raw_rec = (weighted_sum / weight_total) if weight_total > 0 else old_val
+            # Afternoon shading protection (when sunny ratio drops significantly below diffuse)
+            if sunny_ratio is not None and sunny_ratio < 0.70 and h >= 12:
+                raw_rec = 0.75 * sunny_ratio + 0.25 * raw_rec
+                reason = f"Nachmittags-Verschattung (Sunny {sunny_ratio:.2f})"
+            elif sunny_ratio is not None and sunny_ratio >= 0.95:
+                # Blend sunny performance with overall weighted ratio (morning haze/clouds)
+                raw_rec = 0.65 * min(0.98, sunny_ratio) + 0.35 * raw_rec
+                reason = f"Sonnen-Gewichtung (Sunny {sunny_ratio:.2f})"
+            else:
+                reason = "Wettergewichtetes Mittel"
+
+            rec_val = round(min(0.98, max(0.1, raw_rec)), 2)
+
+        recommendations[h] = {
+            "hour": h,
+            "time": f"{h:02d}:59",
+            "old": old_val,
+            "recommended": rec_val,
+            "total_actual": round(total_act, 1),
+            "total_forecast": round(total_fc, 1),
+            "weathers": w_data,
+            "reason": reason,
+        }
+
+    return {
+        "month_number": month_number,
+        "month_name": target_month_name,
+        "hours": recommendations,
+    }
+
