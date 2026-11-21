@@ -1,0 +1,24 @@
+{
+  "_comment": "Scenario 2: Load Peak Protection -> Household load exceeds 3000W without sufficient PV, Min SoC locked to rounded current_soc",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "sensor.scb_home_power": "4500",
+    "sensor.scb_dc1_power": "300",
+    "sensor.scb_dc2_power": "300",
+    "sensor.scb_battery_soc": "68",
+    "number.scb_battery_min_soc": "10"
+  },
+  "trigger": {
+    "id": "load_peak_detected"
+  },
+  "now": "2026-11-14T20:00:00+01:00",
+  "expected": {
+    "context": {
+      "state": "LOAD_PEAK_PROTECT",
+      "is_load_peak": true,
+      "target_soc": 70,
+      "need_soc_update": true
+    }
+  }
+}

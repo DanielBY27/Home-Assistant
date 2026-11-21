@@ -1,20 +1,21 @@
 blueprint:
-  name: EMHASS Kostal min SoC Controller (v202611-1)
+  name: EMHASS Kostal min SoC Controller (v202611-2)
   description: |
-    Controls the minimum SoC of the Kostal Plenticore inverter based on EMHASS targets and energy price tiers.
-    Protects battery capacity during cheap tariff hours for upcoming peaks while allowing natural self-consumption in solar abundance and protecting the battery during Wallbox EV charging.
+    Controls the minimum SoC of the Kostal Plenticore inverter based on EMHASS targets, household load peaks, and energy price tiers.
+    Protects battery capacity during cheap tariff hours for upcoming peaks and prevents unplanned battery drain during high household load peaks while allowing natural self-consumption in solar abundance.
 
     **Core Functions:**
     * **EMHASS Grid Charging:** Dynamically raises `battery_min_soc` to EMHASS target SoC when battery charging is active.
-    * **Wallbox EV Protection:** Prevents home battery discharge into the car during grid EV charging or insufficient solar surplus.
+    * **Household Load Peak Protection:** Prevents high household loads (e.g. EV charging, oven, heat pump) from draining the planned battery reserve when solar generation is insufficient.
+    * **Opportunity Grid Charging:** Lifts `battery_min_soc` when real PV underperforms EMHASS forecast during cheap tariff hours before expensive peaks.
     * **Economic Tariff Safeguard:** Holds battery capacity during cheap hours (LOW_COST/MODERATE) when an expensive peak lies ahead and solar is scarce.
     * **Solar Abundance Bypass:** Allows natural self-consumption down to hardware floor (10%) when solar generation/forecast is abundant.
     * **Bus Traffic Optimization:** Suppresses redundant Modbus writes when target equals current setting.
 
     **Requirements:**
-    * Kostal Plenticore inverter integration (`number.scb_battery_min_soc`, `select.battery_charging_usage_mode`).
+    * Kostal Plenticore inverter integration (`number.scb_battery_min_soc`, `select.battery_charging_usage_mode`, `sensor.scb_home_power`).
     * EMHASS add-on and battery forecasts (`sensor.p_batt_forecast`, `sensor.soc_batt_forecast`).
-    * Energy Price Tier sensor (`sensor.energy_price_tier`) and (optional) go-eCharger wallbox.
+    * Energy Price Tier sensor (`sensor.energy_price_tier`).
   domain: automation
   source_url: https://github.com/DanielBY27/Home-Assistant/blob/main/blueprints/automation/emhass_kostal_min_soc_controller.yaml
   author: DanielBY27
@@ -169,50 +170,53 @@ blueprint:
               unit_of_measurement: "W"
               mode: box
 
-    # --- Wallbox Configuration
-    wallbox_config:
-      name: Wallbox Configuration
-      description: EV Wallbox status helper, logic mode, and PV surplus thresholds.
+    # --- Household Load Peak Protection Configuration
+    load_peak_config:
+      name: Household Load Peak Protection Configuration
+      description: Household load sensors and peak threshold to prevent unplanned battery depletion during high power draw.
       collapsed: true
       input:
-        wallbox_status_helper:
-          name: Wallbox EMHASS Status Helper
-          description: Helper indicating active wallbox charging ('running', 'surplus', 'force-X').
-          default: input_select.wallbox_emhass_status
+        home_power_sensor:
+          name: Household Power Sensor
+          description: Sensor providing total instantaneous household power consumption in Watts.
+          default: sensor.scb_home_power
           selector:
             entity:
               filter:
-                domain: input_select
-        wallbox_logic_mode_select:
-          name: Wallbox Logic Mode Select Entity
-          description: "Logic mode select entity (e.g. go-e LMO: '4' = Eco/Surplus, '3' = Default)."
-          default: select.goe_297534_lmo
+                domain: sensor
+        home_power_from_grid_sensor:
+          name: Household Power From Grid Sensor
+          description: Sensor providing instantaneous power drawn from the grid in Watts.
+          default: sensor.scb_home_power_from_grid
           selector:
             entity:
               filter:
-                domain: select
-        wallbox_surplus_min_pv_power:
-          name: Wallbox Surplus Minimum PV Power (W)
-          description: Minimum instantaneous PV generation required to allow battery buffering during surplus charging.
-          default: 1500
+                domain: sensor
+        home_power_base_sensor:
+          name: Household Base Load Power Sensor
+          description: Sensor providing base household load excluding deferrable loads in Watts.
+          default: sensor.emhass_config_home_power_no_var_loads
+          selector:
+            entity:
+              filter:
+                domain: sensor
+        load_peak_threshold_w:
+          name: Load Peak Protection Threshold (W)
+          description: Net household power threshold (home load minus PV generation) in Watts above which battery discharge is paused to protect planned reserves.
+          default: 3000
           selector:
             number:
-              min: 500
-              max: 5000
-              step: 100
+              min: 1000
+              max: 15000
+              step: 250
               unit_of_measurement: "W"
               mode: box
-        wallbox_surplus_min_remaining_pv:
-          name: Wallbox Surplus Minimum Remaining PV (kWh)
-          description: Minimum remaining Solcast PV forecast today to permit battery surplus buffering.
-          default: 3.0
+        load_peak_protect_enabled:
+          name: Enable Load Peak Protection
+          description: Freeze battery minimum SoC at current level when net household power exceeds the peak threshold.
+          default: true
           selector:
-            number:
-              min: 0.5
-              max: 15.0
-              step: 0.5
-              unit_of_measurement: "kWh"
-              mode: box
+            boolean: {}
 
     # --- Dynamic Tariff Configuration
     tariff_config:
@@ -399,10 +403,11 @@ variables:
   input_emhass_p_load_forecast_sensor: !input emhass_p_load_forecast_sensor
   input_emhass_hold_power_threshold: !input emhass_hold_power_threshold
 
-  input_wallbox_status_helper: !input wallbox_status_helper
-  input_wallbox_logic_mode_select: !input wallbox_logic_mode_select
-  input_wallbox_surplus_min_pv_power: !input wallbox_surplus_min_pv_power
-  input_wallbox_surplus_min_remaining_pv: !input wallbox_surplus_min_remaining_pv
+  input_home_power_sensor: !input home_power_sensor
+  input_home_power_from_grid_sensor: !input home_power_from_grid_sensor
+  input_home_power_base_sensor: !input home_power_base_sensor
+  input_load_peak_threshold_w: !input load_peak_threshold_w
+  input_load_peak_protect_enabled: !input load_peak_protect_enabled
 
   input_energy_price_tier_sensor: !input energy_price_tier_sensor
   input_allowed_charge_price_tiers: !input allowed_charge_price_tiers
@@ -423,8 +428,9 @@ variables:
     {% set current_min_setting = states(input_battery_min_soc_number) | int(10) %}
     {% set current_usage_mode = states(input_battery_usage_mode_select) | default('None', true) %}
     {% set battery_status = states(input_battery_status_helper) | default('done', true) %}
-    {% set wallbox_status = states(input_wallbox_status_helper) | default('done', true) %}
-    {% set wallbox_lmo = states(input_wallbox_logic_mode_select) | default('3', true) %}
+    {% set home_power = states(input_home_power_sensor) | float(0.0) %}
+    {% set grid_power = states(input_home_power_from_grid_sensor) | float(0.0) %}
+    {% set home_base_power = states(input_home_power_base_sensor) | float(0.0) %}
     {% set dc1_power = states(input_pv_dc1_power_sensor) | float(0.0) %}
     {% set dc2_power = states(input_pv_dc2_power_sensor) | float(0.0) %}
     {% set pv_power = dc1_power + dc2_power %}
@@ -447,8 +453,9 @@ variables:
       "current_min_setting": current_min_setting,
       "current_usage_mode": current_usage_mode,
       "battery_status": battery_status,
-      "wallbox_status": wallbox_status,
-      "wallbox_lmo": wallbox_lmo,
+      "home_power": home_power,
+      "grid_power": grid_power,
+      "home_base_power": home_base_power,
       "pv_power": pv_power,
       "solcast_remaining": solcast_remaining,
       "price_tier": price_tier,
@@ -461,8 +468,8 @@ variables:
       "max_forecast_soc": max_forecast_soc,
       "hardware_floor_soc": input_hardware_floor_soc | int(10),
       "max_protect_soc": input_max_protect_soc | int(85),
-      "wallbox_surplus_min_pv": input_wallbox_surplus_min_pv_power | float(1500.0),
-      "wallbox_surplus_min_rem": input_wallbox_surplus_min_remaining_pv | float(3.0),
+      "load_peak_threshold": input_load_peak_threshold_w | float(3000.0),
+      "load_peak_protect_enabled": input_load_peak_protect_enabled | bool(true),
       "emhass_hold_threshold": input_emhass_hold_power_threshold | float(50.0),
       "abundance_min_soc": input_abundance_min_soc | float(60.0),
       "abundance_min_pv": input_abundance_min_pv_power | float(2500.0),
@@ -488,7 +495,7 @@ triggers:
     seconds: 10
     id: time_pattern_cycle
 
-  # State triggers for Wallbox and Battery mode changes requiring prompt protection
+  # State trigger for Battery mode changes requiring prompt protection
   - trigger: state
     entity_id:
       - !input battery_status_helper
@@ -496,19 +503,22 @@ triggers:
       seconds: 3
     id: battery_status_changed
 
-  - trigger: state
+  # Numeric state triggers for Household Load Peak detection and clearance
+  - trigger: numeric_state
     entity_id:
-      - !input wallbox_status_helper
+      - !input home_power_sensor
+    above: !input load_peak_threshold_w
     for:
-      seconds: 3
-    id: wallbox_status_changed
+      seconds: 15
+    id: load_peak_detected
 
-  - trigger: state
+  - trigger: numeric_state
     entity_id:
-      - !input wallbox_logic_mode_select
+      - !input home_power_sensor
+    below: !input load_peak_threshold_w
     for:
-      seconds: 3
-    id: wallbox_lmo_changed
+      seconds: 30
+    id: load_peak_cleared
 
   # Home Assistant Startup Event
   - trigger: homeassistant
@@ -533,8 +543,11 @@ actions:
         {% set config = snapshot | from_json %}
 
         {# --- Derived flags --- #}
-        {% set is_surplus_mode = (config.wallbox_lmo == '4') %}
-        {% set has_enough_pv = (config.pv_power >= config.wallbox_surplus_min_pv and config.solcast_remaining >= config.wallbox_surplus_min_rem) %}
+        {% set net_home_load = [0.0, config.home_power - config.pv_power] | max %}
+        {% set is_load_peak = (
+          config.load_peak_protect_enabled and
+          net_home_load >= config.load_peak_threshold
+        ) %}
         {% set has_solar_abundance = (
           config.current_soc >= config.abundance_min_soc or
           config.pv_power >= config.abundance_min_pv or
@@ -562,6 +575,7 @@ actions:
         {# --- Calculated Target SoC Options --- #}
         {% set rounded_current = ((config.current_soc / 5) | round(0) * 5) | int(10) %}
         {% set tariff_protect_soc = [config.hardware_floor_soc, [rounded_current, config.max_protect_soc] | min] | max %}
+        {% set load_peak_protect_soc = [config.hardware_floor_soc, [rounded_current, config.max_protect_soc] | min] | max %}
 
         {% set target_rounded_charge = ((config.emhass_target_soc / 5) | round(0, 'ceil') * 5) | int(10) %}
         {% set emhass_grid_charge_soc = [config.hardware_floor_soc, [target_rounded_charge, config.max_protect_soc] | min] | max %}
@@ -572,24 +586,15 @@ actions:
         {% set hold_rounded = ((hold_raw / 5) | round(0) * 5) | int(10) %}
         {% set emhass_hold_soc = [config.hardware_floor_soc, [hold_rounded, config.max_protect_soc] | min] | max %}
 
-        {% set rounded_current_ceil = ((config.current_soc / 5) | round(0, 'ceil') * 5) | int(10) %}
-        {% set wallbox_protect_soc = [config.hardware_floor_soc, [rounded_current_ceil, config.max_protect_soc] | min] | max %}
-
         {# --- Flat State Machine --- #}
         {% set is_battery_grid_charging = config.battery_status in ['running', 'force'] %}
-        {% set is_wallbox_active = config.wallbox_status in ['running', 'surplus', 'force', 'force-6', 'force-10', 'force-12', 'force-14', 'force-16'] %}
 
         {% if is_battery_grid_charging %}
           {% set state_name = 'GRID_CHARGE' %}
           {% set target_soc = emhass_grid_charge_soc %}
-        {% elif is_wallbox_active %}
-          {% if is_surplus_mode and has_enough_pv %}
-            {% set state_name = 'WALLBOX_SURPLUS_BUFFER' %}
-            {% set target_soc = config.hardware_floor_soc %}
-          {% else %}
-            {% set state_name = 'WALLBOX_PROTECT' %}
-            {% set target_soc = wallbox_protect_soc %}
-          {% endif %}
+        {% elif is_load_peak %}
+          {% set state_name = 'LOAD_PEAK_PROTECT' %}
+          {% set target_soc = load_peak_protect_soc %}
         {% elif is_opportunity_charge %}
           {% set state_name = 'OPPORTUNITY_GRID_CHARGE' %}
           {% set target_soc = opportunity_charge_soc %}
@@ -610,17 +615,17 @@ actions:
           "current_min_setting": config.current_min_setting,
           "need_soc_update": need_soc_update,
           "need_usage_mode_update": need_usage_mode_update,
+          "is_load_peak": is_load_peak,
+          "net_home_load": net_home_load,
           "protect_battery_for_peak": protect_battery_for_peak,
           "has_solar_abundance": has_solar_abundance,
           "is_opportunity_charge": is_opportunity_charge,
           "pv_deficit": pv_deficit,
           "soc_deficit": soc_deficit,
-          "is_surplus_mode": is_surplus_mode,
-          "has_enough_pv": has_enough_pv,
           "emhass_wants_hold": emhass_wants_hold,
           "emhass_grid_charge_soc": emhass_grid_charge_soc,
           "opportunity_charge_soc": opportunity_charge_soc,
-          "wallbox_protect_soc": wallbox_protect_soc,
+          "load_peak_protect_soc": load_peak_protect_soc,
           "tariff_protect_soc": tariff_protect_soc,
           "emhass_hold_soc": emhass_hold_soc
         } %}

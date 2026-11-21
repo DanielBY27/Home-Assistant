@@ -68,7 +68,7 @@ graph TD
 - **Centralized Parameter Management**: Full control of EMHASS configuration parameters and timers directly from Home Assistant.
 - **Dynamic Deferrable Loads**: Add or remove loads simply by maintaining standard `input_text` JSON helpers.
 - **Robust State Machine**: Lifecycle control supporting `done`, `wait`, `running`, `force`, and `surplus` (EV charging).
-- **Solar & Peak Protection**: Intelligent battery management coordinating dynamic grid import windows and peak-tariff battery holding.
+- **Solar, Load Peak & Tariff Protection**: Intelligent battery management coordinating dynamic grid import windows, peak-tariff battery holding, and household load peak protection (`LOAD_PEAK_PROTECT`).
 
 ---
 
@@ -133,7 +133,7 @@ Working examples are located in [`examples/blueprints/`](./examples/blueprints/)
 - **Household Appliances**: [Dishwasher](./examples/blueprints/emhass_basic_trigger_dishwasher.yaml), [Washing Machine](./examples/blueprints/emhass_basic_trigger_washing_machine.yaml), [Tumble Dryer](./examples/blueprints/emhass_basic_trigger_tumble_dryer.yaml)
 - **Hot Water**: [Water Boiler PV Surplus](./examples/blueprints/emhass_basic_trigger_water_boiler.yaml)
 - **EV Wallbox**: [go-e Charger](./examples/blueprints/emhass_basic_trigger_go_echarger.yaml)
-- **Battery SoC Management**: [Kostal Modbus Writer](./examples/blueprints/emhass_modbuss_writer_pv_battery.yaml) and [Kostal Min SoC Automation](./examples/automation/kostal_min_soc_controller.yaml)
+- **Battery SoC Management**: [Kostal Modbus Writer](./examples/blueprints/emhass_modbuss_writer_pv_battery.yaml) and [Kostal Min SoC Controller](./examples/blueprints/emhass_kostal_min_soc_controller.yaml)
 
 ---
 

@@ -15,10 +15,11 @@
     "emhass_p_pv_forecast_sensor": "sensor.p_pv_forecast",
     "emhass_p_load_forecast_sensor": "sensor.p_load_forecast",
     "emhass_hold_power_threshold": 50,
-    "wallbox_status_helper": "input_select.wallbox_emhass_status",
-    "wallbox_logic_mode_select": "select.goe_297534_lmo",
-    "wallbox_surplus_min_pv_power": 1500,
-    "wallbox_surplus_min_remaining_pv": 3.0,
+    "home_power_sensor": "sensor.scb_home_power",
+    "home_power_from_grid_sensor": "sensor.scb_home_power_from_grid",
+    "home_power_base_sensor": "sensor.emhass_config_home_power_no_var_loads",
+    "load_peak_threshold_w": 3000,
+    "load_peak_protect_enabled": true,
     "energy_price_tier_sensor": "sensor.energy_price_tier",
     "allowed_charge_price_tiers": [
       "LOW_COST",
@@ -52,12 +53,16 @@
       "state": "done",
       "attributes": {}
     },
-    "input_select.wallbox_emhass_status": {
-      "state": "done",
+    "sensor.scb_home_power": {
+      "state": "500",
       "attributes": {}
     },
-    "select.goe_297534_lmo": {
-      "state": "3",
+    "sensor.scb_home_power_from_grid": {
+      "state": "0",
+      "attributes": {}
+    },
+    "sensor.emhass_config_home_power_no_var_loads": {
+      "state": "500",
       "attributes": {}
     },
     "sensor.scb_dc1_power": {

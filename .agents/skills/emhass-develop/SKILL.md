@@ -144,18 +144,16 @@ The Kostal BYD/home battery system operates with a strict hardware floor at 10% 
 The previous 20% recovery hysteresis was intentionally removed because it caused the inverter to buy 100% of household power from the grid while routing all solar production into battery charging whenever SoC reached $\le 10\%$.
 
 ### Kostal Min SoC Controller Blueprint (`blueprints/automation/emhass_kostal_min_soc_controller.yaml`)
-Dynamically controls `number.scb_battery_min_soc` and coordinates with EMHASS forecasts and Wallbox modes (instantiated via `examples/blueprints/emhass_kostal_min_soc_controller.yaml` / `automation.kostal_min_soc_controller_blueprint`):
-- **Triggers**: Time pattern every 5 minutes (`minutes: "/5"`, `seconds: 10`) synchronized after EMHASS optimization runs, plus immediate state changes of `input_select.pv_battery_emhass_status`, `input_select.wallbox_emhass_status`, and `select.goe_297534_lmo`. High-frequency sensor triggers (PV DC power, Solcast, SoC, Tibber) are omitted to eliminate spam executions.
+Dynamically controls `number.scb_battery_min_soc` and coordinates with EMHASS forecasts, household load peaks, and dynamic energy price tiers (instantiated via `examples/blueprints/emhass_kostal_min_soc_controller.yaml` / `automation.kostal_min_soc_controller_blueprint`):
+- **Triggers**: Time pattern every 5 minutes (`minutes: "/5"`, `seconds: 10`) synchronized after EMHASS optimization runs, immediate state changes of `input_select.pv_battery_emhass_status`, plus `numeric_state` triggers on `sensor.scb_home_power` (`above: load_peak_threshold_w` for `15s` as `load_peak_detected` and `below: load_peak_threshold_w` for `30s` as `load_peak_cleared`).
 - **Redundant Modbus Write Suppression**: All `number.set_value` actions are gated with `if: {{ current_min_setting != target_soc }}` to avoid continuous Modbus TCP bus traffic.
 - **Upper Limit Clamp (85% Maximum)**: All target SoC calculations are strictly clamped to a maximum of 85% (`[10, [target, 85] | min] | max`). This preserves a 5% margin below the water boiler stop condition (`stop_value: 90%` in `emhass_basic_trigger_water_boiler.yaml`), preventing the boiler from pulling expensive grid power when solar drops.
 - **Case 1: Battery Grid Charging (`input_select.pv_battery_emhass_status` in `running`, `force`)**:
   - Sets `scb_battery_min_soc` to `emhass_grid_charge_soc` (forecast SoC from `sensor.soc_batt_forecast`, rounded up to 5% steps and clamped between 10% and 85%).
-- **Case 2: EV Charging at Wallbox (`input_select.wallbox_emhass_status` active)**:
-  - **Subcase 2a: PV Surplus Mode (`select.goe_297534_lmo == '4'`)**:
-    - If real PV ($DC1+DC2 \ge 1500\text{ W}$) **and** Solcast remaining forecast $\ge 3.0\text{ kWh}$: Allows battery buffering down to `wallbox_allowed_min_soc` (10%).
-    - Otherwise (cloudy/evening): Protects home battery by locking `scb_battery_min_soc` to `protect_soc` (`[10, [rounded_current, 85] | min] | max`).
-  - **Subcase 2b: EMHASS Scheduled Charging / Grid Mode (`select.goe_297534_lmo != '4'`)**:
-    - Protects the home battery from discharging into the car during cheap grid EV charging (`scb_battery_min_soc` locked to `protect_soc`).
+- **Case 2: Household Load Peak Protection (`LOAD_PEAK_PROTECT`)**:
+  - Decoupled from specific Wallbox entities; monitors total household consumption (`sensor.scb_home_power`, `sensor.scb_home_power_from_grid`, `sensor.emhass_config_home_power_no_var_loads`).
+  - When `load_peak_protect_enabled` is `true` and net household power draw (`net_home_load = max(0, home_power - pv_power)`) meets or exceeds `load_peak_threshold_w` (default `3000 W`), locks `scb_battery_min_soc` to `load_peak_protect_soc` (`[10, [rounded_current, 85] | min] | max`, where `rounded_current = ((current_soc / 5) | round(0) * 5) | int(10)`).
+  - Prevents high loads (EV charging without solar surplus, oven, water heater, etc.) from prematurely draining planned home battery reserves, while automatically allowing battery buffering when PV generation covers the load.
 - **Default (Normal Household Operation / Idle)**:
   - Aligns with the EMHASS battery plan and dynamic Tibber electricity tariffs:
     - **Opportunity Grid Charging upon Forecast Deficit (`OPPORTUNITY_GRID_CHARGE`)**:
