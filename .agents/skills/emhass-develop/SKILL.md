@@ -126,18 +126,25 @@ The go-eCharger controller (`examples/blueprints/emhass_basic_trigger_go_echarge
   ```jinja2
   {{ (states('sensor.scb_dc1_power') | float(0.0)) + (states('sensor.scb_dc2_power') | float(0.0)) }}
   ```
+- **Native Kostal Pure PV Sensor (`sensor.scb_sum_power_of_all_pv_dc_inputs`):**
+  Kostal also provides `sensor.scb_sum_power_of_all_pv_dc_inputs` (`__virt__pv_P`), which measures pure PV DC power ($\text{DC1} + \text{DC2}$ without DC3 battery discharge/charge). It is preserved in the 60-day recorder retention (`ha_database_purge.yaml`) and configured as `emhass_config_sensor_power_photovoltaics` in `emhass_basic_blueprint.yaml` (EMHASS v0.19.0 gracefully handles partial history across the 60-day lookback window). `emhass_config_set_use_adjusted_pv` remains `false` because Solcast forecasts are already weather- and shading-damped via `solcast-update`.
 
 ### Physical Battery Constraints & True 1:1 SoC Mapping
 - **Hardware Minimum Floor (10%):** The Kostal BYD/home battery system has a physical hardware floor at 10% to prevent deep discharge degradation. It cannot discharge below 10%.
 - **EMHASS Parameter Configuration:**
   - `emhass_config_battery_minimum_state_of_charge` must be set to `0.10` (10%). Never configure it to lower values (such as `0.05`), as that causes the LP solver to schedule unachievable discharges.
+  - `emhass_config_inverter_efficiency_dc_ac` and `emhass_config_inverter_efficiency_ac_dc`: Both set to `0.95` (95%) to reflect realistic hybrid inverter conversion losses and prevent unprofitable micro-cycling on small tariff spreads.
   - `emhass_config_soc_init`: Must use the direct 1:1 physical battery SoC:
     ```jinja2
     {{ (states('sensor.scb_battery_soc') | float(10) / 100) | round(2) }}
     ```
     Artificial compression or linear shifting (e.g., `(soc - 20) / 80`) must NOT be used, as it misrepresents actual available energy to the LP solver (falsely indicating an empty battery at 20% or only 19% at 35%).
   - `emhass_config_soc_final`: Uses fixed time-window minimums (`night_soc = 0.6` for 20:00–10:00, `first_half_day_soc = 0.7` for 10:00–16:00, `second_half_day_soc = 0.65` for 16:00–20:00) combined with `[current_soc, min_soc] | max`. If the current battery SoC exceeds the window's minimum, EMHASS must restore at least `current_soc` by the end of the 24h horizon, maintaining higher battery reserves during poor PV periods, preventing net battery depletion when EV charging is scheduled overnight, and incentivizing grid charging during cheap tariff windows when solar forecast is insufficient.
-  - `emhass_config_weight_battery_discharge`: Set to `0.25` €/kWh (objective function penalty for battery discharge).
+  - `emhass_config_weight_battery_discharge`: Set to `0.05` €/kWh (realistic battery degradation cost for the 18 kWh BYD HVS, while reserve protection is handled via `soc_final` and `emhass_kostal_min_soc_controller.yaml`).
+  - **Battery Self-Identification (`set_use_battery_identification` in EMHASS ≥v0.19.0):**
+    - Configured via `emhass_config_sensor_power_battery: sensor.scb_battery_power`, `emhass_config_sensor_battery_state_of_charge: sensor.scb_battery_soc`, and `emhass_config_battery_identification_trust_tier: observe` (default `observe`).
+    - `set_use_battery_identification` is **not** an input field in `emhass_basic.yaml`; it is automatically calculated as `true` whenever `emhass_config_set_use_battery == true` and both `sensor_power_battery` and `sensor_battery_state_of_charge` are non-empty.
+    - Both `sensor.scb_battery_power` and `sensor.scb_battery_soc` are excluded from the 10-day database purge so EMHASS can analyze a full 60-day cycle history.
 
 ### Battery Floor & Dynamic Min SoC Control
 The Kostal BYD/home battery system operates with a strict hardware floor at 10% to prevent deep discharge degradation.

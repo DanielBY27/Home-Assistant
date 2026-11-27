@@ -84,7 +84,7 @@ use_blueprint:
     emhass_config_battery_discharge_power_max: 6000
     emhass_config_battery_charge_power_max: 10000
     emhass_config_battery_nominal_energy_capacity: 18000
-    emhass_config_sensor_power_photovoltaics: sensor.scb_solar_power
+    emhass_config_sensor_power_photovoltaics: sensor.scb_sum_power_of_all_pv_dc_inputs
     emhass_config_sensor_power_load_no_var_loads: sensor.emhass_config_home_power_no_var_loads
     emhass_config_load_forecast_method: mlforecaster
     save_timer_hours: '5'
@@ -102,8 +102,14 @@ use_blueprint:
     automation_started_manually: log
     emhass_config_inverter_ac_output_max: 10000
     emhass_config_inverter_ac_input_max: 10000
+    emhass_config_inverter_efficiency_dc_ac: 0.95
+    emhass_config_inverter_efficiency_ac_dc: 0.95
+    emhass_config_set_use_adjusted_pv: false
     emhass_config_set_nocharge_from_grid: false
     emhass_config_battery_minimum_state_of_charge: 0.1
+    emhass_config_sensor_power_battery: sensor.scb_battery_power
+    emhass_config_sensor_battery_state_of_charge: sensor.scb_battery_soc
+    emhass_config_battery_identification_trust_tier: observe
     notify_group_name: parents_mobile_phones
     enable_optim_failure_notification: true
     emhass_config_set_nodischarge_to_grid: true
@@ -111,4 +117,4 @@ use_blueprint:
     emhass_config_costfun: cost
     emhass_config_photovoltaic_production_sell_price: 0.082
     emhass_host: 127.0.0.1
-    emhass_config_weight_battery_discharge: 0.25
+    emhass_config_weight_battery_discharge: 0.05

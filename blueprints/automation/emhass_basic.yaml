@@ -1,5 +1,5 @@
 blueprint:
-  name: EMHASS Basic Automation Controller (v202610)
+  name: EMHASS Basic Automation Controller (v202611)
   description: |
     This blueprint acts as the central controller for the EMHASS (Energy Management Optimization for Home Assistant) integration.
     It is the **only** automation that should communicate directly with the EMHASS add-on.
@@ -351,7 +351,9 @@ blueprint:
         emhass_config_sensor_power_photovoltaics:
           name: sensor_power_photovoltaics
           description: >
-            Your main sensor entity for PV production power (in W).
+            Your main sensor entity for PV production power (in W). On Kostal Plenticore hybrid inverters,
+            use `sensor.scb_sum_power_of_all_pv_dc_inputs` (true PV power DC1 + DC2) rather than
+            `sensor.scb_solar_power` (which includes DC3 battery discharge).
           default:
           selector:
             entity:
@@ -604,7 +606,7 @@ blueprint:
           name: inverter_efficiency_dc_ac
           description: >
             Inverter efficiency for DC to AC conversion (e.g., 0.95).
-          default: 1
+          default: 0.95
           selector:
             number:
               min: 0.8
@@ -615,7 +617,7 @@ blueprint:
           name: inverter_efficiency_ac_dc
           description: >
             Inverter efficiency for AC to DC conversion (e.g., 0.95).
-          default: 1
+          default: 0.95
           selector:
             number:
               min: 0.8
@@ -966,6 +968,41 @@ blueprint:
               max: 10.0
               step: 0.05
               mode: box
+        emhass_config_sensor_power_battery:
+          name: sensor_power_battery
+          description: >
+            Your sensor entity for battery power (in W). When both this sensor and
+            sensor_battery_state_of_charge are configured while set_use_battery is enabled,
+            set_use_battery_identification is automatically enabled.
+          default:
+          selector:
+            entity:
+              multiple: false
+              filter:
+                domain: sensor
+        emhass_config_sensor_battery_state_of_charge:
+          name: sensor_battery_state_of_charge
+          description: >
+            Your sensor entity for battery state of charge (in %). When both this sensor and
+            sensor_power_battery are configured while set_use_battery is enabled,
+            set_use_battery_identification is automatically enabled.
+          default:
+          selector:
+            entity:
+              multiple: false
+              filter:
+                domain: sensor
+        emhass_config_battery_identification_trust_tier:
+          name: battery_identification_trust_tier
+          description: >
+            Trust tier for battery self-identification ('observe' logs and writes to file only;
+            'suggest' also publishes advisory sensors to Home Assistant).
+          default: observe
+          selector:
+            select:
+              options:
+                - observe
+                - suggest
         # ignore_pv_feedback_during_curtailment
 
 # --------------------
@@ -973,7 +1010,7 @@ blueprint:
 # --------------------
 
 variables:
-  blueprint_version: v202610
+  blueprint_version: v202611
   automation_logger_name: homeassistant.components.automation.{{ this.entity_id.split('.')[1] }}
   input_automation_logger_level: !input automation_logger_level
   input_automation_trace_count: !input automation_trace_count
@@ -1025,6 +1062,10 @@ variables:
   emhass_config_battery_minimum_state_of_charge: !input emhass_config_battery_minimum_state_of_charge
   emhass_config_battery_nominal_energy_capacity: !input emhass_config_battery_nominal_energy_capacity
   emhass_config_battery_target_state_of_charge: !input emhass_config_battery_target_state_of_charge
+  emhass_config_sensor_power_battery: !input emhass_config_sensor_power_battery
+  emhass_config_sensor_battery_state_of_charge: !input emhass_config_sensor_battery_state_of_charge
+  emhass_config_battery_identification_trust_tier: !input emhass_config_battery_identification_trust_tier
+  emhass_config_battery_identification_model_max_age: 24
   emhass_config_adjusted_pv_regression_model: !input emhass_config_adjusted_pv_regression_model
   emhass_config_adjusted_pv_solar_elevation_threshold: !input emhass_config_adjusted_pv_solar_elevation_threshold
   emhass_config_compute_curtailment: !input emhass_config_compute_curtailment
@@ -1055,6 +1096,10 @@ variables:
   emhass_config_set_total_pv_sell: !input emhass_config_set_total_pv_sell
   emhass_config_set_use_adjusted_pv: !input emhass_config_set_use_adjusted_pv
   emhass_config_set_use_battery: !input emhass_config_set_use_battery
+  emhass_config_set_use_battery_identification: >
+    {{ (emhass_config_set_use_battery | default(false) | bool(false))
+       and (emhass_config_sensor_power_battery | default('', true) | string | trim | length > 0)
+       and (emhass_config_sensor_battery_state_of_charge | default('', true) | string | trim | length > 0) }}
   emhass_config_set_use_pv: !input emhass_config_set_use_pv
   emhass_config_set_zero_min: !input emhass_config_set_zero_min
   emhass_config_solar_forecast_kwp: !input emhass_config_solar_forecast_kwp
@@ -1491,11 +1536,17 @@ actions:
             'set_total_pv_sell': emhass_config_set_total_pv_sell,
             'set_use_adjusted_pv': emhass_config_set_use_adjusted_pv,
             'set_use_battery': emhass_config_set_use_battery,
+            'set_use_battery_identification': emhass_config_set_use_battery_identification | bool(false),
+            'battery_identification_trust_tier': emhass_config_battery_identification_trust_tier | default('observe', true) | string,
+            'battery_identification_model_max_age': emhass_config_battery_identification_model_max_age,
+            'sensor_power_battery': (emhass_config_sensor_power_battery | default('sensor.power_battery', true) | string),
+            'sensor_battery_state_of_charge': (emhass_config_sensor_battery_state_of_charge | default('sensor.battery_state_of_charge', true) | string),
             'set_use_pv': emhass_config_set_use_pv,
             'set_zero_min': emhass_config_set_zero_min,
             'solar_forecast_kwp': emhass_config_solar_forecast_kwp,
             'photovoltaic_production_sell_price': emhass_config_photovoltaic_production_sell_price,
             'sensor_power_load_no_var_loads': emhass_config_sensor_power_load_no_var_loads,
+            'var_model': emhass_config_sensor_power_load_no_var_loads | string,
             'sensor_power_photovoltaics': emhass_config_sensor_power_photovoltaics,
             'sensor_replace_zero': [ (emhass_config_sensor_power_photovoltaics | string), (emhass_config_sensor_power_load_no_var_loads | string) ],
             'strings_per_inverter': emhass_config_strings_per_inverter | from_json,
@@ -1536,7 +1587,7 @@ actions:
             'battery_stress_cost': emhass_config_battery_stress_cost,
             'battery_stress_segments': emhass_config_battery_stress_segments,
             'deferrable_load_max_cost': ([0] * (trigger_objs | length)),
-            'cost_forecast_per_deferrable_load': (["null"] * (trigger_objs | length)),
+            'cost_forecast_per_deferrable_load': ([none] * (trigger_objs | length)),
             'heat_topology': emhass_config_heat_topology,
             'ignore_pv_feedback_during_curtailment': emhass_config_ignore_pv_feedback_during_curtailment,
             'influxdb_database': emhass_config_influxdb_database,

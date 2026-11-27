@@ -32,7 +32,7 @@ This script audits `/homeassistant` and `/homeassistant/home-assistant_v2.db` (`
 - **Unused Custom Sensors**: Checks references for custom YAML/Modbus sensors across configs, dashboards, and `.storage/energy`.
 - **Database Bloat & EMHASS 60-Day Retention**:
   - Lists top state-generating entities in `home-assistant_v2.db`.
-  - Protects EMHASS ML Forecaster sensors (`sensor.scb_solar_power`, `sensor.emhass_config_home_power_no_var_loads`) which require `purge_keep_days >= 60`.
+  - Protects EMHASS ML Forecaster and Battery Identification sensors (`sensor.scb_sum_power_of_all_pv_dc_inputs`, `sensor.emhass_config_home_power_no_var_loads`, `sensor.scb_battery_power`, `sensor.scb_battery_soc`) which require `purge_keep_days >= 60`.
   - Flags high-volume `uncovered_bloat` entities not matched by `automation.ha_datenbank_purge` and verifies `"status": "in_sync"` with `examples/automation/ha_database_purge.yaml`.
 
 ---

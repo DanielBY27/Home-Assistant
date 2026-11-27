@@ -11,8 +11,10 @@ description: |
   BY sm.entity_id ORDER BY Anzahl_der_Eintraege DESC LIMIT 20;
   ```
   Used in EMHASS:
-  - `sensor.scb_solar_power`
+  - `sensor.scb_sum_power_of_all_pv_dc_inputs` (True PV power DC1 + DC2 without DC3 battery discharge)
   - `sensor.emhass_config_home_power_no_var_loads`
+  - `sensor.scb_battery_power`
+  - `sensor.scb_battery_soc`
 triggers:
   - trigger: time
     at: "23:00:00"
@@ -93,7 +95,9 @@ actions:
         - sensor.solcast_pv_forecast_*
         - sensor.scb_ac_*
         - sensor.scb_autarky_*
-        - sensor.scb_battery*
+        - sensor.scb_battery_charge_*
+        - sensor.scb_battery_discharge_*
+        - sensor.scb_battery_cycles
         - sensor.scb_dc1_*
         - sensor.scb_dc2_*
         - sensor.scb_energy_*
@@ -102,7 +106,7 @@ actions:
         - sensor.scb_inverter_*
         - sensor.scb_own_*
         - sensor.scb_pv_to_*
-        - sensor.scb_sum_power_*
+        - sensor.scb_solar_power
   - if:
       - condition: template
         value_template: >-

@@ -352,10 +352,12 @@ def main():
                         for glb in d.get("entity_globs", []):
                             purged_globs.add(glb)
 
-            # Protected EMHASS sensors (must keep >= 60 days for mlforecaster)
+            # Protected EMHASS sensors (must keep >= 60 days for mlforecaster and battery identification)
             protected_emhass_sensors = {
-                "sensor.scb_solar_power",
-                "sensor.emhass_config_home_power_no_var_loads"
+                "sensor.scb_sum_power_of_all_pv_dc_inputs",
+                "sensor.emhass_config_home_power_no_var_loads",
+                "sensor.scb_battery_power",
+                "sensor.scb_battery_soc",
             }
 
             for cnt, eid in top_rows:

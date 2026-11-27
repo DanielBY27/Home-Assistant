@@ -169,4 +169,129 @@ def test_emhass_basic_dst_horizon_and_lags(now_iso, expected_steps, expected_num
     assert forecast_payload["num_lags"] == expected_num_lags
 
 
+@pytest.mark.parametrize(
+    "set_use_battery, sensor_power_battery, sensor_battery_soc, trust_tier, expected_auto_enable, expected_trust_tier, expected_power_sensor, expected_soc_sensor",
+    [
+        # Case A: set_use_battery=True and both sensors configured -> auto-enabled
+        (
+            True,
+            "sensor.scb_battery_power",
+            "sensor.scb_battery_soc",
+            "observe",
+            True,
+            "observe",
+            "sensor.scb_battery_power",
+            "sensor.scb_battery_soc",
+        ),
+        # Case B: set_use_battery=False and both sensors configured -> disabled
+        (
+            False,
+            "sensor.scb_battery_power",
+            "sensor.scb_battery_soc",
+            "observe",
+            False,
+            "observe",
+            "sensor.scb_battery_power",
+            "sensor.scb_battery_soc",
+        ),
+        # Case C1: set_use_battery=True, power sensor empty -> disabled, falls back to default placeholder
+        (
+            True,
+            "",
+            "sensor.scb_battery_soc",
+            "observe",
+            False,
+            "observe",
+            "sensor.power_battery",
+            "sensor.scb_battery_soc",
+        ),
+        # Case C2: set_use_battery=True, both sensors None -> disabled, falls back to default placeholders
+        (
+            True,
+            None,
+            None,
+            "observe",
+            False,
+            "observe",
+            "sensor.power_battery",
+            "sensor.battery_state_of_charge",
+        ),
+        # Case D: trust_tier='suggest' -> preserved in save payload
+        (
+            True,
+            "sensor.scb_battery_power",
+            "sensor.scb_battery_soc",
+            "suggest",
+            True,
+            "suggest",
+            "sensor.scb_battery_power",
+            "sensor.scb_battery_soc",
+        ),
+    ],
+)
+def test_emhass_basic_battery_identification_auto_enable(
+    set_use_battery,
+    sensor_power_battery,
+    sensor_battery_soc,
+    trust_tier,
+    expected_auto_enable,
+    expected_trust_tier,
+    expected_power_sensor,
+    expected_soc_sensor,
+):
+    """
+    Verifies that set_use_battery_identification is automatically calculated (no input field)
+    based on set_use_battery and both battery sensors being non-empty, and that save payload
+    fields are properly populated.
+    """
+    mock_data = setup_basic_mock()
+    mock_data["inputs"]["emhass_config_set_use_battery"] = set_use_battery
+    mock_data["inputs"]["emhass_config_sensor_power_battery"] = sensor_power_battery
+    mock_data["inputs"]["emhass_config_sensor_battery_state_of_charge"] = sensor_battery_soc
+    mock_data["inputs"]["emhass_config_battery_identification_trust_tier"] = trust_tier
+
+    variables = load_blueprint_and_render_variables("blueprints/automation/emhass_basic.yaml", mock_data)
+    context_raw = variables["context"]
+    context_json = json.loads(context_raw) if isinstance(context_raw, str) else context_raw
+    save_payload = context_json["result"]["save"]
+
+    assert save_payload["set_use_battery_identification"] is expected_auto_enable
+    assert save_payload["battery_identification_trust_tier"] == expected_trust_tier
+    assert save_payload["battery_identification_model_max_age"] == 24
+    assert save_payload["sensor_power_battery"] == expected_power_sensor
+    assert save_payload["sensor_battery_state_of_charge"] == expected_soc_sensor
+    # Battery power sensor must NOT be added to sensor_replace_zero (charging power is negative!)
+    assert expected_power_sensor not in save_payload["sensor_replace_zero"]
+
+
+def test_emhass_basic_save_payload_parameters():
+    """
+    Verifies that the save payload includes var_model and the optimized instance parameters
+    (inverter_efficiency_dc_ac=0.95, inverter_efficiency_ac_dc=0.95, weight_battery_discharge=0.05,
+    set_use_adjusted_pv=False).
+    """
+    mock_data = setup_basic_mock()
+    variables = load_blueprint_and_render_variables("blueprints/automation/emhass_basic.yaml", mock_data)
+    context_raw = variables["context"]
+    context_json = json.loads(context_raw) if isinstance(context_raw, str) else context_raw
+    save_payload = context_json["result"]["save"]
+
+    assert save_payload["var_model"] == "sensor.emhass_config_home_power_no_var_loads"
+    assert save_payload["sensor_power_photovoltaics"] == "sensor.scb_sum_power_of_all_pv_dc_inputs"
+    assert save_payload["sensor_replace_zero"] == [
+        "sensor.scb_sum_power_of_all_pv_dc_inputs",
+        "sensor.emhass_config_home_power_no_var_loads",
+    ]
+    assert save_payload["sensor_linear_interp"] == [
+        "sensor.scb_sum_power_of_all_pv_dc_inputs",
+        "sensor.emhass_config_home_power_no_var_loads",
+    ]
+    assert save_payload["cost_forecast_per_deferrable_load"] == [None] * 5
+    assert float(save_payload["inverter_efficiency_dc_ac"]) == pytest.approx(0.95, 0.001)
+    assert float(save_payload["inverter_efficiency_ac_dc"]) == pytest.approx(0.95, 0.001)
+    assert float(save_payload["weight_battery_discharge"]) == pytest.approx(0.05, 0.001)
+    assert save_payload["set_use_adjusted_pv"] is False
+
+
+
 
