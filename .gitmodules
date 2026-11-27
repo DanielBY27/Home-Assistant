@@ -1,0 +1,6 @@
+[submodule ".agents/skills/ha-bubble-card"]
+	path = .agents/skills/ha-bubble-card
+	url = https://github.com/johnnyh1975/HA_Bubble_Skill.git
+[submodule ".agents/submodules/homeassistant-ai-skills"]
+	path = .agents/submodules/homeassistant-ai-skills
+	url = https://github.com/homeassistant-ai/skills.git

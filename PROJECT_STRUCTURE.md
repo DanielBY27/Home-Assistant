@@ -43,10 +43,16 @@ Home-Assistant/
 │       ├── README.md      # Documentation and usage guide
 │       └── data/          # Persistent knowledge graph storage (memory.json)
 │
+├── .agents/               # AI Agent skills and read-only skill submodules
+│   ├── skills.json        # Skill discovery path config for nested submodules
+│   ├── skills/            # Workspace skills (emhass-*, ha-*, publish-release, solcast-update, ha-bubble-card submodule)
+│   └── submodules/        # External skill repositories (homeassistant-ai-skills submodule)
+│
 ├── tools/                 # Operational and maintenance scripts
-│   ├── ha_system_health.py    # Health audit script
+│   ├── dashboard_cli.py       # Dashboard validation, diff, and transform CLI
+│   ├── ha_system_health.py    # Health & SQLite bloat audit script
 │   ├── run_google.ps1         # Runner for Google Workspace tools
-│   ├── run_system_health.ps1  # Health check runner
+│   ├── run_python.ps1         # Universal Python runner (local Docker or remote HA SSH)
 │   └── sync_solcast_from_ha.ps1 # Solcast forecast sync script
 │
 └── tests/                 # Local test infrastructure (python-based)
