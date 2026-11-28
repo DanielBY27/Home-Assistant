@@ -2165,8 +2165,8 @@ views:
                         - condition: screen
                           media_query: '(max-width: 600px)'
                         tap_action:
-                          action: url
-                          url_path: '#hdr-nav-home'
+                          action: navigate
+                          navigation_path: '#hdr-nav-home'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -2180,8 +2180,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-ccu-home'
+                          action: navigate
+                          navigation_path: '#hdr-ccu-home'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -2194,8 +2194,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-battery-home'
+                          action: navigate
+                          navigation_path: '#hdr-battery-home'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -2209,8 +2209,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -2224,8 +2223,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -2239,8 +2237,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -2283,6 +2280,13 @@ views:
                     }
 
                     /* 2. Menu button keeps the primary-colour look of the former header */
+                    /* Display-only chips: no click action, so no pointer cursor */
+                    .bubble-sub-button-group .hdr-paper,
+                    .bubble-sub-button-group .hdr-waste,
+                    .bubble-sub-button-group .hdr-price {
+                      cursor: default !important;
+                    }
+
                     .bubble-sub-button-group .hdr-menu {
                       background: rgba(3, 169, 244, 0.15) !important;
                       border: 1.5px solid var(--primary-color, #03a9f4) !important;
@@ -4730,8 +4734,8 @@ views:
                         - condition: screen
                           media_query: '(max-width: 600px)'
                         tap_action:
-                          action: url
-                          url_path: '#hdr-nav-wohnzimmer'
+                          action: navigate
+                          navigation_path: '#hdr-nav-wohnzimmer'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -4745,8 +4749,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-ccu-wohnzimmer'
+                          action: navigate
+                          navigation_path: '#hdr-ccu-wohnzimmer'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -4759,8 +4763,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-battery-wohnzimmer'
+                          action: navigate
+                          navigation_path: '#hdr-battery-wohnzimmer'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -4774,8 +4778,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -4789,8 +4792,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -4804,8 +4806,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -4848,6 +4849,13 @@ views:
                     }
 
                     /* 2. Menu button keeps the primary-colour look of the former header */
+                    /* Display-only chips: no click action, so no pointer cursor */
+                    .bubble-sub-button-group .hdr-paper,
+                    .bubble-sub-button-group .hdr-waste,
+                    .bubble-sub-button-group .hdr-price {
+                      cursor: default !important;
+                    }
+
                     .bubble-sub-button-group .hdr-menu {
                       background: rgba(3, 169, 244, 0.15) !important;
                       border: 1.5px solid var(--primary-color, #03a9f4) !important;
@@ -5554,8 +5562,8 @@ views:
                         - condition: screen
                           media_query: '(max-width: 600px)'
                         tap_action:
-                          action: url
-                          url_path: '#hdr-nav-kueche'
+                          action: navigate
+                          navigation_path: '#hdr-nav-kueche'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -5569,8 +5577,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-ccu-kueche'
+                          action: navigate
+                          navigation_path: '#hdr-ccu-kueche'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -5583,8 +5591,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-battery-kueche'
+                          action: navigate
+                          navigation_path: '#hdr-battery-kueche'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -5598,8 +5606,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -5613,8 +5620,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -5628,8 +5634,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -5672,6 +5677,13 @@ views:
                     }
 
                     /* 2. Menu button keeps the primary-colour look of the former header */
+                    /* Display-only chips: no click action, so no pointer cursor */
+                    .bubble-sub-button-group .hdr-paper,
+                    .bubble-sub-button-group .hdr-waste,
+                    .bubble-sub-button-group .hdr-price {
+                      cursor: default !important;
+                    }
+
                     .bubble-sub-button-group .hdr-menu {
                       background: rgba(3, 169, 244, 0.15) !important;
                       border: 1.5px solid var(--primary-color, #03a9f4) !important;
@@ -6352,8 +6364,8 @@ views:
                         - condition: screen
                           media_query: '(max-width: 600px)'
                         tap_action:
-                          action: url
-                          url_path: '#hdr-nav-parents'
+                          action: navigate
+                          navigation_path: '#hdr-nav-parents'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -6367,8 +6379,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-ccu-parents'
+                          action: navigate
+                          navigation_path: '#hdr-ccu-parents'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -6381,8 +6393,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-battery-parents'
+                          action: navigate
+                          navigation_path: '#hdr-battery-parents'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -6396,8 +6408,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -6411,8 +6422,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -6426,8 +6436,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -6470,6 +6479,13 @@ views:
                     }
 
                     /* 2. Menu button keeps the primary-colour look of the former header */
+                    /* Display-only chips: no click action, so no pointer cursor */
+                    .bubble-sub-button-group .hdr-paper,
+                    .bubble-sub-button-group .hdr-waste,
+                    .bubble-sub-button-group .hdr-price {
+                      cursor: default !important;
+                    }
+
                     .bubble-sub-button-group .hdr-menu {
                       background: rgba(3, 169, 244, 0.15) !important;
                       border: 1.5px solid var(--primary-color, #03a9f4) !important;
@@ -7123,8 +7139,8 @@ views:
                         - condition: screen
                           media_query: '(max-width: 600px)'
                         tap_action:
-                          action: url
-                          url_path: '#hdr-nav-stefan'
+                          action: navigate
+                          navigation_path: '#hdr-nav-stefan'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -7138,8 +7154,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-ccu-stefan'
+                          action: navigate
+                          navigation_path: '#hdr-ccu-stefan'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -7152,8 +7168,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-battery-stefan'
+                          action: navigate
+                          navigation_path: '#hdr-battery-stefan'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -7167,8 +7183,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -7182,8 +7197,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -7197,8 +7211,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -7241,6 +7254,13 @@ views:
                     }
 
                     /* 2. Menu button keeps the primary-colour look of the former header */
+                    /* Display-only chips: no click action, so no pointer cursor */
+                    .bubble-sub-button-group .hdr-paper,
+                    .bubble-sub-button-group .hdr-waste,
+                    .bubble-sub-button-group .hdr-price {
+                      cursor: default !important;
+                    }
+
                     .bubble-sub-button-group .hdr-menu {
                       background: rgba(3, 169, 244, 0.15) !important;
                       border: 1.5px solid var(--primary-color, #03a9f4) !important;
@@ -7894,8 +7914,8 @@ views:
                         - condition: screen
                           media_query: '(max-width: 600px)'
                         tap_action:
-                          action: url
-                          url_path: '#hdr-nav-simon'
+                          action: navigate
+                          navigation_path: '#hdr-nav-simon'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -7909,8 +7929,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-ccu-simon'
+                          action: navigate
+                          navigation_path: '#hdr-ccu-simon'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -7923,8 +7943,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-battery-simon'
+                          action: navigate
+                          navigation_path: '#hdr-battery-simon'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -7938,8 +7958,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -7953,8 +7972,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -7968,8 +7986,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -8012,6 +8029,13 @@ views:
                     }
 
                     /* 2. Menu button keeps the primary-colour look of the former header */
+                    /* Display-only chips: no click action, so no pointer cursor */
+                    .bubble-sub-button-group .hdr-paper,
+                    .bubble-sub-button-group .hdr-waste,
+                    .bubble-sub-button-group .hdr-price {
+                      cursor: default !important;
+                    }
+
                     .bubble-sub-button-group .hdr-menu {
                       background: rgba(3, 169, 244, 0.15) !important;
                       border: 1.5px solid var(--primary-color, #03a9f4) !important;
@@ -8672,8 +8696,8 @@ views:
                         - condition: screen
                           media_query: '(max-width: 600px)'
                         tap_action:
-                          action: url
-                          url_path: '#hdr-nav-lukas'
+                          action: navigate
+                          navigation_path: '#hdr-nav-lukas'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -8687,8 +8711,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-ccu-lukas'
+                          action: navigate
+                          navigation_path: '#hdr-ccu-lukas'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -8701,8 +8725,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-battery-lukas'
+                          action: navigate
+                          navigation_path: '#hdr-battery-lukas'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -8716,8 +8740,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -8731,8 +8754,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -8746,8 +8768,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -8790,6 +8811,13 @@ views:
                     }
 
                     /* 2. Menu button keeps the primary-colour look of the former header */
+                    /* Display-only chips: no click action, so no pointer cursor */
+                    .bubble-sub-button-group .hdr-paper,
+                    .bubble-sub-button-group .hdr-waste,
+                    .bubble-sub-button-group .hdr-price {
+                      cursor: default !important;
+                    }
+
                     .bubble-sub-button-group .hdr-menu {
                       background: rgba(3, 169, 244, 0.15) !important;
                       border: 1.5px solid var(--primary-color, #03a9f4) !important;
@@ -9463,8 +9491,8 @@ views:
                         - condition: screen
                           media_query: '(max-width: 600px)'
                         tap_action:
-                          action: url
-                          url_path: '#hdr-nav-buero'
+                          action: navigate
+                          navigation_path: '#hdr-nav-buero'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -9478,8 +9506,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-ccu-buero'
+                          action: navigate
+                          navigation_path: '#hdr-ccu-buero'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -9492,8 +9520,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-battery-buero'
+                          action: navigate
+                          navigation_path: '#hdr-battery-buero'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -9507,8 +9535,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -9522,8 +9549,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -9537,8 +9563,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -9581,6 +9606,13 @@ views:
                     }
 
                     /* 2. Menu button keeps the primary-colour look of the former header */
+                    /* Display-only chips: no click action, so no pointer cursor */
+                    .bubble-sub-button-group .hdr-paper,
+                    .bubble-sub-button-group .hdr-waste,
+                    .bubble-sub-button-group .hdr-price {
+                      cursor: default !important;
+                    }
+
                     .bubble-sub-button-group .hdr-menu {
                       background: rgba(3, 169, 244, 0.15) !important;
                       border: 1.5px solid var(--primary-color, #03a9f4) !important;
@@ -10242,8 +10274,8 @@ views:
                         - condition: screen
                           media_query: '(max-width: 600px)'
                         tap_action:
-                          action: url
-                          url_path: '#hdr-nav-garage'
+                          action: navigate
+                          navigation_path: '#hdr-nav-garage'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -10257,8 +10289,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-ccu-garage'
+                          action: navigate
+                          navigation_path: '#hdr-ccu-garage'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -10271,8 +10303,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-battery-garage'
+                          action: navigate
+                          navigation_path: '#hdr-battery-garage'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -10286,8 +10318,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -10301,8 +10332,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -10316,8 +10346,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -10360,6 +10389,13 @@ views:
                     }
 
                     /* 2. Menu button keeps the primary-colour look of the former header */
+                    /* Display-only chips: no click action, so no pointer cursor */
+                    .bubble-sub-button-group .hdr-paper,
+                    .bubble-sub-button-group .hdr-waste,
+                    .bubble-sub-button-group .hdr-price {
+                      cursor: default !important;
+                    }
+
                     .bubble-sub-button-group .hdr-menu {
                       background: rgba(3, 169, 244, 0.15) !important;
                       border: 1.5px solid var(--primary-color, #03a9f4) !important;
@@ -11018,8 +11054,8 @@ views:
                         - condition: screen
                           media_query: '(max-width: 600px)'
                         tap_action:
-                          action: url
-                          url_path: '#hdr-nav-energie'
+                          action: navigate
+                          navigation_path: '#hdr-nav-energie'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -11033,8 +11069,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-ccu-energie'
+                          action: navigate
+                          navigation_path: '#hdr-ccu-energie'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -11047,8 +11083,8 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#hdr-battery-energie'
+                          action: navigate
+                          navigation_path: '#hdr-battery-energie'
                         hold_action:
                           action: none
                         double_tap_action:
@@ -11062,8 +11098,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -11077,8 +11112,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -11092,8 +11126,7 @@ views:
                         fill_width: false
                         scrolling_effect: false
                         tap_action:
-                          action: url
-                          url_path: '#'
+                          action: none
                         hold_action:
                           action: none
                         double_tap_action:
@@ -11136,6 +11169,13 @@ views:
                     }
 
                     /* 2. Menu button keeps the primary-colour look of the former header */
+                    /* Display-only chips: no click action, so no pointer cursor */
+                    .bubble-sub-button-group .hdr-paper,
+                    .bubble-sub-button-group .hdr-waste,
+                    .bubble-sub-button-group .hdr-price {
+                      cursor: default !important;
+                    }
+
                     .bubble-sub-button-group .hdr-menu {
                       background: rgba(3, 169, 244, 0.15) !important;
                       border: 1.5px solid var(--primary-color, #03a9f4) !important;
