@@ -1,5 +1,5 @@
 blueprint:
-  name: EMHASS Modbus writer (v202611-1)
+  name: EMHASS Modbus writer (v202611-2)
   description: |
     This blueprint allows you to write to a Modbus register based on configurable start and stop conditions.
     However, this requires an entry in the Home Assistant `configuration.yaml` file.
@@ -152,7 +152,7 @@ blueprint:
 # ----------------------------
 
 variables:
-  blueprint_version: v202611-1
+  blueprint_version: v202611-2
   tmp_input_status: !input input_status
   tmp_energy_price_tier_sensor: !input energy_price_tier_sensor
   tmp_allowed_charge_price_tiers: !input allowed_charge_price_tiers

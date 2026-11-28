@@ -381,7 +381,7 @@ blueprint:
 # --------------------------------
 
 variables:
-  blueprint_version: v202611
+  blueprint_version: v202611-2
   automation_logger_name: "homeassistant.components.automation.{{ this.entity_id.split('.')[1] | default('emhass_kostal_min_soc_controller') }}"
   input_automation_logger_level: !input automation_logger_level
   input_automation_trace_count: !input automation_trace_count

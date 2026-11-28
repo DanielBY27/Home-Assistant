@@ -395,7 +395,7 @@ button_card_templates:
   version_footer:
     show_icon: false
     show_name: true
-    name: v202611
+    name: v202611-1
     styles:
       card:
       - display: block

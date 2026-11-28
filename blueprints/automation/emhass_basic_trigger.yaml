@@ -1,5 +1,5 @@
 blueprint:
-  name: EMHASS Deferrable Load Controller (v202611)
+  name: EMHASS Deferrable Load Controller (v202611-1)
   description: |
     This blueprint manages the complete lifecycle of a **single deferrable load** for EMHASS.
     It acts as the interface between your physical device (e.g., a switch or go-eCharger) and the main `EMHASS Basic Automation`.
@@ -538,7 +538,7 @@ blueprint:
 # ----------------------------
 
 variables:
-  blueprint_version: v202611
+  blueprint_version: v202611-1
   automation_logger_name: homeassistant.components.automation.{{ this.entity_id.split('.')[1] }}
   input_automation_logger_level: !input automation_logger_level
   input_automation_trace_count: !input automation_trace_count
