@@ -161,6 +161,11 @@ variables:
   tmp_modbus_config_slave: !input modbus_config_slave
   tmp_modbus_config_value: !input modbus_config_value
   tmp_modbus_config_wait: !input modbus_config_wait
+  tmp_start_active: !input start_condition
+  tmp_price_allowed: >-
+    {{ tmp_energy_price_tier_sensor is not defined or not tmp_energy_price_tier_sensor or states(tmp_energy_price_tier_sensor) in (tmp_allowed_charge_price_tiers | default(['LOW_COST', 'MODERATE'], true)) }}
+  tmp_orphaned_running: >-
+    {{ tmp_input_status is defined and tmp_input_status != none and tmp_input_status != '' and is_state(tmp_input_status, 'running') }}
 
 # ---------------------------
 # --- Modbus Trigger Triggers
@@ -170,6 +175,8 @@ triggers:
 
   - trigger: template
     value_template: !input start_condition
+  - trigger: state
+    entity_id: !input input_status
   - trigger: state
     entity_id: !input energy_price_tier_sensor
   - trigger: time_pattern
@@ -183,14 +190,10 @@ triggers:
 
 conditions:
 
-  # 1. Price tier check: Must match configured allowed tiers (e.g. LOW_COST or MODERATE)
+  # Allow execution if either active charging should run (price allowed + start_condition) OR an orphaned 'running' status needs cleanup after a reload/restart
   - condition: template
     value_template: >-
-      {{ tmp_energy_price_tier_sensor is not defined or not tmp_energy_price_tier_sensor or states(tmp_energy_price_tier_sensor) in (tmp_allowed_charge_price_tiers | default(['LOW_COST', 'MODERATE'], true)) }}
-
-  # 2. Start condition template
-  - condition: template
-    value_template: !input start_condition
+      {{ ((tmp_price_allowed | bool(false)) and (tmp_start_active | bool(false))) or (tmp_orphaned_running | bool(false)) }}
 
 # --------------------------
 # --- Modbus Trigger Actions
@@ -198,46 +201,53 @@ conditions:
 
 actions:
 
-  # 1. Update optional status helper to running
+  # 1. Execute charging loop only when price tier is allowed and start_condition holds
   - if:
       - condition: template
-        value_template: "{{ tmp_input_status is defined and tmp_input_status != none and tmp_input_status != '' }}"
+        value_template: "{{ (tmp_price_allowed | bool(false)) and (tmp_start_active | bool(false)) }}"
     then:
-      - action: input_select.select_option
-        target:
-          entity_id: !input input_status
-        data:
-          option: running
+      # 1a. Update optional status helper to running (unless user explicitly set 'force')
+      - if:
+          - condition: template
+            value_template: >-
+              {{ tmp_input_status is defined and tmp_input_status != none and tmp_input_status != '' and not is_state(tmp_input_status, 'force') and not is_state(tmp_input_status, 'running') }}
+        then:
+          - action: input_select.select_option
+            target:
+              entity_id: !input input_status
+            data:
+              option: running
 
-  # 2. While loop: Continue writing Modbus until stop condition is met OR price tier changes out of allowed range
-  - repeat:
-      while:
-        # Continue only if stop_condition is FALSE and price tier is still ALLOWED
-        - condition: not
-          conditions:
+      # 1b. While loop: Continue writing Modbus until stop condition is met OR price tier changes out of allowed range
+      - repeat:
+          while:
+            # Continue only if stop_condition is FALSE and price tier is still ALLOWED
+            - condition: not
+              conditions:
+                - condition: template
+                  value_template: !input stop_condition
             - condition: template
-              value_template: !input stop_condition
-        - condition: template
-          value_template: >-
-            {{ tmp_energy_price_tier_sensor is not defined or not tmp_energy_price_tier_sensor or states(tmp_energy_price_tier_sensor) in (tmp_allowed_charge_price_tiers | default(['LOW_COST', 'MODERATE'], true)) }}
-      sequence:
-        - action: modbus.write_register
-          metadata: {}
-          data:
-            hub: "{{ tmp_modbus_config_hub | string }}"
-            address: "{{ tmp_modbus_config_address | int(0) }}"
-            slave: "{{ tmp_modbus_config_slave | int(1) }}"
-            value: "{{ tmp_modbus_config_value | from_json }}"
-        - delay:
-            hours: 0
-            minutes: 0
-            seconds: "{{ tmp_modbus_config_wait | int(25) }}"
-            milliseconds: 0
+              value_template: >-
+                {{ tmp_energy_price_tier_sensor is not defined or not tmp_energy_price_tier_sensor or states(tmp_energy_price_tier_sensor) in (tmp_allowed_charge_price_tiers | default(['LOW_COST', 'MODERATE'], true)) }}
+          sequence:
+            - action: modbus.write_register
+              metadata: {}
+              data:
+                hub: "{{ tmp_modbus_config_hub | string }}"
+                address: "{{ tmp_modbus_config_address | int(0) }}"
+                slave: "{{ tmp_modbus_config_slave | int(1) }}"
+                value: "{{ tmp_modbus_config_value | from_json }}"
+            - delay:
+                hours: 0
+                minutes: 0
+                seconds: "{{ tmp_modbus_config_wait | int(25) }}"
+                milliseconds: 0
 
-  # 3. Update optional status helper to done
+  # 2. Update optional status helper to done upon completion or orphaned 'running' cleanup
   - if:
       - condition: template
-        value_template: "{{ tmp_input_status is defined and tmp_input_status != none and tmp_input_status != '' }}"
+        value_template: >-
+          {{ tmp_input_status is defined and tmp_input_status != none and tmp_input_status != '' and not is_state(tmp_input_status, 'done') }}
     then:
       - action: input_select.select_option
         target:
@@ -248,6 +258,9 @@ actions:
 # ---------------
 # --- Modbus Mode
 # ---------------
+
+trace:
+  stored_traces: 20
 
 mode: single
 max_exceeded: silent

@@ -179,5 +179,9 @@ Dynamically controls `number.scb_battery_min_soc` and coordinates with EMHASS fo
 ### EMHASS PV Battery Status Controller (`examples/automation/emhass_pv_battery_status_controller.yaml`) / Modbus Writer (`examples/blueprints/emhass_modbuss_writer_pv_battery.yaml`)
 - Interprets EMHASS `sensor.p_batt_forecast` to manage home battery charging and discharging.
 - **Strict Grid Charging Safety Condition:**
-  Grid charging via Kostal Modbus register 1034 triggers when EMHASS plans active battery charging from grid (`p_batt < -500 and p_grid > p_load + 500`) OR during opportunity charging when real PV underperforms forecast during cheap tariff windows before an expensive peak.
-  Strict interlocking guarantees no grid charge occurs in summer/solar abundance (`has_solar_abundance`) or when the battery reaches the 85% safety ceiling.
+  Grid charging via Kostal Modbus register 1034 triggers when EMHASS plans active battery charging from grid (`p_batt < -500 and p_grid > p_load + 500`) OR during opportunity charging when real PV underperforms forecast during cheap tariff windows before an expensive peak, OR when the user explicitly selects `force` in `input_select.pv_battery_emhass_status` (charging up to the 85% ceiling during allowed price tiers).
+  Strict interlocking guarantees no automatic grid charge occurs in summer/solar abundance (`has_solar_abundance`) or when the battery reaches the 85% safety ceiling.
+- **Self-Healing Reload Recovery (`emhass_modbus_writer.yaml`)**:
+  - `start_condition` accepts `['done', 'wait', 'running', 'force', 'unknown', 'unavailable']` (relying on `mode: single` to prevent duplicate loops) so an automation reload or Home Assistant restart while `input_select.pv_battery_emhass_status` is `running` never deadlocks subsequent runs.
+  - If `input_status` is orphaned in `running` after a reload/restart and `start_condition` or `allowed_charge_price_tiers` no longer holds, the blueprint automatically resets `input_status` to `done`.
+  - Retains 20 execution traces (`trace: stored_traces: 20`) so the 5-minute polling trigger does not evict diagnostic traces within 25 minutes.

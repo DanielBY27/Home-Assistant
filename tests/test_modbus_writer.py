@@ -55,3 +55,110 @@ def test_modbus_writer_stop_condition_on_tibber_price_spike():
     assert rendered_expensive == 'true', f"Expected true when price tier is HIGH_COST, got {rendered_expensive}"
 
 
+def test_modbus_writer_resume_when_orphaned_running():
+    """Verify start_condition evaluates to True when status is orphaned 'running' after an automation reload."""
+    with open('examples/blueprints/emhass_modbuss_writer_pv_battery.yaml', 'r') as f:
+        config = yaml.safe_load(f)
+
+    start_template_str = config['use_blueprint']['input']['start_condition']
+
+    # Reproduce today's 12:50 / 12:58 reload scenario:
+    # Opportunity grid charging conditions are met, and input_select.pv_battery_emhass_status is stuck at 'running'
+    mock_orphaned_running = {
+        "now": "2026-11-28T13:00:00+01:00",
+        "states": {
+            'input_select.pv_battery_emhass_status': {'state': 'running', 'attributes': {}},
+            'sensor.scb_battery_soc': {'state': '32.0', 'attributes': {}},
+            'sensor.soc_batt_forecast': {
+                'state': '65.65',
+                'attributes': {
+                    'battery_scheduled_soc': [{'soc_batt_forecast': '71.44'}]
+                }
+            },
+            'sensor.p_batt_forecast': {'state': '-1745.15', 'attributes': {}},
+            'sensor.p_grid_forecast': {'state': '0.0', 'attributes': {}},
+            'sensor.p_load_forecast': {'state': '464.75', 'attributes': {}},
+            'sensor.p_pv_forecast': {'state': '3287.0', 'attributes': {}},
+            'sensor.scb_dc1_power': {'state': '300.0', 'attributes': {}},
+            'sensor.scb_dc2_power': {'state': '365.0', 'attributes': {}},
+            'sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute': {'state': '1.81', 'attributes': {}},
+            'sensor.energy_price_tier': {'state': 'MODERATE', 'attributes': {}}
+        }
+    }
+
+    env = HomeAssistantMockEnv(mock_orphaned_running)
+    rendered = env.env.from_string(start_template_str).render().strip().lower()
+    assert rendered == 'true', f"Expected start_condition to self-heal and return true when status is 'running', got {rendered}"
+
+
+def test_modbus_writer_force_mode_start_and_stop():
+    """Verify start_condition and stop_condition support 'force' status from the dashboard."""
+    with open('examples/blueprints/emhass_modbuss_writer_pv_battery.yaml', 'r') as f:
+        config = yaml.safe_load(f)
+
+    start_template_str = config['use_blueprint']['input']['start_condition']
+    stop_template_str = config['use_blueprint']['input']['stop_condition']
+
+    # 1. Force mode selected on dashboard with SoC < 85% (even without EMHASS grid plan or PV deficit)
+    mock_force_active = {
+        "now": "2026-11-28T13:00:00+01:00",
+        "states": {
+            'input_select.pv_battery_emhass_status': {'state': 'force', 'attributes': {}},
+            'sensor.scb_battery_soc': {'state': '50.0', 'attributes': {}},
+            'sensor.soc_batt_forecast': {'state': '40.0', 'attributes': {}},
+            'sensor.p_batt_forecast': {'state': '200.0', 'attributes': {}},
+            'sensor.p_grid_forecast': {'state': '0.0', 'attributes': {}},
+            'sensor.p_load_forecast': {'state': '400.0', 'attributes': {}},
+            'sensor.p_pv_forecast': {'state': '0.0', 'attributes': {}},
+            'sensor.scb_dc1_power': {'state': '0.0', 'attributes': {}},
+            'sensor.scb_dc2_power': {'state': '0.0', 'attributes': {}},
+            'sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute': {'state': '15.0', 'attributes': {}},
+            'sensor.energy_price_tier': {'state': 'MODERATE', 'attributes': {}}
+        }
+    }
+
+    env_force = HomeAssistantMockEnv(mock_force_active)
+    assert env_force.env.from_string(start_template_str).render().strip().lower() == 'true'
+    assert env_force.env.from_string(stop_template_str).render().strip().lower() == 'false'
+
+    # 2. Force mode reaches 85% ceiling -> stop_condition must be True and start_condition False
+    mock_force_ceiling = {
+        **mock_force_active,
+        "states": {
+            **mock_force_active["states"],
+            'sensor.scb_battery_soc': {'state': '85.0', 'attributes': {}}
+        }
+    }
+    env_ceiling = HomeAssistantMockEnv(mock_force_ceiling)
+    assert env_ceiling.env.from_string(start_template_str).render().strip().lower() == 'false'
+    assert env_ceiling.env.from_string(stop_template_str).render().strip().lower() == 'true'
+
+
+def test_modbus_writer_blueprint_cleanup_orphaned_running():
+    """Verify blueprint conditions pass when start_condition is false but status is orphaned 'running' so actions can reset it to 'done'."""
+    from ha_mock import load_blueprint_and_render_variables, load_example_inputs
+
+    example_inputs = load_example_inputs('examples/blueprints/emhass_modbuss_writer_pv_battery.yaml')
+    mock_cleanup = {
+        "now": "2026-11-28T16:00:00+01:00",
+        "inputs": example_inputs,
+        "states": {
+            'input_select.pv_battery_emhass_status': {'state': 'running', 'attributes': {}},
+            'sensor.scb_battery_soc': {'state': '75.0', 'attributes': {}},
+            'sensor.soc_batt_forecast': {'state': '70.0', 'attributes': {}},
+            'sensor.p_batt_forecast': {'state': '400.0', 'attributes': {}},
+            'sensor.p_grid_forecast': {'state': '0.0', 'attributes': {}},
+            'sensor.p_load_forecast': {'state': '400.0', 'attributes': {}},
+            'sensor.p_pv_forecast': {'state': '0.0', 'attributes': {}},
+            'sensor.scb_dc1_power': {'state': '0.0', 'attributes': {}},
+            'sensor.scb_dc2_power': {'state': '0.0', 'attributes': {}},
+            'sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute': {'state': '0.0', 'attributes': {}},
+            'sensor.energy_price_tier': {'state': 'HIGH_COST', 'attributes': {}}
+        }
+    }
+
+    res = load_blueprint_and_render_variables('blueprints/automation/emhass_modbus_writer.yaml', mock_cleanup)
+    assert not res.get("actions_blocked_by_condition", False), "Blueprint should allow execution to clean up orphaned 'running' status to 'done'"
+
+
+

@@ -13,7 +13,9 @@ use_blueprint:
       {% set p_load_fc = states('sensor.p_load_forecast') | float(0.0) %}
       {% set current_soc = states('sensor.scb_battery_soc') | float(0.0) %}
       {% set target_soc = states('sensor.soc_batt_forecast') | float(0.0) %}
-      {% set status_ok = (states('input_select.pv_battery_emhass_status') in ['done', 'wait', 'unknown', 'unavailable'] or not states('input_select.pv_battery_emhass_status')) %}
+      {% set status_val = states('input_select.pv_battery_emhass_status') %}
+      {% set status_ok = (status_val in ['done', 'wait', 'running', 'force', 'unknown', 'unavailable'] or not status_val) %}
+      {% set is_force = (status_val == 'force' and current_soc < 85) %}
       {% set emhass_grid_plan = (p_batt_fc < -500 and p_grid_fc > (p_load_fc + 500) and current_soc < target_soc) %}
       {% set is_cheap_tariff = states('sensor.energy_price_tier') in ['LOW_COST', 'MODERATE'] %}
       {% set real_pv = (states('sensor.scb_dc1_power') | float(0.0)) + (states('sensor.scb_dc2_power') | float(0.0)) %}
@@ -31,17 +33,19 @@ use_blueprint:
         (target_soc - current_soc) >= 10 and
         (pv_deficit >= 500 or p_batt_fc < -500)
       ) %}
-      {{ status_ok and (emhass_grid_plan or opportunity_grid_charge) }}
+      {{ status_ok and (is_force or emhass_grid_plan or opportunity_grid_charge) }}
     stop_condition: >-
       {% set current_soc = states('sensor.scb_battery_soc') | float(0.0) %}
       {% set target_soc = states('sensor.soc_batt_forecast') | float(0.0) %}
+      {% set status_val = states('input_select.pv_battery_emhass_status') %}
+      {% set is_force = (status_val == 'force') %}
       {% set p_batt_fc = states('sensor.p_batt_forecast') | float(0.0) %}
       {% set p_grid_fc = states('sensor.p_grid_forecast') | float(0.0) %}
       {% set p_load_fc = states('sensor.p_load_forecast') | float(0.0) %}
       {% set emhass_grid_stop = (p_batt_fc >= -100 or p_grid_fc <= p_load_fc) %}
       {% set is_cheap_tariff = states('sensor.energy_price_tier') in ['LOW_COST', 'MODERATE'] %}
       {% set opportunity_stop = (not is_cheap_tariff) %}
-      {{ current_soc >= target_soc or current_soc >= 85 or (emhass_grid_stop and opportunity_stop) }}
+      {{ current_soc >= 85 or (not is_force and (current_soc >= target_soc or (emhass_grid_stop and opportunity_stop))) }}
     input_status: input_select.pv_battery_emhass_status
     modbus_config_hub: PLENTICORE10
     modbus_config_address: 1034
