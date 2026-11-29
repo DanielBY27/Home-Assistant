@@ -16,6 +16,11 @@ This module contains Home Assistant Lovelace dashboard configurations designed f
 ### Modular Card Architecture
 `kiosk.yaml` uses Home Assistant community cards (such as `custom:decluttering-card` and `custom:button-card`) to standardize visual design across room views (Living room, Kitchen, Bedrooms, Office, Garage, Energy).
 
+### Energy Flow Card (Home view)
+The energy overview uses the HACS card `custom:power-flux-card` (Lovelace resource required; replaces the former `energy_flow_section` / `energy_node_card` button-card templates).
+- **Tap actions** navigate to the existing bubble-card pop-ups (defined once in view `home`): Solar `#energy-solar`, Grid `#energy-grid`, Battery `#energy-battery`, House `#energy-grid`, Wallbox `#appliance-wallbox`, Hot water `#appliance-boiler`, Dishwasher `#appliance-dishwasher`, Dryer `#appliance-dryer`, Washing machine `#appliance-washing-machine`.
+- **Consumer status ring** (via `card_mod` -> `--consumer-N-color` / `--icon-consumer-N-color`, driven by the `input_select.*_emhass_status` helpers): `done` grey ring + faded icon, `running`/`surplus` green `#4caf50`, `wait` yellow `#ffc107`, `force`/`force-*` purple `#a855f7`.
+
 ### Centralized Version Footer
 All dashboard views share a standardized version footer card referencing the decluttering template:
 - **Location**: `dashboards/kiosk.yaml` under `decluttering_templates` -> `version_footer` -> `name` (around line 1183).

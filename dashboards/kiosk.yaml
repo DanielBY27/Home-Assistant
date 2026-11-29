@@ -567,182 +567,6 @@ button_card_templates:
     tap_action:
       action: navigate
       navigation_path: '#weather-forecast'
-  energy_node_card:
-    template: nav_base
-    show_name: true
-    show_label: true
-    styles:
-      card:
-      - width: 96px
-      - height: 96px
-      - border-radius: 50%
-      - padding: 4px
-      - z-index: 2
-      - cursor: pointer
-      - background: |
-          [[[
-            const nType = (variables && variables.node_type) || 'appliance';
-            const pwrEntity = variables && variables.power_sensor ? states[variables.power_sensor] : null;
-            const pwr = pwrEntity ? (parseFloat(pwrEntity.state) || 0) : 0;
-            const s = entity ? entity.state : 'done';
-            if (nType === 'pv') {
-              return pwr > 15
-                ? 'radial-gradient(circle, rgba(76, 175, 80, 0.24) 0%, var(--card-background-color) 85%)'
-                : 'var(--card-background-color)';
-            }
-            if (nType === 'grid') {
-              return pwr > 15
-                ? 'radial-gradient(circle, rgba(244, 67, 54, 0.22) 0%, var(--card-background-color) 85%)'
-                : 'var(--card-background-color)';
-            }
-            if (s === 'running' || s.startsWith('force') || s === 'surplus') {
-              return 'radial-gradient(circle, rgba(76, 175, 80, 0.24) 0%, var(--card-background-color) 85%)';
-            }
-            if (s === 'wait') {
-              return 'radial-gradient(circle, rgba(255, 193, 7, 0.22) 0%, var(--card-background-color) 85%)';
-            }
-            return 'var(--card-background-color)';
-          ]]]
-      - border: |
-          [[[
-            const nType = (variables && variables.node_type) || 'appliance';
-            const pwrEntity = variables && variables.power_sensor ? states[variables.power_sensor] : null;
-            const pwr = pwrEntity ? (parseFloat(pwrEntity.state) || 0) : 0;
-            const s = entity ? entity.state : 'done';
-            if (nType === 'pv') {
-              return pwr > 15 ? '2px solid #4caf50' : '1.5px solid var(--divider-color, rgba(128,128,128,0.28))';
-            }
-            if (nType === 'grid') {
-              return pwr > 15 ? '2px solid #f44336' : '1.5px solid var(--divider-color, rgba(128,128,128,0.28))';
-            }
-            if (s.startsWith('force')) return '2px solid #03a9f4';
-            if (s === 'running' || s === 'surplus') return '2px solid #4caf50';
-            if (s === 'wait') return '2px solid #ffc107';
-            return '1.5px solid var(--divider-color, rgba(128,128,128,0.28))';
-          ]]]
-      - box-shadow: |
-          [[[
-            const nType = (variables && variables.node_type) || 'appliance';
-            const pwrEntity = variables && variables.power_sensor ? states[variables.power_sensor] : null;
-            const pwr = pwrEntity ? (parseFloat(pwrEntity.state) || 0) : 0;
-            const s = entity ? entity.state : 'done';
-            if ((nType === 'pv' && pwr > 50) || s === 'running' || s === 'surplus') {
-              return '0 0 14px rgba(76, 175, 80, 0.35)';
-            }
-            if (s.startsWith('force')) {
-              return '0 0 14px rgba(3, 169, 244, 0.35)';
-            }
-            if (nType === 'grid' && pwr > 500) {
-              return '0 0 14px rgba(244, 67, 54, 0.3)';
-            }
-            return '0 4px 10px rgba(0, 0, 0, 0.12)';
-          ]]]
-      grid:
-      - grid-template-areas: '"i" "n" "l"'
-      - grid-template-rows: 1fr auto auto
-      icon:
-      - width: 26px
-      - color: |
-          [[[
-            const nType = (variables && variables.node_type) || 'appliance';
-            const pwrEntity = variables && variables.power_sensor ? states[variables.power_sensor] : null;
-            const pwr = pwrEntity ? (parseFloat(pwrEntity.state) || 0) : 0;
-            const s = entity ? entity.state : 'done';
-            if (nType === 'pv') return pwr > 15 ? '#4caf50' : 'var(--secondary-text-color)';
-            if (nType === 'grid') return pwr > 15 ? '#f44336' : 'var(--secondary-text-color)';
-            if (s.startsWith('force')) return '#03a9f4';
-            if (s === 'running' || s === 'surplus') return '#4caf50';
-            if (s === 'wait') return '#ffc107';
-            return 'var(--secondary-text-color)';
-          ]]]
-      - animation: |
-          [[[
-            const nType = (variables && variables.node_type) || 'appliance';
-            const pwrEntity = variables && variables.power_sensor ? states[variables.power_sensor] : null;
-            const pwr = pwrEntity ? (parseFloat(pwrEntity.state) || 0) : 0;
-            const s = entity ? entity.state : 'done';
-            if (nType === 'appliance' && (s === 'running' || s.startsWith('force')) && pwr > 10) {
-              return 'nodePulse 1.8s infinite ease-in-out';
-            }
-            if (nType === 'pv' && pwr > 100) {
-              return 'nodePulse 2.4s infinite ease-in-out';
-            }
-            return 'none';
-          ]]]
-      name:
-      - font-size: 10px
-      - font-weight: 700
-      - color: var(--primary-text-color)
-      - margin-top: 1px
-      label:
-      - font-size: 9px
-      - font-weight: 600
-      - color: |
-          [[[
-            const s = entity ? entity.state : '';
-            if (s === 'wait') return '#ffc107';
-            if (s === 'running' || s === 'surplus') return '#4caf50';
-            if (s.startsWith('force')) return '#03a9f4';
-            return 'var(--secondary-text-color)';
-          ]]]
-    label: |
-      [[[
-        const nType = (variables && variables.node_type) || 'appliance';
-        const pwrEntity = variables && variables.power_sensor ? states[variables.power_sensor] : null;
-        const pwr = pwrEntity ? Math.round(parseFloat(pwrEntity.state) || 0) : 0;
-        if (nType === 'pv') return pwr > 0 ? `+${pwr} W` : '0 W';
-        if (nType === 'grid') return pwr > 0 ? `-${pwr} W` : '0 W';
-        const s = entity ? entity.state : 'done';
-        const statusMap = (nType === 'wallbox')
-          ? {
-              'done': 'Stop / Fertig',
-              'wait': 'EMHASS Warten',
-              'running': 'EMHASS Läuft',
-              'surplus': 'PV-Überschuss',
-              'force': 'Force',
-              'force-6': 'Force 6A',
-              'force-10': 'Force 10A',
-              'force-12': 'Force 12A',
-              'force-14': 'Force 14A',
-              'force-16': 'Force 16A'
-            }
-          : {
-              'done': 'Fertig',
-              'wait': 'Wartet',
-              'running': 'Läuft',
-              'surplus': 'PV-Überschuss',
-              'force': 'Force',
-              'force-6': 'Force 6A',
-              'force-10': 'Force 10A',
-              'force-12': 'Force 12A',
-              'force-14': 'Force 14A',
-              'force-16': 'Force 16A'
-            };
-        return statusMap[s] || s;
-      ]]]
-    extra_styles: |
-      @keyframes nodePulse {
-        0%, 100% { transform: scale(1); }
-        50% { transform: scale(1.14); }
-      }
-      @media (max-width: 480px) {
-        #card {
-          width: 72px !important;
-          height: 72px !important;
-        }
-        #icon {
-          width: 22px !important;
-        }
-        #name {
-          font-size: 9px !important;
-        }
-        #label {
-          font-size: 8px !important;
-        }
-      }
-    tap_action:
-      action: navigate
-      navigation_path: '[[[ return variables && variables.popup_hash ? variables.popup_hash : "#"; ]]]'
   kiosk_page_layout:
     show_icon: false
     show_name: false
@@ -1182,464 +1006,6 @@ button_card_templates:
           variables:
             active: '[[[ return variables.active_room == "energie" ]]]'
             path: energie
-  energy_flow_section:
-    triggers_update:
-    - sensor.waschmaschine_leistung_2
-    - sensor.geschirrspuler_leistung
-    - sensor.tz3000_2putqrmw_ts011f_leistung
-    - sensor.heisswasser_pv_leistung
-    - sensor.scb_dc1_power
-    - sensor.scb_dc2_power
-    - sensor.scb_sum_power_of_all_pv_dc_inputs
-    - sensor.scb_home_power_from_grid
-    - sensor.emhass_config_home_power_no_var_loads
-    - sensor.scb_battery_power
-    - sensor.scb_battery_soc
-    - sensor.goe_297534_nrg_11
-    show_icon: false
-    show_name: false
-    styles:
-      card:
-      - display: block
-      - background: var(--card-background-color)
-      - border-radius: 22px
-      - border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16))
-      - padding: 26px 28px
-      - margin: 0 0 12px 0
-      - width: 100%
-      - box-sizing: border-box
-      - box-shadow: var(--ha-card-box-shadow, none)
-      - position: relative
-      - overflow: hidden
-      grid:
-      - display: grid
-      - position: relative
-      - grid-template-areas: |
-          "wash dish dryer"
-          "water pv_center pv_node"
-          "power_grid car autarky_node"
-      - grid-template-columns: repeat(3, minmax(0, 1fr))
-      - grid-template-rows: repeat(3, minmax(126px, 1fr))
-      - width: 100%
-      - gap: 28px 18px
-      - align-items: center
-      - justify-items: center
-    extra_styles: |
-      :host {
-        display: block !important;
-        width: 100% !important;
-        min-width: 100% !important;
-        box-sizing: border-box !important;
-      }
-      ha-card, #card {
-        display: block !important;
-        width: 100% !important;
-        min-width: 100% !important;
-        margin: 0 0 12px 0 !important;
-        border-radius: 22px !important;
-        box-sizing: border-box !important;
-      }
-      #container {
-        display: grid !important;
-        width: 100% !important;
-        min-width: 100% !important;
-        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-        grid-template-rows: repeat(3, minmax(126px, 1fr)) !important;
-        gap: 28px 18px !important;
-        align-items: center !important;
-        justify-items: center !important;
-        box-sizing: border-box !important;
-      }
-      #flow_svg {
-        position: absolute !important;
-        inset: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-        pointer-events: none !important;
-        z-index: 1 !important;
-      }
-      @media (max-width: 600px) {
-        ha-card, #card {
-          padding: 16px 10px !important;
-        }
-        #container {
-          grid-template-rows: repeat(3, minmax(92px, 1fr)) !important;
-          gap: 16px 8px !important;
-        }
-      }
-      @keyframes kioskFlowParticle {
-        0% {
-          left: var(--sx);
-          top: var(--sy);
-          opacity: 0;
-          transform: translate(-50%, -50%) scale(0.65);
-        }
-        15% {
-          opacity: 1;
-          transform: translate(-50%, -50%) scale(1);
-        }
-        85% {
-          opacity: 1;
-          transform: translate(-50%, -50%) scale(1);
-        }
-        100% {
-          left: var(--ex);
-          top: var(--ey);
-          opacity: 0;
-          transform: translate(-50%, -50%) scale(0.65);
-        }
-      }
-    custom_fields:
-      flow_svg: |
-        [[[
-          const getVal = (id) => states[id] ? (parseFloat(states[id].state) || 0) : 0;
-          const washW = Math.round(getVal('sensor.waschmaschine_leistung_2'));
-          const dishW = Math.round(getVal('sensor.geschirrspuler_leistung'));
-          const dryerW = Math.round(getVal('sensor.tz3000_2putqrmw_ts011f_leistung'));
-          const waterW = Math.round(getVal('sensor.heisswasser_pv_leistung'));
-          const dc1 = getVal('sensor.scb_dc1_power');
-          const dc2 = getVal('sensor.scb_dc2_power');
-          const pvSum = getVal('sensor.scb_sum_power_of_all_pv_dc_inputs');
-          const pvW = Math.round((dc1 + dc2) > 0 ? (dc1 + dc2) : pvSum);
-          const gridW = Math.round(getVal('sensor.scb_home_power_from_grid'));
-          const carW = Math.round(getVal('sensor.goe_297534_nrg_11'));
-          const homeW = Math.round(getVal('sensor.emhass_config_home_power_no_var_loads'));
-
-          const lines = [
-            {
-              hx: 'calc(50% - 50px)', hy: 'calc(50% - 38px)',
-              nx: 'calc(16.67% + 39px)', ny: 'calc(16.67% + 29px)',
-              lx: '31.5%', ly: '31.5%',
-              w: washW, sign: '-', active: washW > 5, positive: false, inward: false
-            },
-            {
-              hx: '50%', hy: 'calc(50% - 64px)',
-              nx: '50%', ny: 'calc(16.67% + 49px)',
-              lx: '50%', ly: '29.5%',
-              w: dishW, sign: '-', active: dishW > 5, positive: false, inward: false
-            },
-            {
-              hx: 'calc(50% + 50px)', hy: 'calc(50% - 38px)',
-              nx: 'calc(83.33% - 39px)', ny: 'calc(16.67% + 29px)',
-              lx: '68.5%', ly: '31.5%',
-              w: dryerW, sign: '-', active: dryerW > 5, positive: false, inward: false
-            },
-            {
-              hx: 'calc(50% - 64px)', hy: '50%',
-              nx: 'calc(16.67% + 49px)', ny: '50%',
-              lx: '31%', ly: '50%',
-              w: waterW, sign: '-', active: waterW > 5, positive: false, inward: false
-            },
-            {
-              hx: 'calc(50% + 64px)', hy: '50%',
-              nx: 'calc(83.33% - 49px)', ny: '50%',
-              lx: '69%', ly: '50%',
-              w: pvW, sign: '+', active: pvW > 15, positive: true, inward: true
-            },
-            {
-              hx: 'calc(50% - 50px)', hy: 'calc(50% + 38px)',
-              nx: 'calc(16.67% + 39px)', ny: 'calc(83.33% - 29px)',
-              lx: '31.5%', ly: '68.5%',
-              w: gridW, sign: '-', active: gridW > 15, positive: false, inward: false
-            },
-            {
-              hx: '50%', hy: 'calc(50% + 64px)',
-              nx: '50%', ny: 'calc(83.33% - 49px)',
-              lx: '50%', ly: '70.5%',
-              w: carW, sign: '-', active: carW > 15, positive: false, inward: false
-            },
-            {
-              hx: 'calc(50% + 50px)', hy: 'calc(50% + 38px)',
-              nx: 'calc(83.33% - 39px)', ny: 'calc(83.33% - 29px)',
-              lx: '68.5%', ly: '68.5%',
-              w: homeW, sign: '-', active: homeW > 15, positive: false, inward: false
-            }
-          ];
-
-          const guideCoords = [
-            { x1: 37, y1: 37, x2: 24, y2: 24 },
-            { x1: 50, y1: 34, x2: 50, y2: 26 },
-            { x1: 63, y1: 37, x2: 76, y2: 24 },
-            { x1: 39, y1: 50, x2: 25, y2: 50 },
-            { x1: 61, y1: 50, x2: 75, y2: 50 },
-            { x1: 37, y1: 63, x2: 24, y2: 76 },
-            { x1: 50, y1: 66, x2: 50, y2: 74 },
-            { x1: 63, y1: 63, x2: 76, y2: 76 }
-          ];
-
-          const svgLines = lines.map((l, idx) => {
-            const g = guideCoords[idx];
-            const strokeColor = !l.active
-              ? 'var(--divider-color, rgba(128,128,128,0.28))'
-              : (l.positive ? 'rgba(76,175,80,0.38)' : 'rgba(255,152,0,0.38)');
-            return `<line x1="${g.x1}%" y1="${g.y1}%" x2="${g.x2}%" y2="${g.y2}%" stroke="${strokeColor}" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round" vector-effect="non-scaling-stroke" />`;
-          }).join('');
-
-          const htmlParticles = lines.map((l) => {
-            if (!l.active) return '';
-            const dotColor = l.positive ? '#4caf50' : '#ff9800';
-            const dotGlow = l.positive ? 'rgba(76,175,80,0.65)' : 'rgba(255,152,0,0.65)';
-            const sx = l.inward ? l.nx : l.hx;
-            const sy = l.inward ? l.ny : l.hy;
-            const ex = l.inward ? l.hx : l.nx;
-            const ey = l.inward ? l.hy : l.ny;
-            return [0, -1.13, -2.26].map((delay) => `
-              <div style="
-                position:absolute;
-                width:7px;
-                height:7px;
-                border-radius:50%;
-                background:${dotColor};
-                box-shadow:0 0 6px ${dotGlow};
-                --sx:${sx};
-                --sy:${sy};
-                --ex:${ex};
-                --ey:${ey};
-                animation:kioskFlowParticle 3.4s linear ${delay}s infinite;
-              "></div>
-            `).join('');
-          }).join('');
-
-          const htmlBadges = lines.map((l) => {
-            const txt = l.w > 0 ? `${l.sign}${l.w} W` : '0 W';
-            const borderCol = !l.active
-              ? 'var(--divider-color, rgba(128,128,128,0.28))'
-              : (l.positive ? '#4caf50' : '#ff9800');
-            const txtCol = !l.active
-              ? 'var(--secondary-text-color)'
-              : (l.positive ? '#4caf50' : '#ff9800');
-            return `
-              <div style="position:absolute;left:${l.lx};top:${l.ly};transform:translate(-50%,-50%);padding:1px 6px;border-radius:10px;font-size:10px;font-weight:700;background:var(--card-background-color);color:${txtCol};border:1.5px solid ${borderCol};white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.15);z-index:2;">
-                ${txt}
-              </div>
-            `;
-          }).join('');
-
-          return `
-            <div style="position:relative;width:100%;height:100%;">
-              <svg style="position:absolute;inset:0;width:100%;height:100%;overflow:visible;">
-                ${svgLines}
-              </svg>
-              ${htmlParticles}
-              ${htmlBadges}
-            </div>
-          `;
-        ]]]
-      pv_center:
-        card:
-          type: custom:button-card
-          template: energy_node_card
-          entity: input_select.pv_battery_emhass_status
-          name: Haus & Akku
-          icon: mdi:home-battery
-          triggers_update:
-          - input_select.pv_battery_emhass_status
-          - sensor.scb_battery_soc
-          - sensor.scb_battery_power
-          - sensor.p_deferrable5
-          variables:
-            popup_hash: '#energy-battery'
-            node_type: house
-            modal_title: Haus-Batterie & Kostal Speicher
-            modal_icon: mdi:home-battery
-            power_sensor: sensor.scb_battery_power
-            chart_sensor: sensor.scb_battery_soc
-            chart_type: usage
-            chart_unit: '%'
-            deferrable_sensor: sensor.p_deferrable5
-          styles:
-            card:
-            - width: 126px
-            - height: 126px
-            - border-radius: 50%
-            - z-index: 3
-            - background: |
-                [[[
-                  const soc = states['sensor.scb_battery_soc'] ? (parseInt(states['sensor.scb_battery_soc'].state, 10) || 0) : 0;
-                  const col = soc >= 50 ? '76, 175, 80' : (soc >= 25 ? '255, 193, 7' : '244, 67, 54');
-                  return `radial-gradient(circle, rgba(${col}, 0.28) 0%, var(--card-background-color) 85%)`;
-                ]]]
-            - border: |
-                [[[
-                  const soc = states['sensor.scb_battery_soc'] ? (parseInt(states['sensor.scb_battery_soc'].state, 10) || 0) : 0;
-                  const hex = soc >= 50 ? '#4caf50' : (soc >= 25 ? '#ffc107' : '#f44336');
-                  return `3px solid ${hex}`;
-                ]]]
-            - box-shadow: 0 0 22px rgba(76, 175, 80, 0.35)
-            icon:
-            - width: 34px
-            - color: |
-                [[[
-                  const soc = states['sensor.scb_battery_soc'] ? (parseInt(states['sensor.scb_battery_soc'].state, 10) || 0) : 0;
-                  return soc >= 50 ? '#4caf50' : (soc >= 25 ? '#ffc107' : '#f44336');
-                ]]]
-            name:
-            - font-size: 11px
-            - font-weight: 700
-            - color: var(--primary-text-color)
-            label:
-            - font-size: 14px
-            - font-weight: 800
-            - color: |
-                [[[
-                  const soc = states['sensor.scb_battery_soc'] ? (parseInt(states['sensor.scb_battery_soc'].state, 10) || 0) : 0;
-                  return soc >= 50 ? '#4caf50' : (soc >= 25 ? '#ffc107' : '#f44336');
-                ]]]
-          label: |
-            [[[
-              const soc = states['sensor.scb_battery_soc'] ? states['sensor.scb_battery_soc'].state : '-';
-              const battW = states['sensor.scb_battery_power'] ? Math.round(parseFloat(states['sensor.scb_battery_power'].state) || 0) : 0;
-              const flowStr = battW < -10 ? ` ↑${Math.abs(battW)}W` : (battW > 10 ? ` ↓${battW}W` : '');
-              return `${soc}%${flowStr}`;
-            ]]]
-      wash:
-        card:
-          type: custom:button-card
-          template: energy_node_card
-          entity: input_select.washing_machine_emhass_status
-          name: Waschmaschine
-          icon: mdi:washing-machine
-          triggers_update:
-          - input_select.washing_machine_emhass_status
-          - sensor.waschmaschine_leistung_2
-          - sensor.p_deferrable2
-          variables:
-            popup_hash: '#appliance-washing-machine'
-            node_type: appliance
-            modal_title: Waschmaschine
-            modal_icon: mdi:washing-machine
-            power_sensor: sensor.waschmaschine_leistung_2
-            chart_sensor: sensor.waschmaschinestatistik10
-            chart_type: usage
-            json_helper: input_text.washing_machine_emhass_json
-            deferrable_sensor: sensor.p_deferrable2
-      dish:
-        card:
-          type: custom:button-card
-          template: energy_node_card
-          entity: input_select.dishwasher_emhass_status
-          name: Geschirrspüler
-          icon: mdi:dishwasher
-          triggers_update:
-          - input_select.dishwasher_emhass_status
-          - sensor.geschirrspuler_leistung
-          - sensor.p_deferrable0
-          variables:
-            popup_hash: '#appliance-dishwasher'
-            node_type: appliance
-            modal_title: Geschirrspüler
-            modal_icon: mdi:dishwasher
-            power_sensor: sensor.geschirrspuler_leistung
-            chart_sensor: sensor.geschirrspulerstatistik10
-            chart_type: usage
-            json_helper: input_text.dishwasher_emhass_json
-            deferrable_sensor: sensor.p_deferrable0
-      dryer:
-        card:
-          type: custom:button-card
-          template: energy_node_card
-          entity: input_select.tumble_dryer_emhass_status
-          name: Trockner
-          icon: mdi:tumble-dryer
-          triggers_update:
-          - input_select.tumble_dryer_emhass_status
-          - sensor.tz3000_2putqrmw_ts011f_leistung
-          - sensor.p_deferrable1
-          variables:
-            popup_hash: '#appliance-dryer'
-            node_type: appliance
-            modal_title: Wäschetrockner
-            modal_icon: mdi:tumble-dryer
-            power_sensor: sensor.tz3000_2putqrmw_ts011f_leistung
-            chart_sensor: sensor.waschetrocknerstatistik10
-            chart_type: usage
-            json_helper: input_text.tumble_dryer_emhass_json
-            deferrable_sensor: sensor.p_deferrable1
-      water:
-        card:
-          type: custom:button-card
-          template: energy_node_card
-          entity: input_select.water_bioler_emhass_status
-          name: Heißwasser
-          icon: mdi:water-boiler
-          triggers_update:
-          - input_select.water_bioler_emhass_status
-          - sensor.heisswasser_pv_leistung
-          - sensor.p_deferrable3
-          variables:
-            popup_hash: '#appliance-boiler'
-            node_type: appliance
-            modal_title: Heißwasser-Boiler
-            modal_icon: mdi:water-boiler
-            power_sensor: sensor.heisswasser_pv_leistung
-            chart_sensor: sensor.heisswasser_pv_leistung
-            chart_type: usage
-            json_helper: input_text.water_bioler_emhass_json
-            deferrable_sensor: sensor.p_deferrable3
-      pv_node:
-        card:
-          type: custom:button-card
-          template: energy_node_card
-          entity: sensor.scb_sum_power_of_all_pv_dc_inputs
-          name: PV Anlage
-          icon: mdi:solar-power
-          variables:
-            popup_hash: '#energy-solar'
-            node_type: pv
-            modal_title: PV-Anlage (Kostal DC1 + DC2)
-            modal_icon: mdi:solar-power
-            power_sensor: sensor.scb_sum_power_of_all_pv_dc_inputs
-            chart_type: solcast
-            hide_tibber: true
-      power_grid:
-        card:
-          type: custom:button-card
-          template: energy_node_card
-          entity: sensor.scb_home_power_from_grid
-          name: Stromnetz
-          icon: mdi:transmission-tower
-          variables:
-            popup_hash: '#energy-grid'
-            node_type: grid
-            modal_title: Stromnetz & Netzbezug
-            modal_icon: mdi:transmission-tower
-            power_sensor: sensor.scb_home_power_from_grid
-            chart_sensor: sensor.scb_home_power_from_grid
-            chart_type: usage
-            hide_tibber: true
-      car:
-        card:
-          type: custom:button-card
-          template: energy_node_card
-          entity: input_select.wallbox_emhass_status
-          name: Wallbox
-          icon: mdi:ev-station
-          variables:
-            popup_hash: '#appliance-wallbox'
-            node_type: wallbox
-            modal_title: go-eCharger Wallbox (Auto)
-            modal_icon: mdi:ev-station
-            power_sensor: sensor.goe_297534_nrg_11
-            chart_sensor: sensor.goe_297534_nrg_11
-            chart_type: usage
-            json_helper: input_text.wallbox_emhass_json
-            deferrable_sensor: sensor.p_deferrable4
-      autarky_node:
-        card:
-          type: custom:button-card
-          template: energy_node_card
-          entity: sensor.emhass_config_home_power_no_var_loads
-          name: Hauslast
-          icon: mdi:home-lightning-bolt-outline
-          variables:
-            popup_hash: '#energy-grid'
-            node_type: grid
-            modal_title: Hausverbrauch & Autarkie
-            modal_icon: mdi:home-lightning-bolt-outline
-            power_sensor: sensor.emhass_config_home_power_no_var_loads
-            chart_sensor: sensor.emhass_config_home_power_no_var_loads
-            chart_type: usage
-            hide_tibber: true
   emhass_status_button:
     template: nav_base
     show_name: true
@@ -2822,8 +2188,199 @@ views:
                   template: camera_card
                   entity: camera.backyard
                   name: Garten
-          - type: custom:button-card
-            template: energy_flow_section
+          - type: custom:power-flux-card
+            zoom: 0.8
+            compact_view: false
+            compact_glow: false
+            compact_bar_selfuse: false
+            compact_icons_in_bracket: false
+            compact_modern: false
+            compact_show_soc: false
+            horizontal_view: true
+            diamond_view: true
+            use_boxes: true
+            compact_details: false
+            consumer_1_unit_kw: false
+            consumer_2_unit_kw: false
+            consumer_3_unit_kw: false
+            show_consumer_always: true
+            show_producer_always: true
+            battery_hide_soc_threshold: 0
+            consumer_1_hide_pipe: false
+            consumer_1_pipe_threshold: 0
+            consumer_2_hide_pipe: false
+            consumer_2_pipe_threshold: 0
+            consumer_3_hide_pipe: false
+            consumer_3_pipe_threshold: 0
+            consumer_4_hide_pipe: false
+            consumer_4_pipe_threshold: 0
+            consumer_5_hide_pipe: false
+            consumer_5_pipe_threshold: 0
+            show_donut_border: true
+            show_neon_glow: true
+            show_comet_tail: false
+            show_dashed_line: true
+            show_tinted_background: false
+            hide_inactive_flows: true
+            show_flow_rate_solar: true
+            show_flow_rate_grid: true
+            show_flow_rate_battery: true
+            show_label_solar: false
+            show_label_grid: false
+            show_label_battery: false
+            show_label_house: false
+            use_colored_values: false
+            hide_consumer_icons: false
+            entities:
+              solar: sensor.scb_sum_power_of_all_pv_dc_inputs
+              grid: ''
+              grid_export: ''
+              grid_combined: sensor.scb_grid_power
+              battery: sensor.scb_battery_power
+              battery_soc: sensor.scb_battery_soc
+              battery_charge: ''
+              battery_discharge: ''
+              house: sensor.emhass_config_home_power_no_var_loads
+              consumer_1: sensor.goe_297534_nrg_11
+              consumer_2: sensor.heisswasser_pv_leistung
+              consumer_3: sensor.geschirrspuler_leistung
+              grid_to_battery: ''
+              consumer_4: sensor.tz3000_2putqrmw_ts011f_leistung
+              consumer_5: sensor.waschmaschine_leistung_2
+            prefer_label_solar: true
+            prefer_label_grid: true
+            invert_grid: false
+            battery_charge_via_house: false
+            battery_show_power: false
+            battery_split_ring: false
+            battery_split_quarters: false
+            invert_battery: true
+            force_watt_display: true
+            force_kw_display: false
+            consumer_1_house_subtract: true
+            consumer_1_house_add: false
+            consumer_2_house_subtract: true
+            consumer_2_house_add: false
+            consumer_3_house_subtract: true
+            consumer_3_house_add: false
+            consumer_4_house_subtract: true
+            consumer_4_house_add: false
+            consumer_5_house_subtract: true
+            consumer_5_house_add: false
+            consumer_1_label: Wallbox
+            consumer_2_label: Heißwasser
+            consumer_3_label: Geschirrspüler
+            consumer_4_label: Wäschetrockner
+            consumer_5_label: Waschmaschine
+            prefer_label_battery: false
+            battery_label: Batterie
+            house_label: Zuhause
+            consumer_1_icon: mdi:ev-station
+            consumer_2_icon: mdi:water-boiler
+            consumer_3_icon: mdi:dishwasher
+            consumer_4_icon: mdi:tumble-dryer
+            consumer_5_icon: mdi:washing-machine
+            color_text_grid: '#ffffff'
+            color_text_export: '#ffffff'
+            # Tap actions open the existing bubble-card pop-ups (defined once in view "home").
+            # 'navigate' keeps the pop-up in the same tab ('url' would open a new browser tab).
+            solar_tap_action:
+              action: navigate
+              navigation_path: '#energy-solar'
+            grid_tap_action:
+              action: navigate
+              navigation_path: '#energy-grid'
+            battery_tap_action:
+              action: navigate
+              navigation_path: '#energy-battery'
+            house_tap_action:
+              action: navigate
+              navigation_path: '#energy-grid'
+            consumer_1_tap_action:
+              action: navigate
+              navigation_path: '#appliance-wallbox'
+            consumer_2_tap_action:
+              action: navigate
+              navigation_path: '#appliance-boiler'
+            consumer_3_tap_action:
+              action: navigate
+              navigation_path: '#appliance-dishwasher'
+            consumer_4_tap_action:
+              action: navigate
+              navigation_path: '#appliance-dryer'
+            consumer_5_tap_action:
+              action: navigate
+              navigation_path: '#appliance-washing-machine'
+            solar_hold_action:
+              action: none
+            solar_double_tap_action:
+              action: none
+            grid_hold_action:
+              action: none
+            grid_double_tap_action:
+              action: none
+            battery_hold_action:
+              action: none
+            battery_double_tap_action:
+              action: none
+            consumer_1_hold_action:
+              action: none
+            consumer_1_double_tap_action:
+              action: none
+            consumer_2_hold_action:
+              action: none
+            consumer_2_double_tap_action:
+              action: none
+            consumer_3_hold_action:
+              action: none
+            consumer_3_double_tap_action:
+              action: none
+            consumer_4_hold_action:
+              action: none
+            consumer_4_double_tap_action:
+              action: none
+            consumer_5_hold_action:
+              action: none
+            consumer_5_double_tap_action:
+              action: none
+            card_mod:
+              style: |
+                {# Card frame matches the neighbouring kiosk cards #}
+                ha-card {
+                  background: var(--card-background-color) !important;
+                  border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.16)) !important;
+                  border-radius: 22px !important;
+                  box-shadow: var(--ha-card-box-shadow, none) !important;
+                  margin: 0 !important;
+                }
+                :host {
+                {# Full-width frame like the neighbouring cards; the card content is centred and scaled by "zoom" #}
+                  display: block;
+                  margin: 0 0 12px 0;
+                {# Consumer ring + icon colour driven by the EMHASS status helper of each load.
+                   done (grey ring, faded icon) | running/surplus (green) | wait (yellow) | force/force-* (purple) #}
+                {% set status_entities = {
+                  1: 'input_select.wallbox_emhass_status',
+                  2: 'input_select.water_bioler_emhass_status',
+                  3: 'input_select.dishwasher_emhass_status',
+                  4: 'input_select.tumble_dryer_emhass_status',
+                  5: 'input_select.washing_machine_emhass_status'
+                } %}
+                {% for n, entity in status_entities.items() %}
+                {% set s = states(entity) | default('done', true) %}
+                {% if s.startswith('force') %}
+                {% set ring = '#a855f7' %}{% set icon = '#a855f7' %}
+                {% elif s in ['running', 'surplus'] %}
+                {% set ring = '#4caf50' %}{% set icon = '#4caf50' %}
+                {% elif s == 'wait' %}
+                {% set ring = '#ffc107' %}{% set icon = '#ffc107' %}
+                {% else %}
+                {% set ring = '#9e9e9e' %}{% set icon = 'rgba(158, 158, 158, 0.45)' %}
+                {% endif %}
+                  --consumer-{{ n }}-color: {{ ring }} !important;
+                  --icon-consumer-{{ n }}-color: {{ icon }} !important;
+                {% endfor %}
+                }
           - type: custom:apexcharts-card
             card_mod:
               style: |

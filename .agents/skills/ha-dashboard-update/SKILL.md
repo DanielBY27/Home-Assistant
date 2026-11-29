@@ -36,12 +36,12 @@ Always execute `tools/dashboard_cli.py` inside the Docker container `home-assist
 
 # 3. Extract a view, button_card_template, or dot-path
 .\tools\run_python.ps1 tools/dashboard_cli.py extract dashboards/kiosk.yaml --view energie
-.\tools\run_python.ps1 tools/dashboard_cli.py extract dashboards/kiosk.yaml --template energy_flow_section
+.\tools\run_python.ps1 tools/dashboard_cli.py extract dashboards/kiosk.yaml --template emhass_status_button
 .\tools\run_python.ps1 tools/dashboard_cli.py extract dashboards/kiosk.yaml --path "views.0.cards.0"
 
 # 4. Build AST-safe, ASCII-escaped (\uXXXX) python_transform snippet
 .\tools\run_python.ps1 tools/dashboard_cli.py build-transform dashboards/kiosk.yaml --view wohnzimmer
-.\tools\run_python.ps1 tools/dashboard_cli.py build-transform dashboards/kiosk.yaml --template energy_flow_section
+.\tools\run_python.ps1 tools/dashboard_cli.py build-transform dashboards/kiosk.yaml --template emhass_status_button
 .\tools\run_python.ps1 tools/dashboard_cli.py build-transform dashboards/kiosk.yaml --sections "views.0.cards.0.custom_fields.main.card.cards.6"
 
 # 5. Convert YAML <-> JSON

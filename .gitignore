@@ -15,8 +15,6 @@ tests/*.tmp.json
 tests/__pycache__/
 
 # Credentials & Tokens
-credentials/*
-!credentials/.gitkeep
 *.token.json
 token.json
 

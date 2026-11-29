@@ -38,7 +38,7 @@ def resolve_path(data, path_str):
     """Resolve a dot-separated path in data (dicts and lists supported).
     
     Supports:
-      - dict keys: 'button_card_templates.energy_flow_section'
+      - dict keys: 'button_card_templates.emhass_status_button'
       - list indices: 'views.0.cards.0'
       - list queries by path/title: 'views[path=home]' or 'views[path=energie]'
     
@@ -498,7 +498,7 @@ def main():
     # to-json
     json_parser = subparsers.add_parser("to-json", help="Convert YAML dashboard to JSON")
     json_parser.add_argument("file", help="Path to dashboard YAML file")
-    json_parser.add_argument("--section", help="Optional dot-separated path (e.g. button_card_templates.energy_flow_section or views.0.cards.0)")
+    json_parser.add_argument("--section", help="Optional dot-separated path (e.g. button_card_templates.emhass_status_button or views.0.cards.0)")
     json_parser.add_argument("--pretty", action="store_true", help="Pretty print JSON")
     json_parser.add_argument("-o", "--output", help="Write JSON to file")
 
