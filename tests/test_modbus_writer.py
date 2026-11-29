@@ -9,10 +9,11 @@ def test_modbus_writer_stop_condition_on_tibber_price_spike():
         
     stop_template_str = config['use_blueprint']['input']['stop_condition']
     
-    # 1. Active charging during cheap tariff (LOW_COST or MODERATE)
+    # 1. Active charging during cheap tariff (LOW_COST or MODERATE) while status is 'running'
     mock_cheap = {
         "now": "2026-11-14T10:00:00+01:00",
         "states": {
+            'input_select.pv_battery_emhass_status': {'state': 'running', 'attributes': {}},
             'sensor.scb_battery_soc': {'state': '20.0', 'attributes': {}},
             'sensor.soc_batt_forecast': {'state': '50.0', 'attributes': {}},
             'sensor.p_batt_forecast': {'state': '0.0', 'attributes': {}},
@@ -28,13 +29,14 @@ def test_modbus_writer_stop_condition_on_tibber_price_spike():
     env_cheap = HomeAssistantMockEnv(mock_cheap)
     template_cheap = env_cheap.env.from_string(stop_template_str)
     rendered_cheap = template_cheap.render().strip().lower()
-    # While price tier is LOW_COST and target not reached (20 < 50), stop_condition should be False
-    assert rendered_cheap == 'false', f"Expected false while price is LOW_COST, got {rendered_cheap}"
+    # While price tier is LOW_COST, status is 'running', and SoC < 85, stop_condition should be False
+    assert rendered_cheap == 'false', f"Expected false while price is LOW_COST and status is running, got {rendered_cheap}"
     
     # 2. Price tier changes to HIGH_COST during charging
     mock_expensive = {
         "now": "2026-11-14T10:00:00+01:00",
         "states": {
+            'input_select.pv_battery_emhass_status': {'state': 'running', 'attributes': {}},
             'sensor.scb_battery_soc': {'state': '25.0', 'attributes': {}},
             'sensor.soc_batt_forecast': {'state': '50.0', 'attributes': {}},
             'sensor.p_batt_forecast': {'state': '0.0', 'attributes': {}},
@@ -159,6 +161,29 @@ def test_modbus_writer_blueprint_cleanup_orphaned_running():
 
     res = load_blueprint_and_render_variables('blueprints/automation/emhass_modbus_writer.yaml', mock_cleanup)
     assert not res.get("actions_blocked_by_condition", False), "Blueprint should allow execution to clean up orphaned 'running' status to 'done'"
+
+
+def test_modbus_writer_strictly_follows_status_helper():
+    """Verify that PV Battery Modbus writer only starts when input_select.pv_battery_emhass_status is 'running' or 'force'."""
+    with open('examples/blueprints/emhass_modbuss_writer_pv_battery.yaml', 'r') as f:
+        config = yaml.safe_load(f)
+
+    start_template_str = config['use_blueprint']['input']['start_condition']
+    stop_template_str = config['use_blueprint']['input']['stop_condition']
+
+    # When Kostal min SoC Controller sets status to 'done', Modbus writer must NOT start even if forecasts are negative
+    mock_done = {
+        "now": "2026-11-29T11:25:00+01:00",
+        "states": {
+            'input_select.pv_battery_emhass_status': {'state': 'done', 'attributes': {}},
+            'sensor.scb_battery_soc': {'state': '30.0', 'attributes': {}},
+            'sensor.energy_price_tier': {'state': 'MODERATE', 'attributes': {}}
+        }
+    }
+    env_done = HomeAssistantMockEnv(mock_done)
+    assert env_done.env.from_string(start_template_str).render().strip().lower() == 'false'
+    assert env_done.env.from_string(stop_template_str).render().strip().lower() == 'true'
+
 
 
 

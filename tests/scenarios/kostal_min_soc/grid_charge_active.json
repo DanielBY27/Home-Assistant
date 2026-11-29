@@ -1,10 +1,16 @@
 {
-  "_comment": "Scenario 1: EMHASS Grid Charge Active -> target_soc set to emhass_grid_charge_soc",
+  "_comment": "Scenario 1: EMHASS Grid Charge Active -> target_soc set to emhass_grid_charge_soc and battery_status kept at running",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
     "input_select.pv_battery_emhass_status": "running",
+    "sensor.scb_battery_soc": "35",
     "sensor.soc_batt_forecast": "52",
+    "sensor.p_batt_forecast": "-4500",
+    "sensor.p_pv_forecast": "0",
+    "sensor.p_grid_forecast": "5000",
+    "sensor.p_load_forecast": "500",
+    "sensor.energy_price_tier": "LOW_COST",
     "number.scb_battery_min_soc": "10"
   },
   "trigger": {
@@ -15,6 +21,8 @@
     "context": {
       "state": "GRID_CHARGE",
       "target_soc": 55,
+      "target_battery_status": "running",
+      "need_status_update": false,
       "need_soc_update": true
     }
   }

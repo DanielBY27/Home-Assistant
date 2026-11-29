@@ -31,6 +31,8 @@
       "is_opportunity_charge": true,
       "pv_deficit": 3900.0,
       "target_soc": 30,
+      "target_battery_status": "running",
+      "need_status_update": true,
       "need_soc_update": true
     }
   }

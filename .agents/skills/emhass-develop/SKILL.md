@@ -151,37 +151,35 @@ The Kostal BYD/home battery system operates with a strict hardware floor at 10% 
 The previous 20% recovery hysteresis was intentionally removed because it caused the inverter to buy 100% of household power from the grid while routing all solar production into battery charging whenever SoC reached $\le 10\%$.
 
 ### Kostal Min SoC Controller Blueprint (`blueprints/automation/emhass_kostal_min_soc_controller.yaml`)
-Dynamically controls `number.scb_battery_min_soc` and coordinates with EMHASS forecasts, household load peaks, and dynamic energy price tiers (instantiated via `examples/blueprints/emhass_kostal_min_soc_controller.yaml` / `automation.kostal_min_soc_controller_blueprint`):
+Acts as the **Single Source of Truth** for both `number.scb_battery_min_soc` and `input_select.pv_battery_emhass_status`, coordinating with EMHASS forecasts, household load peaks, and dynamic energy price tiers (instantiated via `examples/blueprints/emhass_kostal_min_soc_controller.yaml` / `automation.kostal_min_soc_controller_blueprint`):
 - **Triggers**: Time pattern every 5 minutes (`minutes: "/5"`, `seconds: 10`) synchronized after EMHASS optimization runs, immediate state changes of `input_select.pv_battery_emhass_status`, plus `numeric_state` triggers on `sensor.scb_home_power` (`above: load_peak_threshold_w` for `15s` as `load_peak_detected` and `below: load_peak_threshold_w` for `30s` as `load_peak_cleared`).
-- **Redundant Modbus Write Suppression**: All `number.set_value` actions are gated with `if: {{ current_min_setting != target_soc }}` to avoid continuous Modbus TCP bus traffic.
+- **Redundant Write Suppression**: All `number.set_value` (`need_soc_update`) and `input_select.select_option` (`need_status_update`) actions are gated so bus/state updates only occur on actual transitions.
 - **Upper Limit Clamp (85% Maximum)**: All target SoC calculations are strictly clamped to a maximum of 85% (`[10, [target, 85] | min] | max`). This preserves a 5% margin below the water boiler stop condition (`stop_value: 90%` in `emhass_basic_trigger_water_boiler.yaml`), preventing the boiler from pulling expensive grid power when solar drops.
-- **Case 1: Battery Grid Charging (`input_select.pv_battery_emhass_status` in `running`, `force`)**:
-  - Sets `scb_battery_min_soc` to `emhass_grid_charge_soc` (forecast SoC from `sensor.soc_batt_forecast`, rounded up to 5% steps and clamped between 10% and 85%).
-- **Case 2: Household Load Peak Protection (`LOAD_PEAK_PROTECT`)**:
+- **Start/Stop Hysteresis (`soc_deficit_ok`)**:
+  - Starting a new automatic grid charge (`is_emhass_grid_charge` or `is_opportunity_charge`) strictly requires `soc_deficit >= opportunity_min_deficit_soc` (default `10%`).
+  - Once charging is active (`input_select.pv_battery_emhass_status in ['running', 'force']`), charging continues smoothly until `soc_deficit < 1.0%` (`current_soc >= target_soc`), preventing premature stops at `soc_deficit = 9%` and avoiding `done <-> running` oscillation.
+- **Case 1: EMHASS Grid Charging (`GRID_CHARGE`)**:
+  - Triggered when `input_select.pv_battery_emhass_status == 'force'` (`is_force_charge`) OR when EMHASS plans true grid-to-battery charging (`is_emhass_grid_charge`: `emhass_grid_to_batt_w = max(0, (-p_batt_fc) - p_pv_fc) >= 500 W`, `p_grid_fc > p_load_fc + 500 W`, `is_cheap_tariff`, `not has_solar_abundance`, and `soc_deficit_ok`). Subtracting `p_pv_fc` ensures running deferrable loads (which inflate `p_grid_forecast` while battery charges purely from PV) never falsely trigger grid charging.
+  - Sets `scb_battery_min_soc` to `emhass_grid_charge_soc` (`85%` on `force`, otherwise `ceil(emhass_target_soc / 5) * 5` clamped between 10% and 85%) and sets `input_select.pv_battery_emhass_status` to `'force'` or `'running'`.
+- **Case 2: Opportunity Grid Charging upon Forecast Deficit (`OPPORTUNITY_GRID_CHARGE`)**:
+  - Triggered during cheap tariff windows (`is_cheap_tariff`) when solar is scarce (`not has_solar_abundance`), remaining Solcast is modest ($\le 8\text{ kWh}$), battery is below ceiling ($< 85\%$), `soc_deficit_ok` holds ($\ge 10\%$ to start, $\ge 1\%$ to continue), and a significant PV deficit ($\ge 500\text{ W}$) or negative battery forecast ($p_{\text{batt}} < -500\text{ W}$) exists.
+  - Dynamically raises `number.scb_battery_min_soc` to `opportunity_charge_soc` and sets `input_select.pv_battery_emhass_status` to `'running'`, which immediately dispatches `PV Battery Modbus writer` (register 1034).
+- **Case 3: Household Load Peak Protection (`LOAD_PEAK_PROTECT`)**:
   - Decoupled from specific Wallbox entities; monitors total household consumption (`sensor.scb_home_power`, `sensor.scb_home_power_from_grid`, `sensor.emhass_config_home_power_no_var_loads`).
-  - When `load_peak_protect_enabled` is `true` and net household power draw (`net_home_load = max(0, home_power - pv_power)`) meets or exceeds `load_peak_threshold_w` (default `3000 W`), locks `scb_battery_min_soc` to `load_peak_protect_soc` (`[10, [rounded_current, 85] | min] | max`, where `rounded_current = ((current_soc / 5) | round(0) * 5) | int(10)`).
-  - Prevents high loads (EV charging without solar surplus, oven, water heater, etc.) from prematurely draining planned home battery reserves, while automatically allowing battery buffering when PV generation covers the load.
-- **Default (Normal Household Operation / Idle)**:
-  - Aligns with the EMHASS battery plan and dynamic Tibber electricity tariffs:
-    - **Opportunity Grid Charging upon Forecast Deficit (`OPPORTUNITY_GRID_CHARGE`)**:
-      - Triggered during cheap tariff windows (`is_cheap_tariff`) when solar is scarce (`not has_solar_abundance`), remaining Solcast is modest ($\le 8\text{ kWh}$), battery is below ceiling ($< 85\%$), and an SoC deficit ($\ge 10\%$) exists alongside a significant PV deficit ($\ge 500\text{ W}$) or negative battery forecast ($p_{\text{batt}} < -500\text{ W}$).
-      - Dynamically raises `number.scb_battery_min_soc` to `opportunity_charge_soc` (`[hardware_floor, [emhass_target_soc, 85] | min] | max`), and works in unison with `examples/blueprints/emhass_modbuss_writer_pv_battery.yaml` (register 1034) to opportunistically charge from the grid before expensive peaks.
-    - **Economic & Peak Safeguard (`protect_battery_for_peak` / `TARIFF_PEAK_PROTECT`)**:
-      - Triggered when current tariff is cheap (`tibber_price <= tibber_avg_price` and `tibber_max_price > tibber_price * 1.15`) and solar is scarce (`not has_solar_abundance`).
-      - In this mode, capacity is reserved for upcoming high-tariff periods via `[tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else 10] | max`.
-    - **Solar Abundance Safeguard (`has_solar_abundance`)**:
-      - Prevents unnecessary battery holds and forced grid imports when solar energy is plentiful (`current_soc >= 60%`, `pv_power >= 2500 W`, `solcast_remaining_today >= 12.0 kWh`, or `max_forecast_soc >= 80%`). Allows normal self-consumption down to 10% because solar recharge is assured.
-    - **High-Tariff / Peak Hours & Natural Self-Consumption**:
-      - In ALL other cases (expensive peak hours, normal daytime operation, or solar abundance), `target_normal_soc` is strictly `10%`.
-      - This guarantees the battery freely discharges to cover household consumption during expensive tariff periods and prevents costly grid imports even when EMHASS forecasts zero net battery draw (`p_batt_forecast <= 50 W`) due to assumed solar coverage.
+  - When `load_peak_protect_enabled` is `true` and net household power draw (`net_home_load = max(0, home_power - pv_power)`) meets or exceeds `load_peak_threshold_w` (default `3000 W`), locks `scb_battery_min_soc` to `load_peak_protect_soc` and sets `target_battery_status = 'done'`.
+  - Uses a 5% ratchet (`base_protect_soc = ceil_current if (current_min_setting >= ceil_current and current_soc > rounded_current) else rounded_current`) so `min_soc` never drops 5% below `current_soc` right after grid charging finishes.
+- **Case 4: Economic & Peak Safeguard (`TARIFF_PEAK_PROTECT`)**:
+  - Triggered when current tariff is cheap (`is_cheap_tariff`) and solar is scarce (`not has_solar_abundance`).
+  - Reserves capacity for upcoming high-tariff periods via `[tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else 10] | max` (with the 5% ratchet on `tariff_protect_soc`) and sets `target_battery_status = 'done'`.
+- **Case 5: Solar Abundance & Normal Self-Consumption (`NORMAL_SELF_CONSUMPTION`)**:
+  - When solar energy is plentiful (`has_solar_abundance`: `current_soc >= 60%`, `pv_power >= 2500 W`, `solcast_remaining_today >= 12.0 kWh`, or `max_forecast_soc >= 80%`) or during `HIGH_COST` peak hours, `target_soc` is strictly `10%` and `target_battery_status = 'done'`.
   - Ensures `select.battery_charging_usage_mode` is `None` (only written if not already `None`).
 
-### EMHASS PV Battery Status Controller (`examples/automation/emhass_pv_battery_status_controller.yaml`) / Modbus Writer (`examples/blueprints/emhass_modbuss_writer_pv_battery.yaml`)
-- Interprets EMHASS `sensor.p_batt_forecast` to manage home battery charging and discharging.
-- **Strict Grid Charging Safety Condition:**
-  Grid charging via Kostal Modbus register 1034 triggers when EMHASS plans active battery charging from grid (`p_batt < -500 and p_grid > p_load + 500`) OR during opportunity charging when real PV underperforms forecast during cheap tariff windows before an expensive peak, OR when the user explicitly selects `force` in `input_select.pv_battery_emhass_status` (charging up to the 85% ceiling during allowed price tiers).
-  Strict interlocking guarantees no automatic grid charge occurs in summer/solar abundance (`has_solar_abundance`) or when the battery reaches the 85% safety ceiling.
+### EMHASS PV Battery Modbus Writer (`examples/blueprints/emhass_modbuss_writer_pv_battery.yaml`)
+- Acts strictly as the **Modbus Execution Worker** following `input_select.pv_battery_emhass_status` (managed by `Kostal min SoC Controller` or manual `force` selection):
+  - **`start_condition`**: `is_cheap_tariff and current_soc < 85 and status_val in ['running', 'force']`.
+  - **`stop_condition`**: `current_soc >= 85 or not is_cheap_tariff or status_val not in ['running', 'force']`.
+- Eliminates duplicate decision formulas between the two automations and guarantees that `opportunity_min_deficit_soc` (`10%`) and true grid-to-battery power checks in `Kostal min SoC Controller` are never bypassed.
 - **Self-Healing Reload Recovery (`emhass_modbus_writer.yaml`)**:
-  - `start_condition` accepts `['done', 'wait', 'running', 'force', 'unknown', 'unavailable']` (relying on `mode: single` to prevent duplicate loops) so an automation reload or Home Assistant restart while `input_select.pv_battery_emhass_status` is `running` never deadlocks subsequent runs.
-  - If `input_status` is orphaned in `running` after a reload/restart and `start_condition` or `allowed_charge_price_tiers` no longer holds, the blueprint automatically resets `input_status` to `done`.
+  - `start_condition` accepts `['running', 'force']` (relying on `mode: single` to prevent duplicate loops) so an automation reload or Home Assistant restart while `input_select.pv_battery_emhass_status` is `running` never deadlocks subsequent runs.
   - Retains 20 execution traces (`trace: stored_traces: 20`) so the 5-minute polling trigger does not evict diagnostic traces within 25 minutes.

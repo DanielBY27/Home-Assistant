@@ -1,0 +1,39 @@
+{
+  "_comment": "Hysteresis during active opportunity charging: Started at 15% with target 30% (deficit 15% >= 10%). Now battery reached 24% (deficit 6% < 10%, still < 30%) while status is 'running'. Must CONTINUE charging until 30% is reached!",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "input_select.pv_battery_emhass_status": "running",
+    "sensor.scb_battery_soc": "24",
+    "number.scb_battery_min_soc": "30",
+    "sensor.scb_dc1_power": "300",
+    "sensor.scb_dc2_power": "300",
+    "sensor.p_pv_forecast": "3500",
+    "sensor.p_batt_forecast": "-2000",
+    "sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute": "3.5",
+    "sensor.energy_price_tier": "MODERATE",
+    "sensor.soc_batt_forecast": {
+      "state": "30",
+      "attributes": {
+        "battery_scheduled_soc": [
+          {"soc_batt_forecast": 30},
+          {"soc_batt_forecast": 35}
+        ]
+      }
+    }
+  },
+  "trigger": {
+    "id": "time_pattern_cycle"
+  },
+  "now": "2026-11-29T10:35:10+01:00",
+  "expected": {
+    "context": {
+      "state": "OPPORTUNITY_GRID_CHARGE",
+      "is_opportunity_charge": true,
+      "target_soc": 30,
+      "target_battery_status": "running",
+      "need_status_update": false,
+      "need_soc_update": false
+    }
+  }
+}

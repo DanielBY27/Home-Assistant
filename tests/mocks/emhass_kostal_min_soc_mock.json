@@ -14,6 +14,7 @@
     "emhass_soc_batt_forecast_sensor": "sensor.soc_batt_forecast",
     "emhass_p_pv_forecast_sensor": "sensor.p_pv_forecast",
     "emhass_p_load_forecast_sensor": "sensor.p_load_forecast",
+    "emhass_p_grid_forecast_sensor": "sensor.p_grid_forecast",
     "emhass_hold_power_threshold": 50,
     "home_power_sensor": "sensor.scb_home_power",
     "home_power_from_grid_sensor": "sensor.scb_home_power_from_grid",
@@ -93,6 +94,10 @@
     },
     "sensor.p_load_forecast": {
       "state": "500",
+      "attributes": {}
+    },
+    "sensor.p_grid_forecast": {
+      "state": "0",
       "attributes": {}
     },
     "sensor.energy_price_tier": {

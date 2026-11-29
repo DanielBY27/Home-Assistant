@@ -158,6 +158,14 @@ blueprint:
             entity:
               filter:
                 domain: sensor
+        emhass_p_grid_forecast_sensor:
+          name: EMHASS Grid Power Forecast Sensor
+          description: Forecasted grid import/export power in Watts (sensor.p_grid_forecast).
+          default: sensor.p_grid_forecast
+          selector:
+            entity:
+              filter:
+                domain: sensor
         emhass_hold_power_threshold:
           name: EMHASS Hold Power Threshold (W)
           description: Threshold below which battery power forecast is considered holding/charging.
@@ -401,6 +409,7 @@ variables:
   input_emhass_soc_batt_forecast_sensor: !input emhass_soc_batt_forecast_sensor
   input_emhass_p_pv_forecast_sensor: !input emhass_p_pv_forecast_sensor
   input_emhass_p_load_forecast_sensor: !input emhass_p_load_forecast_sensor
+  input_emhass_p_grid_forecast_sensor: !input emhass_p_grid_forecast_sensor
   input_emhass_hold_power_threshold: !input emhass_hold_power_threshold
 
   input_home_power_sensor: !input home_power_sensor
@@ -440,6 +449,7 @@ variables:
     {% set is_cheap_tariff = price_tier in allowed_tiers %}
     {% set p_pv_fc = states(input_emhass_p_pv_forecast_sensor) | float(0.0) %}
     {% set p_load_fc = states(input_emhass_p_load_forecast_sensor) | float(0.0) %}
+    {% set p_grid_fc = states(input_emhass_p_grid_forecast_sensor) | float(0.0) %}
     {% set p_batt_fc = states(input_emhass_p_batt_forecast_sensor) | float(0.0) %}
     {% set emhass_target_soc = states(input_emhass_soc_batt_forecast_sensor) | float(current_soc) %}
     {% set is_emhass_valid = (
@@ -462,6 +472,7 @@ variables:
       "is_cheap_tariff": is_cheap_tariff,
       "p_pv_fc": p_pv_fc,
       "p_load_fc": p_load_fc,
+      "p_grid_fc": p_grid_fc,
       "p_batt_fc": p_batt_fc,
       "emhass_target_soc": emhass_target_soc,
       "is_emhass_valid": is_emhass_valid,
@@ -558,9 +569,26 @@ actions:
         {% set protect_battery_for_peak = (is_cheap_tariff and not has_solar_abundance) %}
         {% set emhass_wants_hold = (config.is_emhass_valid and config.p_batt_fc <= config.emhass_hold_threshold) %}
 
-        {# --- PV Deficit & Opportunity Charging --- #}
+        {# --- PV Deficit, EMHASS Grid Charge & Opportunity Charging (with Hysteresis) --- #}
         {% set pv_deficit = [0.0, config.p_pv_fc - config.pv_power] | max %}
         {% set soc_deficit = [0.0, config.emhass_target_soc - config.current_soc] | max %}
+        {% set emhass_grid_to_batt_w = [0.0, (-config.p_batt_fc) - config.p_pv_fc] | max %}
+        {% set is_already_charging = config.battery_status in ['running', 'force'] %}
+        {% set is_force_charge = (config.battery_status == 'force' and is_cheap_tariff and config.current_soc < config.max_protect_soc) %}
+
+        {# Start new grid charge only when soc_deficit >= opportunity_min_deficit_soc; once running, continue until target_soc is reached #}
+        {% set soc_deficit_ok = (soc_deficit >= 1.0) if is_already_charging else (soc_deficit >= config.opportunity_min_deficit_soc) %}
+
+        {% set is_emhass_grid_charge = (
+          is_cheap_tariff and
+          not has_solar_abundance and
+          config.is_emhass_valid and
+          config.current_soc < config.max_protect_soc and
+          soc_deficit_ok and
+          emhass_grid_to_batt_w >= 500.0 and
+          config.p_grid_fc > (config.p_load_fc + 500.0)
+        ) %}
+
         {% set is_opportunity_charge = (
           config.opportunity_charge_enabled and
           is_cheap_tariff and
@@ -568,17 +596,20 @@ actions:
           config.is_emhass_valid and
           config.current_soc < config.max_protect_soc and
           config.solcast_remaining <= config.opportunity_max_solcast_rem_kwh and
-          soc_deficit >= config.opportunity_min_deficit_soc and
-          (pv_deficit >= config.opportunity_min_pv_deficit_w or config.p_batt_fc < -500)
+          soc_deficit_ok and
+          (pv_deficit >= config.opportunity_min_pv_deficit_w or config.p_batt_fc < -500.0)
         ) %}
 
         {# --- Calculated Target SoC Options --- #}
         {% set rounded_current = ((config.current_soc / 5) | round(0) * 5) | int(10) %}
-        {% set tariff_protect_soc = [config.hardware_floor_soc, [rounded_current, config.max_protect_soc] | min] | max %}
-        {% set load_peak_protect_soc = [config.hardware_floor_soc, [rounded_current, config.max_protect_soc] | min] | max %}
+        {% set ceil_current = ((config.current_soc / 5) | round(0, 'ceil') * 5) | int(10) %}
+        {# Ratchet: do not drop min_soc 5% below current_soc if current_min_setting already protects ceil_current #}
+        {% set base_protect_soc = ceil_current if (config.current_min_setting >= ceil_current and config.current_soc > rounded_current) else rounded_current %}
+        {% set tariff_protect_soc = [config.hardware_floor_soc, [base_protect_soc, config.max_protect_soc] | min] | max %}
+        {% set load_peak_protect_soc = [config.hardware_floor_soc, [base_protect_soc, config.max_protect_soc] | min] | max %}
 
         {% set target_rounded_charge = ((config.emhass_target_soc / 5) | round(0, 'ceil') * 5) | int(10) %}
-        {% set emhass_grid_charge_soc = [config.hardware_floor_soc, [target_rounded_charge, config.max_protect_soc] | min] | max %}
+        {% set emhass_grid_charge_soc = config.max_protect_soc if is_force_charge else ([config.hardware_floor_soc, [target_rounded_charge, config.max_protect_soc] | min] | max) %}
 
         {% set opportunity_charge_soc = [config.hardware_floor_soc, [target_rounded_charge, config.max_protect_soc] | min] | max %}
 
@@ -586,27 +617,31 @@ actions:
         {% set hold_rounded = ((hold_raw / 5) | round(0) * 5) | int(10) %}
         {% set emhass_hold_soc = [config.hardware_floor_soc, [hold_rounded, config.max_protect_soc] | min] | max %}
 
-        {# --- Flat State Machine --- #}
-        {% set is_battery_grid_charging = config.battery_status in ['running', 'force'] %}
-
-        {% if is_battery_grid_charging %}
+        {# --- Flat State Machine (Single Source of Truth for Battery Status & Min SoC) --- #}
+        {% if is_force_charge or is_emhass_grid_charge %}
           {% set state_name = 'GRID_CHARGE' %}
           {% set target_soc = emhass_grid_charge_soc %}
-        {% elif is_load_peak %}
-          {% set state_name = 'LOAD_PEAK_PROTECT' %}
-          {% set target_soc = load_peak_protect_soc %}
+          {% set target_battery_status = 'force' if is_force_charge else 'running' %}
         {% elif is_opportunity_charge %}
           {% set state_name = 'OPPORTUNITY_GRID_CHARGE' %}
           {% set target_soc = opportunity_charge_soc %}
+          {% set target_battery_status = 'running' %}
+        {% elif is_load_peak %}
+          {% set state_name = 'LOAD_PEAK_PROTECT' %}
+          {% set target_soc = load_peak_protect_soc %}
+          {% set target_battery_status = 'done' %}
         {% elif protect_battery_for_peak %}
           {% set state_name = 'TARIFF_PEAK_PROTECT' %}
           {% set target_soc = [tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else config.hardware_floor_soc] | max %}
+          {% set target_battery_status = 'done' %}
         {% else %}
           {% set state_name = 'NORMAL_SELF_CONSUMPTION' %}
           {% set target_soc = config.hardware_floor_soc %}
+          {% set target_battery_status = 'done' %}
         {% endif %}
 
         {% set need_soc_update = (config.current_min_setting != target_soc) %}
+        {% set need_status_update = (config.battery_status != target_battery_status) %}
         {% set need_usage_mode_update = (config.current_usage_mode != 'None') %}
 
         {% set res = {
@@ -614,11 +649,16 @@ actions:
           "target_soc": target_soc,
           "current_min_setting": config.current_min_setting,
           "need_soc_update": need_soc_update,
+          "target_battery_status": target_battery_status,
+          "current_battery_status": config.battery_status,
+          "need_status_update": need_status_update,
           "need_usage_mode_update": need_usage_mode_update,
           "is_load_peak": is_load_peak,
           "net_home_load": net_home_load,
           "protect_battery_for_peak": protect_battery_for_peak,
           "has_solar_abundance": has_solar_abundance,
+          "is_emhass_grid_charge": is_emhass_grid_charge,
+          "emhass_grid_to_batt_w": emhass_grid_to_batt_w,
           "is_opportunity_charge": is_opportunity_charge,
           "pv_deficit": pv_deficit,
           "soc_deficit": soc_deficit,
@@ -648,16 +688,16 @@ actions:
 
       - conditions:
           - condition: template
-            value_template: "{{ (snapshot | from_json).logger_level in ['INFO', 'WARNING'] and (context | from_json).need_soc_update }}"
+            value_template: "{{ (snapshot | from_json).logger_level in ['INFO', 'WARNING'] and ((context | from_json).need_soc_update or (context | from_json).need_status_update) }}"
         sequence:
           - action: system_log.write
             data:
               level: info
               logger: "{{ automation_logger_name }}"
               message: >
-                [INFO] Kostal min SoC Controller: State '{{ (context | from_json).state }}' -> Updating min SoC from {{ (context | from_json).current_min_setting }}% to {{ (context | from_json).target_soc }}%
+                [INFO] Kostal min SoC Controller: State '{{ (context | from_json).state }}' -> min SoC {{ (context | from_json).current_min_setting }}% -> {{ (context | from_json).target_soc }}%, Status '{{ (context | from_json).current_battery_status }}' -> '{{ (context | from_json).target_battery_status }}'
 
-  # Step 4: Modbus bus traffic protected actions
+  # Step 4: Modbus bus traffic protected actions & Battery Status Helper synchronization
   - if:
       - condition: template
         value_template: "{{ (context | from_json).need_soc_update }}"
@@ -667,6 +707,16 @@ actions:
           entity_id: !input battery_min_soc_number
         data:
           value: "{{ (context | from_json).target_soc }}"
+
+  - if:
+      - condition: template
+        value_template: "{{ (context | from_json).need_status_update }}"
+    then:
+      - action: input_select.select_option
+        target:
+          entity_id: !input battery_status_helper
+        data:
+          option: "{{ (context | from_json).target_battery_status }}"
 
   - if:
       - condition: template

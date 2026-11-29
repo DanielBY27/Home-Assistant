@@ -30,6 +30,8 @@
       "state": "OPPORTUNITY_GRID_CHARGE",
       "is_opportunity_charge": true,
       "target_soc": 35,
+      "target_battery_status": "running",
+      "need_status_update": true,
       "need_soc_update": true
     }
   }
