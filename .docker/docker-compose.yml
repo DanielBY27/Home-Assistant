@@ -1,0 +1,193 @@
+# Central AI & MCP Docker Stack: LiteLLM + MCP-Hub + SearXNG + Open WebUI + AgentsView + PostgreSQL
+services:
+  # ---------------------------------------------------------------------------
+  # 1. PostgreSQL Database Service
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: ai-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ai_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: litellm
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ai_admin} -d litellm"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ai-network
+
+  # ---------------------------------------------------------------------------
+  # 2. LiteLLM Proxy Service (Port 4000)
+  # ---------------------------------------------------------------------------
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    container_name: ai-litellm
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      PORT: 4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
+      POSTGRES_USER: ${POSTGRES_USER:-ai_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ai_admin}:${POSTGRES_PASSWORD}@postgres:5432/litellm
+      GEMINI_FREE_API_KEY: ${GEMINI_FREE_API_KEY}
+      GEMINI_PAID_API_KEY: ${GEMINI_PAID_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+    volumes:
+      - ./litellm/litellm_config.yaml:/app/config.yaml:ro
+      - ./logs/litellm:/app/logs/litellm
+    command: ["--config", "/app/config.yaml", "--detailed_debug"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:4000/health/liveliness\")'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - ai-network
+
+  # ---------------------------------------------------------------------------
+  # 3. MCP Hub Service (Port 8080)
+  # ---------------------------------------------------------------------------
+  mcp-hub:
+    build:
+      context: ./mcp-hub
+      dockerfile: Dockerfile
+    container_name: ai-mcp-hub
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      HA_MCP_URL: ${HA_MCP_URL:-http://homeassistant.local:8123/api/webhook/unconfigured}
+      HA_URL: ${HA_URL:-http://homeassistant.local:8123}
+      HA_TOKEN: ${HA_TOKEN:-unconfigured-ha-token}
+      HOMEASSISTANT_URL: ${HA_URL:-http://homeassistant.local:8123}
+      HOMEASSISTANT_TOKEN: ${HA_TOKEN:-unconfigured-ha-token}
+    volumes:
+      - ./mcp-hub/mcp_servers.json:/app/mcp_servers.json:ro
+      - ./data/memory:/data/memory
+      - ./credentials:/credentials:ro
+      - ./logs/mcp-hub:/app/logs/mcp-hub
+    depends_on:
+      searxng:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/status || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - ai-network
+
+  # ---------------------------------------------------------------------------
+  # 4. SearXNG Meta-Search Service (Port 8081 -> 8080)
+  # ---------------------------------------------------------------------------
+  searxng:
+    image: searxng/searxng:latest
+    container_name: ai-searxng
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET}
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8080/\")'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - ai-network
+
+  # ---------------------------------------------------------------------------
+  # 5. Open WebUI Service (Port 3000 -> 8080)
+  # ---------------------------------------------------------------------------
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: ai-open-webui
+    restart: unless-stopped
+    ports:
+      - "3000:8080"
+    environment:
+      OPENAI_API_BASE_URL: http://litellm:4000/v1
+      OPENAI_API_KEY: ${LITELLM_MASTER_KEY}
+      WEBUI_NAME: "AI Stack Tasks & Chat"
+      DEFAULT_MODELS: "cheap-tasks"
+    volumes:
+      - ./data/open-webui:/app/backend/data
+    depends_on:
+      litellm:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - ai-network
+
+  # ---------------------------------------------------------------------------
+  # 6. AgentsView Service (Port 3001 -> 8080)
+  # ---------------------------------------------------------------------------
+  agentsview:
+    image: ghcr.io/kenn-io/agentsview:latest
+    container_name: ai-agentsview
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:8080"
+    environment:
+      AGENTSVIEW_MODE: pg-serve
+      AGENTSVIEW_PG_URL: postgres://${POSTGRES_USER:-ai_admin}:${POSTGRES_PASSWORD}@postgres:5432/agentsview?sslmode=disable
+      AGENTSVIEW_PG_ALLOW_INSECURE: "true"
+      AGENTSVIEW_PG_MACHINE: ${COMPUTERNAME:-windows-host}
+      AGENTSVIEW_REQUIRE_AUTH: "false"
+    volumes:
+      - ${USERPROFILE}/.claude:/root/.claude:ro
+      - ${USERPROFILE}/.gemini:/root/.gemini:ro
+      - ${USERPROFILE}/.cline:/root/.cline:ro
+      - ${USERPROFILE}/.copilot:/root/.copilot:ro
+    command:
+      - "pg"
+      - "serve"
+      - "--push-watch"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "--require-auth=false"
+      - "--public-url"
+      - "http://localhost:3001"
+      - "--public-origin"
+      - "http://127.0.0.1:3001,http://localhost:3001,http://[::1]:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q '200 OK'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - ai-network
+
+networks:
+  ai-network:
+    name: ai-stack-network
+    driver: bridge

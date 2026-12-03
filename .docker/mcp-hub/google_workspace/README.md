@@ -64,8 +64,5 @@ Configure in `~/.gemini/config/mcp_config.json`:
 }
 ```
 
-### Standalone Docker Build
-```bash
-docker build -t google-workspace-mcp .mcp/google_workspace
-docker run -i --rm -v "${PWD}:/app" google-workspace-mcp
-```
+### Docker
+This server runs inside the central `ai-mcp-hub` container (see `.docker/README.md`) and is exposed at `http://localhost:8080/servers/google_workspace/sse`. No standalone container is needed.

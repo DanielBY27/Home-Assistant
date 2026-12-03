@@ -31,17 +31,9 @@ Home-Assistant/
 │   ├── blueprints/        # Yaml instantiations of the blueprints
 │   └── sensors/           # Template helpers and virtual sensors
 │
-├── .mcp/                  # Model Context Protocol (MCP) servers
-│   ├── google_workspace/  # Google Drive & Sheets MCP server
-│   │   ├── Dockerfile     # Container definition for standalone MCP server
-│   │   ├── requirements.txt
-│   │   ├── pyproject.toml
-│   │   ├── README.md
-│   │   └── src/           # Implementation package (auth, drive, sheets, cli)
-│   └── memory/            # Persistent Knowledge Graph MCP server
-│       ├── Dockerfile     # Container definition based on mcp/memory
-│       ├── README.md      # Documentation and usage guide
-│       └── data/          # Persistent knowledge graph storage (memory.json)
+├── .docker/               # Central AI & MCP Docker stack (see .docker/README.md)
+│   ├── mcp-hub/           # MCP SSE hub (incl. google_workspace server source)
+│   └── data/memory/       # Canonical Knowledge Graph storage (memory.json)
 │
 ├── .agents/               # AI Agent skills and read-only skill submodules
 │   ├── skills.json        # Skill discovery path config for nested submodules

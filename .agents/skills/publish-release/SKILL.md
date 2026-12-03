@@ -101,9 +101,9 @@ flowchart TD
        ```powershell
        scp blueprints/automation/*.yaml homeassistant:/config/blueprints/automation/
        ```
-     - Reload automations via `ha_mcp`: `ha_call_service(domain="automation", service="reload", wait=false)`.
+     - Reload automations via `home_assistant`: `ha_call_service(domain="automation", service="reload", wait=false)`.
    - **Dashboards**: Update `name: vYYYYMM[-N]` under `button_card_templates.version_footer.name` (around line 1183) in `dashboards/kiosk.yaml`.
-     - Deploy dashboard to Home Assistant via `ha_mcp` (`ha_config_set_dashboard`):
+     - Deploy dashboard to Home Assistant via `home_assistant` (`ha_config_set_dashboard`):
        - Retrieve current config and `config_hash` via `ha_config_get_dashboard(url_path="dashboard-kiosk")`.
        - Read acknowledgment key via `ha_get_skill_guide` if needed for strict best practice mode (`BestPracticeKey`).
        - Apply updated version using `python_transform`:
@@ -121,7 +121,7 @@ flowchart TD
    - **Stage and Commit on `develop`**:
      - **Only after** the files and the Knowledge Graph have been updated, stage all modified files and commit:
        ```powershell
-       git add blueprints/automation/*.yaml dashboards/kiosk.yaml .mcp/memory/data/memory.json
+       git add blueprints/automation/*.yaml dashboards/kiosk.yaml .docker/data/memory/memory.json
        git commit -m "chore(release): bump modified blueprint and dashboard versions to <version> for main release"
        ```
    - Report commit hash, HA sync status, knowledge graph status, and ask for confirmation to proceed to **Phase 4**.

@@ -2,10 +2,10 @@
 
 import json
 from typing import Any, List, Optional
-from mcp.server.mcpserver import MCPServer
+from mcp.server.fastmcp import FastMCP
 from google_workspace.drive_sheets import GoogleDriveSheetsManager
 
-server = MCPServer("google-workspace-local")
+server = FastMCP("google-workspace-local")
 
 
 @server.tool()

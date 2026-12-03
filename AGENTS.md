@@ -7,7 +7,7 @@ Authoritative guidelines for all AI coding assistants (**Claude**, **Cline**, **
 ## 1. Core Directives & Guardrails
 
 ### Security & Secrets Guardrail (CRITICAL / NON-NEGOTIABLE)
-- **Zero Secret Read / Write Access**: **NEVER** read, inspect, extract, print, or modify passwords, API tokens, credentials, or sensitive configuration files on Home Assistant (`/config/secrets.yaml`, `.storage/*` auth tokens, environment variables) — neither via **SSH**, **SFTP/SCP**, nor **`ha_mcp`**.
+- **Zero Secret Read / Write Access**: **NEVER** read, inspect, extract, print, or modify passwords, API tokens, credentials, or sensitive configuration files on Home Assistant (`/config/secrets.yaml`, `.storage/*` auth tokens, environment variables) — neither via **SSH**, **SFTP/SCP**, nor **`home_assistant`**.
 - **Mandatory User Handoff**: Whenever a task requires adding, reading, updating, or verifying a secret or credential, **stop immediately and instruct the user to perform those steps manually** with a concise step-by-step guide in German (e.g., which key to add to `secrets.yaml` and how to reference it via `!secret <key_name>`).
 
 ### Communication & Documentation
@@ -47,7 +47,7 @@ Before performing domain-specific tasks, read and apply the matching skill:
 ## 3. Tool Priority, Python Execution & Testing
 
 ### Tool Access Hierarchy
-1. **`ha_mcp` (Primary)**: Live entity states, Jinja2 evaluation (`ha_eval_template`), logs (`ha_get_logs`), system health (`ha_get_system_health`), and updating automations, scripts, helpers, scenes, or dashboards.
+1. **`home_assistant` (Primary)**: Live entity states, Jinja2 evaluation (`ha_eval_template`), logs (`ha_get_logs`), system health (`ha_get_system_health`), and updating automations, scripts, helpers, scenes, or dashboards.
 2. **Blueprint Transfer**: Use `ha_manage_blueprints` or `scp` (`admin` SSH user lacks direct write permissions on `/config/blueprints/`).
 3. **Python Script Runner ([`tools/run_python.ps1`](./tools/run_python.ps1))**:
    - **Local Docker Container (Default)**: Runs scripts inside `home-assistant-tests` with zero host Python dependency:
@@ -73,7 +73,7 @@ Before performing domain-specific tasks, read and apply the matching skill:
 
 ## 4. Persistent Knowledge Graph (`mcp/memory`)
 
-Stored in [`.mcp/memory/data/memory.json`](./.mcp/memory/data/memory.json) (see [`.mcp/memory/README.md`](./.mcp/memory/README.md)).
+Stored in [`.docker/data/memory/memory.json`](./.docker/data/memory/memory.json) (see [`.docker/data/memory/README.md`](./.docker/data/memory/README.md)), served by the central MCP hub (`http://localhost:8080/servers/memory/sse`).
 - **Knowledge-Graph-First**: Always query `search_nodes` or `open_nodes` *before* scanning directories or large YAML files to retrieve entity IDs, system versions (`system:homeassistant`), release version targets (`release_version_targets`), and component relations.
 - **Mandatory Sync on Changes**: Whenever files, skills, tools, or entities are added, modified, or deleted in Git, update the Knowledge Graph (`create_entities`, `add_observations`, `create_relations`, `delete_entities`) in the same changeset.
 - **Canonical Schema**:

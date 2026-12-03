@@ -2,7 +2,7 @@ FROM python:3.12-alpine
 
 WORKDIR /app
 
-ENV PYTHONPATH=/app/.mcp/google_workspace/src:/app
+ENV PYTHONPATH=/app/.docker/mcp-hub/google_workspace/src:/app
 
 # Install dependencies for Home Assistant testing and Google Drive/Sheets MCP server
 RUN pip install --no-cache-dir \

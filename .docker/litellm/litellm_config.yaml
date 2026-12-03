@@ -1,0 +1,70 @@
+# LiteLLM Configuration
+# Central AI & MCP Docker Stack: Free-Tier-First Routing & PostgreSQL Observability
+
+model_list:
+  # ---------------------------------------------------------------------------
+  # Fast Agent: Routine / Fast Development Tasks
+  # ---------------------------------------------------------------------------
+  - model_name: fast-agent
+    litellm_params:
+      model: gemini/gemini-3.8-flash
+      api_key: "os.environ/GEMINI_FREE_API_KEY"
+      rpm: 15
+      tpm: 1000000
+
+  - model_name: fast-agent-paid
+    litellm_params:
+      model: gemini/gemini-3.8-flash
+      api_key: "os.environ/GEMINI_PAID_API_KEY"
+
+  # ---------------------------------------------------------------------------
+  # Smart Agent: Complex Reasoning & Coding
+  # ---------------------------------------------------------------------------
+  - model_name: smart-agent
+    litellm_params:
+      model: gemini/gemini-4-neon
+      api_key: "os.environ/GEMINI_FREE_API_KEY"
+      rpm: 2
+      tpm: 32000
+
+  - model_name: smart-agent-paid
+    litellm_params:
+      model: gemini/gemini-4-neon
+      api_key: "os.environ/GEMINI_PAID_API_KEY"
+
+  - model_name: smart-agent-claude
+    litellm_params:
+      model: anthropic/claude-sonnet-5-5
+      api_key: "os.environ/ANTHROPIC_API_KEY"
+
+  # ---------------------------------------------------------------------------
+  # Cheap Tasks: Open WebUI & Background Automations (Strictly Free-Tier)
+  # ---------------------------------------------------------------------------
+  - model_name: cheap-tasks
+    litellm_params:
+      model: gemini/gemini-3.8-flash
+      api_key: "os.environ/GEMINI_FREE_API_KEY"
+
+router_settings:
+  # Fallbacks triggered on RateLimitError (429), ContextWindowExceededError, or API errors
+  fallbacks:
+    - fast-agent: ["fast-agent-paid"]
+    - smart-agent: ["smart-agent-paid", "smart-agent-claude"]
+  num_retries: 0
+  timeout: 60
+  allowed_fails: 1
+  cooldown_time: 60
+
+general_settings:
+  master_key: "os.environ/LITELLM_MASTER_KEY"
+  database_url: "os.environ/DATABASE_URL"
+  store_model_in_db: True
+  proxy_batch_write_at: 1
+
+litellm_settings:
+  drop_params: True
+  telemetry: False
+  json_logs: True
+  set_verbose: False
+  # File logging target within container
+  output_parse_log_path: "/app/logs/litellm/"

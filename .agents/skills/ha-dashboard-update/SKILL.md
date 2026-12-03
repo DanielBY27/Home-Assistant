@@ -1,6 +1,6 @@
 ---
 name: ha-dashboard-update
-description: Safe inspection, validation, conversion, and live update workflow for the Kiosk Lovelace dashboard via container-first tooling (tools/run_python.ps1 tools/dashboard_cli.py) and ha_mcp.
+description: Safe inspection, validation, conversion, and live update workflow for the Kiosk Lovelace dashboard via container-first tooling (tools/run_python.ps1 tools/dashboard_cli.py) and home_assistant.
 ---
 
 # HA Dashboard Update Skill (Kiosk Deployment)

@@ -1,0 +1,27 @@
+# Ignore environment and secret files
+.env
+.env.*
+!.env.example
+
+# Ignore persistent runtime data except memory knowledge graph
+data/*
+!data/.gitkeep
+!data/memory
+data/memory/*
+!data/memory/.gitkeep
+!data/memory/README.md
+!data/memory/memory.json
+data/open-webui/*
+!data/open-webui/.gitkeep
+data/postgres/*
+!data/postgres/.gitkeep
+
+# Ignore credentials & OAuth tokens
+credentials/*
+!credentials/.gitkeep
+!credentials/README.md
+
+# Ignore logs
+logs/*
+!logs/.gitkeep
+logs/**

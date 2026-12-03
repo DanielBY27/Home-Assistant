@@ -1,0 +1,24 @@
+# SearXNG configuration for Central AI & MCP Stack
+use_default_settings: true
+
+general:
+  debug: false
+  instance_name: "Local SearXNG"
+
+server:
+  # Secret key is injected or set via env variable SEARXNG_SECRET
+  secret_key: "searxng_secret_key_placeholder"
+  limiter: false
+  image_proxy: false
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  default_lang: ""
+  formats:
+    - html
+    - json
+
+outgoing:
+  request_timeout: 5.0
+  max_request_timeout: 10.0

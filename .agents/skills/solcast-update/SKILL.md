@@ -1,6 +1,6 @@
 ---
 name: solcast-update
-description: Fast, token-efficient Solcast synchronization and intelligent damp factor calculation. Reads solcast_data_logger.csv from Home Assistant via SSH, appends data to Google Sheets ('Import'), expands formulas in 'Auswertung', extracts 'Pivot-Tabelle 1' damp factor stats, analyzes the curve with AI-assisted solar domain logic (shading, weather weighting, curve smoothing), updates the automation directly in Home Assistant via ha_mcp, and synchronizes the local Git repository.
+description: Fast, token-efficient Solcast synchronization and intelligent damp factor calculation. Reads solcast_data_logger.csv from Home Assistant via SSH, appends data to Google Sheets ('Import'), expands formulas in 'Auswertung', extracts 'Pivot-Tabelle 1' damp factor stats, analyzes the curve with AI-assisted solar domain logic (shading, weather weighting, curve smoothing), updates the automation directly in Home Assistant via home_assistant, and synchronizes the local Git repository.
 ---
 
 # Solcast Data Sync & Intelligent Damp Factor Optimization
@@ -20,7 +20,7 @@ This script automatically:
 0. Verifies that `credentials/` and Google API credentials (`service_account.json` or `token.json`/`client_secret.json`) exist upfront.
 1. Reads `/config/solcast_data_logger.csv` from Home Assistant via SSH (`homeassistant`).
 2. If empty, proceeds directly to the evaluation step.
-3. Appends new rows to Google Sheet `1Iq5dkjayb4yvALm_uNDdIcQKYLmsaXzeTYg05pACqgQ` (tab `Import`) via Docker Google API (implemented in `.mcp/google_workspace`).
+3. Appends new rows to Google Sheet `1Iq5dkjayb4yvALm_uNDdIcQKYLmsaXzeTYg05pACqgQ` (tab `Import`) via Docker Google API (implemented in `.docker/mcp-hub/google_workspace`).
 4. Expands formulas in tab `Auswertung` to match the new row count.
 5. Clears `/config/solcast_data_logger.csv` on Home Assistant (`sudo truncate -s 0 ...`).
 6. Fetches and outputs the latest damp factors for the active month from `Pivot-Tabelle 1`.
@@ -36,10 +36,10 @@ Do NOT just blindly copy raw numbers. Apply intelligent solar forecasting logic:
 
 #### Step 3: Update Automation in Home Assistant (via MCP Server)
 If damp factors for the current month changed:
-1. Read current automation config using `ha_mcp`:
+1. Read current automation config using `home_assistant`:
    Call `ha_config_get_automation(identifier="automation.pv_forecast_damp_factor_solcast")` to retrieve the config and `config_hash`.
 2. Update the `damp_factor_string` overrides dictionary for the current month with the optimized hourly factors.
-3. Apply changes via `ha_mcp`:
+3. Apply changes via `home_assistant`:
    Call `ha_config_set_automation(identifier="automation.pv_forecast_damp_factor_solcast", config_hash=..., config=...)`.
    *(No Home Assistant restart or reload required; the HA API applies config changes immediately).*
 

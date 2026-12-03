@@ -51,7 +51,7 @@ if (-not $AnalyzeOnly) {
 
         try {
             Write-Host "2. Synchronisiere Daten nach Google Sheets ('Import' & 'Auswertung')..." -ForegroundColor Cyan
-            docker run --rm -v "${PWD}:/app" -e PYTHONPATH=/app/.mcp/google_workspace/src:/app -w /app home-assistant-tests python -m google_workspace.cli sync-solcast --csv-file $tempCsv
+            docker run --rm -v "${PWD}:/app" -e PYTHONPATH=/app/.docker/mcp-hub/google_workspace/src:/app -w /app home-assistant-tests python -m google_workspace.cli sync-solcast --csv-file $tempCsv
             if ($LASTEXITCODE -ne 0) {
                 Write-Error "Fehler bei der Google Sheets Synchronisation."
                 exit $LASTEXITCODE
@@ -69,7 +69,7 @@ if (-not $AnalyzeOnly) {
 }
 
 Write-Host "`n4. Lese aktuelle Dämpfungsfaktoren aus 'Pivot-Tabelle 1'..." -ForegroundColor Cyan
-docker run --rm -v "${PWD}:/app" -e PYTHONPATH=/app/.mcp/google_workspace/src:/app -w /app home-assistant-tests python -m google_workspace.cli get-pivot @monthArg
+docker run --rm -v "${PWD}:/app" -e PYTHONPATH=/app/.docker/mcp-hub/google_workspace/src:/app -w /app home-assistant-tests python -m google_workspace.cli get-pivot @monthArg
 
 Write-Host "`n5. Berechne wettergewichtete Dämpfungs-Empfehlungen aus 'Auswertung'..." -ForegroundColor Cyan
-docker run --rm -v "${PWD}:/app" -e PYTHONPATH=/app/.mcp/google_workspace/src:/app -w /app home-assistant-tests python -m google_workspace.cli analyze-dampening @monthArg
+docker run --rm -v "${PWD}:/app" -e PYTHONPATH=/app/.docker/mcp-hub/google_workspace/src:/app -w /app home-assistant-tests python -m google_workspace.cli analyze-dampening @monthArg

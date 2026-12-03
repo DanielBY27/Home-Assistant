@@ -17,6 +17,18 @@ tests/__pycache__/
 # Credentials & Tokens
 *.token.json
 token.json
+.docker/.env
+.docker/.env.*
+!.docker/.env.example
+.docker/data/*
+!.docker/data/.gitkeep
+.docker/data/**
+.docker/credentials/*
+!.docker/credentials/.gitkeep
+.docker/credentials/**
+.docker/logs/*
+!.docker/logs/.gitkeep
+.docker/logs/**
 
 # IDE/Editor
 .vscode/ # VS Code Workspace-Einstellungen

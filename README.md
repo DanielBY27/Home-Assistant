@@ -139,9 +139,34 @@ Working examples are located in [`examples/blueprints/`](./examples/blueprints/)
 
 ## AI Agents & Knowledge Graph Context
 
-This repository utilizes a containerized persistent **Knowledge Graph** via the Model Context Protocol (`mcp/memory`).
+This repository utilizes a containerized persistent **Knowledge Graph** via the Model Context Protocol (`memory` server of the central MCP hub, stored in `.docker/data/memory/memory.json`).
 
 AI coding assistants (Gemini / Antigravity, Claude, Cline) querying this repository are instructed to consult the Knowledge Graph (`search_nodes`, `open_nodes`) for fine-grained entity IDs, Modbus register mappings, and component relationships rather than scanning raw configuration files. Detailed instructions are maintained in [AGENTS.md](./AGENTS.md) and `.agents/skills/`.
+
+---
+
+## Central AI & MCP Docker Stack
+
+All MCP servers (`memory`, `google_workspace`, `home_assistant`, `web_search`) run centrally in one Docker Compose stack in [`.docker/`](./.docker/). Clients (Claude Code, Antigravity) connect via SSE endpoints (`http://localhost:8080/servers/<name>/sse`) and never start their own MCP containers. Full setup and client configuration: [`.docker/README.md`](./.docker/README.md).
+
+**Daily workflow:**
+```powershell
+.\.docker\docker-up.ps1     # start all 6 containers + health checks
+.\.docker\docker-down.ps1   # stop the stack
+```
+
+| URL | Service |
+| :--- | :--- |
+| `http://localhost:3000` | Open WebUI (chat via LiteLLM `cheap-tasks`) |
+| `http://localhost:3001` | AgentsView (session analytics) |
+| `http://localhost:4000/ui` | LiteLLM Admin UI (cost & usage) |
+| `http://localhost:8080` | MCP Hub (SSE endpoints `/servers/<name>/sse`) |
+| `http://localhost:8081` | SearXNG (meta-search, JSON API) |
+
+**Sync local agent sessions to AgentsView:** the container pushes sessions automatically (`--push-watch`). To trigger a one-shot push manually:
+```powershell
+docker exec ai-agentsview agentsview pg push
+```
 
 ---
 

@@ -5,11 +5,11 @@ description: Deep health, database bloat, and post-update compatibility check fo
 
 # Home Assistant System Health & Update Audit
 
-Performs a non-destructive health, database bloat, and version-update compatibility audit across live Home Assistant (`ha_mcp`), the OS filesystem/SQLite database (`tools/run_python.ps1 -Ssh`), local blueprints/dashboards, and the persistent Knowledge Graph (`memory` MCP).
+Performs a non-destructive health, database bloat, and version-update compatibility audit across live Home Assistant (`home_assistant`), the OS filesystem/SQLite database (`tools/run_python.ps1 -Ssh`), local blueprints/dashboards, and the persistent Knowledge Graph (`memory` MCP).
 
 ---
 
-## 1. Live Health, Versions & Log Audit (`ha_mcp`)
+## 1. Live Health, Versions & Log Audit (`home_assistant`)
 
 1. **System Health, Repairs & Versions**:
    Call `ha_get_system_health(include="repairs,config_check,dead_entities")` and `ha_get_integration()`.
@@ -45,7 +45,7 @@ If Step 1 detects a Home Assistant Core version jump compared to `system:homeass
    - Check registered resources via `ha_config_list_dashboard_resources`.
    - Validate `dashboards/kiosk.yaml` (`.\tools\run_python.ps1 tools/dashboard_cli.py validate dashboards/kiosk.yaml --strict`) and run local Docker tests (`.\tests\run_tests.ps1`).
 3. **Knowledge Graph Sync**:
-   - Update `system:homeassistant` observations and component relations in `memory` MCP and commit updated `.mcp/memory/data/memory.json`.
+   - Update `system:homeassistant` observations and component relations in `memory` MCP and commit updated `.docker/data/memory/memory.json`.
 
 ---
 
