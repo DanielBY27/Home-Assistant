@@ -28,6 +28,10 @@ All files in this module are located in [blueprints/automation/](./).
     - [emhass_basic_trigger_tumble_dryer.yaml](../../examples/blueprints/emhass_basic_trigger_tumble_dryer.yaml)
     - [emhass_basic_trigger_water_boiler.yaml](../../examples/blueprints/emhass_basic_trigger_water_boiler.yaml)
     - [emhass_basic_trigger_go_echarger.yaml](../../examples/blueprints/emhass_basic_trigger_go_echarger.yaml) (configured with `device_type: "go-e"`)
+* **[emhass_kostal_min_soc_controller.yaml](./emhass_kostal_min_soc_controller.yaml)**:
+  - Single source of truth for dynamic Kostal Plenticore `number.scb_battery_min_soc` and `input_select.pv_battery_emhass_status`. Supports EMHASS grid charging, opportunity charging, household load peak protection, tariff peak protection, stateless `Winter Mode Step 1` minimum SoC floor protection (`winter_recovery_soc`), and an optional absolute force-charging time window (`FORCE_WINDOW_CHARGE`).
+  - *Dependencies*: Kostal inverter sensors (`sensor.scb_battery_soc`, `sensor.scb_home_power`, `sensor.scb_energy_manager_state`), EMHASS forecasts, and `sensor.energy_price_tier`.
+  - *Examples*: Instantiated config at [emhass_kostal_min_soc_controller.yaml](../../examples/blueprints/emhass_kostal_min_soc_controller.yaml).
 * **[emhass_modbus_writer.yaml](./emhass_modbus_writer.yaml)**:
   - Periodically writes data values to Modbus TCP registers in a controlled while-loop (e.g. charging battery storage from grid via Kostal Plenticore register 1034).
   - *Trigger Config*: Evaluates customizable Jinja2 templates (`start_condition` and `stop_condition`) and updates an optional status helper (`input_status`).

@@ -68,7 +68,7 @@ graph TD
 - **Centralized Parameter Management**: Full control of EMHASS configuration parameters and timers directly from Home Assistant.
 - **Dynamic Deferrable Loads**: Add or remove loads simply by maintaining standard `input_text` JSON helpers.
 - **Robust State Machine**: Lifecycle control supporting `done`, `wait`, `running`, `force`, and `surplus` (EV charging).
-- **Solar, Load Peak & Tariff Protection**: Intelligent battery management coordinating dynamic grid import windows, peak-tariff battery holding, and household load peak protection (`LOAD_PEAK_PROTECT`).
+- **Solar, Load Peak, Winter Recovery & Tariff Protection**: Intelligent battery management coordinating dynamic grid import windows, optional absolute force-charging time windows (`FORCE_WINDOW_CHARGE`), Kostal `Winter Mode Step 1` minimum SoC floor protection, peak-tariff battery holding, and household load peak protection (`LOAD_PEAK_PROTECT`).
 
 ---
 
@@ -118,6 +118,10 @@ Import the blueprints into Home Assistant:
 
 - **EMHASS Deferrable Load Controller**:
   [![Import Blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A//raw.githubusercontent.com/DanielBY27/Home-Assistant/refs/heads/main/blueprints/automation/emhass_basic_trigger.yaml)
+
+- **Kostal Min SoC Controller (Optional)**:
+  [![Import Blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A//raw.githubusercontent.com/DanielBY27/Home-Assistant/refs/heads/main/blueprints/automation/emhass_kostal_min_soc_controller.yaml)
+  *(Reference configuration: [emhass_kostal_min_soc_controller.yaml](./examples/blueprints/emhass_kostal_min_soc_controller.yaml))*
 
 - **Modbus SoC Writer (Optional)**:
   [![Import Blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A//raw.githubusercontent.com/DanielBY27/Home-Assistant/refs/heads/main/blueprints/automation/emhass_modbus_writer.yaml)

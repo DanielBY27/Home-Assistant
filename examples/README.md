@@ -20,9 +20,11 @@ The files in [examples/blueprints/](./blueprints) instantiate the core templates
    - [emhass_basic_trigger_dishwasher.yaml](./blueprints/emhass_basic_trigger_dishwasher.yaml), [washing_machine](./blueprints/emhass_basic_trigger_washing_machine.yaml), [tumble_dryer](./blueprints/emhass_basic_trigger_tumble_dryer.yaml), and [water_boiler](./blueprints/emhass_basic_trigger_water_boiler.yaml) instantiate [emhass_basic_trigger.yaml](../blueprints/automation/emhass_basic_trigger.yaml).
 3. **EV Wallbox**:
    - [emhass_basic_trigger_go_echarger.yaml](./blueprints/emhass_basic_trigger_go_echarger.yaml) instantiates [emhass_basic_trigger.yaml](../blueprints/automation/emhass_basic_trigger.yaml) with `device_type: "go-e"`.
-4. **Modbus Write**:
+4. **Kostal Min SoC Controller**:
+   - [emhass_kostal_min_soc_controller.yaml](./blueprints/emhass_kostal_min_soc_controller.yaml) instantiates [emhass_kostal_min_soc_controller.yaml](../blueprints/automation/emhass_kostal_min_soc_controller.yaml) for dynamic minimum SoC control, `Winter Mode Step 1` floor protection, and optional force-charging time windows.
+5. **Modbus Write**:
    - [emhass_modbuss_writer_pv_battery.yaml](./blueprints/emhass_modbuss_writer_pv_battery.yaml) instantiates [emhass_modbus_writer.yaml](../blueprints/automation/emhass_modbus_writer.yaml) with start/stop template conditions to control grid charging of the PV battery.
-5. **Room Control**:
+6. **Room Control**:
    - Room-specific control files (e.g. [parents](./blueprints/room_control_parents.yaml), [simon](./blueprints/room_control_simon.yaml)) instantiate [room_control.yaml](../blueprints/automation/room_control.yaml).
 
 ---

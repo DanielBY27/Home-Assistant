@@ -75,6 +75,7 @@ Before performing domain-specific tasks, read and apply the matching skill:
 
 Stored in [`.docker/data/memory/memory.json`](./.docker/data/memory/memory.json) (see [`.docker/data/memory/README.md`](./.docker/data/memory/README.md)), served by the central MCP hub (`http://localhost:8080/servers/memory/sse`).
 - **Knowledge-Graph-First**: Always query `search_nodes` or `open_nodes` *before* scanning directories or large YAML files to retrieve entity IDs, system versions (`system:homeassistant`), release version targets (`release_version_targets`), and component relations.
+- **No `.agents/tasks/` Entries (STRICT)**: **NEVER** store entities, relations, or observations referencing documents in `.agents/tasks/` or any subdirectory (e.g. `.agents/tasks/archive/`) in the Knowledge Graph. Task plans are transient work items; if any stale entries referencing `.agents/tasks/` are found, delete them immediately.
 - **Mandatory Sync on Changes**: Whenever files, skills, tools, or entities are added, modified, or deleted in Git, update the Knowledge Graph (`create_entities`, `add_observations`, `create_relations`, `delete_entities`) in the same changeset.
 - **Canonical Schema**:
   - *Entity Types*: `Blueprint`, `Dashboard`, `Skill`, `Hardware`, `Service`, `Helper`, `Sensor`, `BinarySensor`, `TemplateSensor`, `DeferrableSensor`, `Tool`, `Documentation`, `Automation`.
