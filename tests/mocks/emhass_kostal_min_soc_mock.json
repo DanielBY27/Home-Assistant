@@ -5,6 +5,8 @@
     "battery_min_soc_number": "number.scb_battery_min_soc",
     "battery_usage_mode_select": "select.battery_charging_usage_mode",
     "battery_status_helper": "input_select.pv_battery_emhass_status",
+    "energy_manager_state_sensor": "sensor.scb_energy_manager_state",
+    "winter_recovery_soc": 25,
     "hardware_floor_soc": 10,
     "max_protect_soc": 85,
     "pv_dc1_power_sensor": "sensor.scb_dc1_power",
@@ -26,6 +28,9 @@
       "LOW_COST",
       "MODERATE"
     ],
+    "force_window_enabled": false,
+    "force_window_start": "2026-01-01 00:00:00",
+    "force_window_end": "2026-01-01 00:00:00",
     "abundance_min_soc": 60,
     "abundance_min_pv_power": 2500,
     "abundance_min_solcast_kwh": 12.0,
@@ -52,6 +57,10 @@
     },
     "input_select.pv_battery_emhass_status": {
       "state": "done",
+      "attributes": {}
+    },
+    "sensor.scb_energy_manager_state": {
+      "state": "Idle",
       "attributes": {}
     },
     "sensor.scb_home_power": {

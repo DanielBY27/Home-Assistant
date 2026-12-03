@@ -1,0 +1,34 @@
+{
+  "_comment": "Force Window: Right at force_window_end (half-open interval) while status is still running -> cleanly resets status to done",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "force_window_enabled": true,
+    "force_window_start": "2026-12-03 01:00:00",
+    "force_window_end": "2026-12-03 04:30:00",
+    "sensor.energy_price_tier": "LOW_COST",
+    "sensor.scb_battery_soc": "55",
+    "sensor.soc_batt_forecast": "55",
+    "sensor.p_batt_forecast": "0",
+    "sensor.p_pv_forecast": "0",
+    "sensor.scb_dc1_power": "0",
+    "sensor.scb_dc2_power": "0",
+    "number.scb_battery_min_soc": "85",
+    "input_select.pv_battery_emhass_status": "running"
+  },
+  "trigger": {
+    "id": "time_pattern_cycle"
+  },
+  "now": "2026-12-03T04:30:00+01:00",
+  "expected": {
+    "context": {
+      "state": "TARIFF_PEAK_PROTECT",
+      "target_soc": 55,
+      "target_battery_status": "done",
+      "need_soc_update": true,
+      "need_status_update": true,
+      "in_force_window": false,
+      "is_force_window_charge": false
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "_comment": "Winter Recovery: Energy Manager state Idle -> no winter recovery effect",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "sensor.scb_energy_manager_state": "Idle",
+    "sensor.scb_battery_soc": "12",
+    "sensor.soc_batt_forecast": "10",
+    "sensor.p_batt_forecast": "200",
+    "sensor.p_pv_forecast": "0",
+    "sensor.scb_dc1_power": "0",
+    "sensor.scb_dc2_power": "0",
+    "sensor.energy_price_tier": "HIGH_COST",
+    "number.scb_battery_min_soc": "10",
+    "input_select.pv_battery_emhass_status": "done"
+  },
+  "trigger": {
+    "id": "time_pattern_cycle"
+  },
+  "now": "2026-12-03T12:00:00+01:00",
+  "expected": {
+    "context": {
+      "state": "NORMAL_SELF_CONSUMPTION",
+      "target_soc": 10,
+      "target_battery_status": "done",
+      "need_soc_update": false,
+      "need_status_update": false,
+      "recovery_active": false,
+      "recovery_floor_applied": false
+    }
+  }
+}

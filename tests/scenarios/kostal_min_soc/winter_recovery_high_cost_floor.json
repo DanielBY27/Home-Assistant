@@ -1,0 +1,32 @@
+{
+  "_comment": "Winter Recovery: HIGH_COST tariff during Winter Mode Step 1 -> floor lifted to 25% without starting grid charge (status stays done)",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "sensor.scb_energy_manager_state": "Winter Mode Step 1",
+    "sensor.scb_battery_soc": "15",
+    "sensor.soc_batt_forecast": "10",
+    "sensor.p_batt_forecast": "200",
+    "sensor.p_pv_forecast": "0",
+    "sensor.scb_dc1_power": "0",
+    "sensor.scb_dc2_power": "0",
+    "sensor.energy_price_tier": "HIGH_COST",
+    "number.scb_battery_min_soc": "10",
+    "input_select.pv_battery_emhass_status": "done"
+  },
+  "trigger": {
+    "id": "time_pattern_cycle"
+  },
+  "now": "2026-12-03T18:30:00+01:00",
+  "expected": {
+    "context": {
+      "state": "NORMAL_SELF_CONSUMPTION",
+      "target_soc": 25,
+      "target_battery_status": "done",
+      "need_soc_update": true,
+      "need_status_update": false,
+      "recovery_active": true,
+      "recovery_floor_applied": true
+    }
+  }
+}

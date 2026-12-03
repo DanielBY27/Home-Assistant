@@ -1,19 +1,21 @@
 blueprint:
-  name: EMHASS Kostal min SoC Controller (v202611-2)
+  name: EMHASS Kostal min SoC Controller (v202612-1)
   description: |
     Controls the minimum SoC of the Kostal Plenticore inverter based on EMHASS targets, household load peaks, and energy price tiers.
     Protects battery capacity during cheap tariff hours for upcoming peaks and prevents unplanned battery drain during high household load peaks while allowing natural self-consumption in solar abundance.
 
     **Core Functions:**
+    * **Force Charging Time Window:** Optionally overrides the EMHASS plan during a configured absolute datetime interval (`force_window_start` to `force_window_end`) when an allowed price tier is active and SoC is below `max_protect_soc`, lifting `battery_min_soc` to `max_protect_soc` and setting battery status to `'running'` (cleanly resets to `'done'` when the window ends).
     * **EMHASS Grid Charging:** Dynamically raises `battery_min_soc` to EMHASS target SoC when battery charging is active.
     * **Household Load Peak Protection:** Prevents high household loads (e.g. EV charging, oven, heat pump) from draining the planned battery reserve when solar generation is insufficient.
     * **Opportunity Grid Charging:** Lifts `battery_min_soc` when real PV underperforms EMHASS forecast during cheap tariff hours before expensive peaks.
     * **Economic Tariff Safeguard:** Holds battery capacity during cheap hours (LOW_COST/MODERATE) when an expensive peak lies ahead and solar is scarce.
+    * **Winter Mode Recovery Floor:** Enforces a configurable minimum SoC floor (`winter_recovery_soc`, default 25%) across all states while the Kostal Energy Manager reports `Winter Mode Step 1` (without starting active grid charging; higher EMHASS targets still take precedence).
     * **Solar Abundance Bypass:** Allows natural self-consumption down to hardware floor (10%) when solar generation/forecast is abundant.
     * **Bus Traffic Optimization:** Suppresses redundant Modbus writes when target equals current setting.
 
     **Requirements:**
-    * Kostal Plenticore inverter integration (`number.scb_battery_min_soc`, `select.battery_charging_usage_mode`, `sensor.scb_home_power`).
+    * Kostal Plenticore inverter integration (`number.scb_battery_min_soc`, `select.battery_charging_usage_mode`, `sensor.scb_home_power`, `sensor.scb_energy_manager_state`).
     * EMHASS add-on and battery forecasts (`sensor.p_batt_forecast`, `sensor.soc_batt_forecast`).
     * Energy Price Tier sensor (`sensor.energy_price_tier`).
   domain: automation
@@ -66,6 +68,25 @@ blueprint:
             entity:
               filter:
                 domain: input_select
+        energy_manager_state_sensor:
+          name: Energy Manager State Sensor
+          description: Kostal inverter energy manager state sensor used to detect 'Winter Mode Step 1'.
+          default: sensor.scb_energy_manager_state
+          selector:
+            entity:
+              filter:
+                domain: sensor
+        winter_recovery_soc:
+          name: Winter Recovery Minimum SoC Floor (%)
+          description: Minimum SoC floor enforced while the Kostal Energy Manager is in 'Winter Mode Step 1' (no active grid charging; higher EMHASS targets still win).
+          default: 25
+          selector:
+            number:
+              min: 10
+              max: 85
+              step: 5
+              unit_of_measurement: "%"
+              mode: box
         hardware_floor_soc:
           name: Hardware Minimum SoC Floor (%)
           description: Strict lower limit for battery minimum SoC (hardware protection).
@@ -229,7 +250,7 @@ blueprint:
     # --- Dynamic Tariff Configuration
     tariff_config:
       name: Dynamic Tariff Configuration
-      description: Energy price tier sensor and allowed battery charging price tiers.
+      description: Energy price tier sensor, allowed battery charging price tiers, and optional force charging time window.
       collapsed: true
       input:
         energy_price_tier_sensor:
@@ -256,6 +277,24 @@ blueprint:
                   value: MODERATE
                 - label: HIGH_COST
                   value: HIGH_COST
+        force_window_enabled:
+          name: Enable Force Charging Time Window
+          description: Override the EMHASS plan to charge the battery up to Maximum Protect SoC during the configured absolute time window (requires an allowed price tier).
+          default: false
+          selector:
+            boolean: {}
+        force_window_start:
+          name: Force Charging Window Start
+          description: Absolute start date and time (local time) for the one-time force charging window. Evaluated on the 5-minute cycle trigger.
+          default: "2026-01-01 00:00:00"
+          selector:
+            datetime: {}
+        force_window_end:
+          name: Force Charging Window End
+          description: Absolute end date and time (local time, exclusive) for the one-time force charging window. Must be later than the start time.
+          default: "2026-01-01 00:00:00"
+          selector:
+            datetime: {}
 
     # --- Solar Abundance Safeguard Configuration
     solar_abundance_config:
@@ -389,7 +428,7 @@ blueprint:
 # --------------------------------
 
 variables:
-  blueprint_version: v202611-2
+  blueprint_version: v202612-1
   automation_logger_name: "homeassistant.components.automation.{{ this.entity_id.split('.')[1] | default('emhass_kostal_min_soc_controller') }}"
   input_automation_logger_level: !input automation_logger_level
   input_automation_trace_count: !input automation_trace_count
@@ -398,6 +437,8 @@ variables:
   input_battery_min_soc_number: !input battery_min_soc_number
   input_battery_usage_mode_select: !input battery_usage_mode_select
   input_battery_status_helper: !input battery_status_helper
+  input_energy_manager_state_sensor: !input energy_manager_state_sensor
+  input_winter_recovery_soc: !input winter_recovery_soc
   input_hardware_floor_soc: !input hardware_floor_soc
   input_max_protect_soc: !input max_protect_soc
 
@@ -420,6 +461,9 @@ variables:
 
   input_energy_price_tier_sensor: !input energy_price_tier_sensor
   input_allowed_charge_price_tiers: !input allowed_charge_price_tiers
+  input_force_window_enabled: !input force_window_enabled
+  input_force_window_start: !input force_window_start
+  input_force_window_end: !input force_window_end
 
   input_abundance_min_soc: !input abundance_min_soc
   input_abundance_min_pv_power: !input abundance_min_pv_power
@@ -437,6 +481,7 @@ variables:
     {% set current_min_setting = states(input_battery_min_soc_number) | int(10) %}
     {% set current_usage_mode = states(input_battery_usage_mode_select) | default('None', true) %}
     {% set battery_status = states(input_battery_status_helper) | default('done', true) %}
+    {% set energy_manager_state = states(input_energy_manager_state_sensor) | default('Idle', true) %}
     {% set home_power = states(input_home_power_sensor) | float(0.0) %}
     {% set grid_power = states(input_home_power_from_grid_sensor) | float(0.0) %}
     {% set home_base_power = states(input_home_power_base_sensor) | float(0.0) %}
@@ -463,6 +508,8 @@ variables:
       "current_min_setting": current_min_setting,
       "current_usage_mode": current_usage_mode,
       "battery_status": battery_status,
+      "energy_manager_state": energy_manager_state,
+      "winter_recovery_soc": input_winter_recovery_soc | int(25),
       "home_power": home_power,
       "grid_power": grid_power,
       "home_base_power": home_base_power,
@@ -470,6 +517,9 @@ variables:
       "solcast_remaining": solcast_remaining,
       "price_tier": price_tier,
       "is_cheap_tariff": is_cheap_tariff,
+      "force_window_enabled": input_force_window_enabled | bool(false),
+      "force_window_start": input_force_window_start | default('', true) | string,
+      "force_window_end": input_force_window_end | default('', true) | string,
       "p_pv_fc": p_pv_fc,
       "p_load_fc": p_load_fc,
       "p_grid_fc": p_grid_fc,
@@ -569,6 +619,26 @@ actions:
         {% set protect_battery_for_peak = (is_cheap_tariff and not has_solar_abundance) %}
         {% set emhass_wants_hold = (config.is_emhass_valid and config.p_batt_fc <= config.emhass_hold_threshold) %}
 
+        {# --- Force Charging Time Window (half-open interval [start, end), absolute local timestamps) --- #}
+        {% set fw_start_raw = config.force_window_start | as_datetime %}
+        {% set fw_end_raw = config.force_window_end | as_datetime %}
+        {% set fw_start_dt = (fw_start_raw | as_local) if fw_start_raw is not none else none %}
+        {% set fw_end_dt = (fw_end_raw | as_local) if fw_end_raw is not none else none %}
+        {% set now_local = now() | as_local %}
+        {% set in_force_window = (
+          config.force_window_enabled and
+          fw_start_dt is not none and
+          fw_end_dt is not none and
+          fw_start_dt < fw_end_dt and
+          fw_start_dt <= now_local and
+          now_local < fw_end_dt
+        ) %}
+        {% set is_force_window_charge = (
+          in_force_window and
+          is_cheap_tariff and
+          config.current_soc < config.max_protect_soc
+        ) %}
+
         {# --- PV Deficit, EMHASS Grid Charge & Opportunity Charging (with Hysteresis) --- #}
         {% set pv_deficit = [0.0, config.p_pv_fc - config.pv_power] | max %}
         {% set soc_deficit = [0.0, config.emhass_target_soc - config.current_soc] | max %}
@@ -618,27 +688,38 @@ actions:
         {% set emhass_hold_soc = [config.hardware_floor_soc, [hold_rounded, config.max_protect_soc] | min] | max %}
 
         {# --- Flat State Machine (Single Source of Truth for Battery Status & Min SoC) --- #}
-        {% if is_force_charge or is_emhass_grid_charge %}
+        {% if is_force_window_charge %}
+          {% set state_name = 'FORCE_WINDOW_CHARGE' %}
+          {% set base_target_soc = config.max_protect_soc %}
+          {% set target_battery_status = 'running' %}
+        {% elif is_force_charge or is_emhass_grid_charge %}
           {% set state_name = 'GRID_CHARGE' %}
-          {% set target_soc = emhass_grid_charge_soc %}
+          {% set base_target_soc = emhass_grid_charge_soc %}
           {% set target_battery_status = 'force' if is_force_charge else 'running' %}
         {% elif is_opportunity_charge %}
           {% set state_name = 'OPPORTUNITY_GRID_CHARGE' %}
-          {% set target_soc = opportunity_charge_soc %}
+          {% set base_target_soc = opportunity_charge_soc %}
           {% set target_battery_status = 'running' %}
         {% elif is_load_peak %}
           {% set state_name = 'LOAD_PEAK_PROTECT' %}
-          {% set target_soc = load_peak_protect_soc %}
+          {% set base_target_soc = load_peak_protect_soc %}
           {% set target_battery_status = 'done' %}
         {% elif protect_battery_for_peak %}
           {% set state_name = 'TARIFF_PEAK_PROTECT' %}
-          {% set target_soc = [tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else config.hardware_floor_soc] | max %}
+          {% set base_target_soc = [tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else config.hardware_floor_soc] | max %}
           {% set target_battery_status = 'done' %}
         {% else %}
           {% set state_name = 'NORMAL_SELF_CONSUMPTION' %}
-          {% set target_soc = config.hardware_floor_soc %}
+          {% set base_target_soc = config.hardware_floor_soc %}
           {% set target_battery_status = 'done' %}
         {% endif %}
+
+        {# --- Winter Mode Step 1 Recovery Floor Override (across all states; no active grid charge) --- #}
+        {% set recovery_active = (config.energy_manager_state == 'Winter Mode Step 1') %}
+        {% set recovery_floor_soc = [config.hardware_floor_soc, config.winter_recovery_soc] | max %}
+        {% set uncapped_target_soc = ([base_target_soc, recovery_floor_soc] | max) if recovery_active else base_target_soc %}
+        {% set target_soc = [uncapped_target_soc, config.max_protect_soc] | min %}
+        {% set recovery_floor_applied = (recovery_active and target_soc > base_target_soc) %}
 
         {% set need_soc_update = (config.current_min_setting != target_soc) %}
         {% set need_status_update = (config.battery_status != target_battery_status) %}
@@ -653,6 +734,10 @@ actions:
           "current_battery_status": config.battery_status,
           "need_status_update": need_status_update,
           "need_usage_mode_update": need_usage_mode_update,
+          "recovery_active": recovery_active,
+          "recovery_floor_applied": recovery_floor_applied,
+          "in_force_window": in_force_window,
+          "is_force_window_charge": is_force_window_charge,
           "is_load_peak": is_load_peak,
           "net_home_load": net_home_load,
           "protect_battery_for_peak": protect_battery_for_peak,
@@ -695,7 +780,7 @@ actions:
               level: info
               logger: "{{ automation_logger_name }}"
               message: >
-                [INFO] Kostal min SoC Controller: State '{{ (context | from_json).state }}' -> min SoC {{ (context | from_json).current_min_setting }}% -> {{ (context | from_json).target_soc }}%, Status '{{ (context | from_json).current_battery_status }}' -> '{{ (context | from_json).target_battery_status }}'
+                [INFO] Kostal min SoC Controller: State '{{ (context | from_json).state }}' -> min SoC {{ (context | from_json).current_min_setting }}% -> {{ (context | from_json).target_soc }}%, Status '{{ (context | from_json).current_battery_status }}' -> '{{ (context | from_json).target_battery_status }}' (Force Window: {{ (context | from_json).in_force_window }}, Winter Recovery: {{ (context | from_json).recovery_active }}, Floor Applied: {{ (context | from_json).recovery_floor_applied }})
 
   # Step 4: Modbus bus traffic protected actions & Battery Status Helper synchronization
   - if:
