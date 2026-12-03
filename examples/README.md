@@ -34,6 +34,9 @@ To support EMHASS optimization and household resource tracking, the system utili
   - Template sensor acting as the trigger indicator for the EV Wallbox.
 * **[emhass_config_home_power_no_var_loads.yaml](./sensors/emhass_config_home_power_no_var_loads.yaml)**:
   - Template sensor calculating base household load excluding variable deferrable appliances for EMHASS ML forecasting.
+* **[energy_price_tier.yaml](./sensors/energy_price_tier.yaml)**:
+  - Template sensor classifying the current Tibber gross electricity price (`sensor.tibber27a_strompreis`) into `LOW_COST`, `MODERATE`, or `HIGH_COST` using a 24h rolling window (`now - 15m` to `now + 24h`) over `sensor.tibber_rohdaten_cache.price_data`.
+  - Constants: `fix_cheap_price = 0.30` EUR/kWh (always `LOW_COST`), `max_price_limit = 0.60` EUR/kWh (always `HIGH_COST`), `max_position_ratio = 0.25` (lowest 25% of price spread = `MODERATE`), `min_window_slots = 48` (12h minimum rolling-window coverage; falls back to full cached `price_data`, then sensor `min_price`/`max_price`). Invalid/unavailable prices and zero spread conservatively return `HIGH_COST`.
 * **[total_water_usage.yaml](./sensors/total_water_usage.yaml)**:
   - Template sensor calculating total household water consumption from Grünbeck Softliq softened water volume and measured blending hardness.
 

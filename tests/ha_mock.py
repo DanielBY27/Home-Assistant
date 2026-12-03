@@ -1,5 +1,6 @@
 import yaml
 import json
+import math
 import jinja2
 import datetime
 
@@ -58,8 +59,10 @@ class HomeAssistantMockEnv:
         # For state.person | selectattr ... logic
         self.env.filters['selectattr'] = self.filter_selectattr
 
-        # has_value global
+        # has_value / is_number globals and filters
         self.env.globals['has_value'] = self.mock_has_value
+        self.env.globals['is_number'] = self.filter_is_number
+        self.env.filters['is_number'] = self.filter_is_number
         self.env.globals['expand'] = self.mock_expand
 
     def mock_now(self):
@@ -145,6 +148,15 @@ class HomeAssistantMockEnv:
             return float(value) if value is not None else default
         except (ValueError, TypeError):
             return default
+
+    def filter_is_number(self, value):
+        if value is None or isinstance(value, (bool, jinja2.Undefined)):
+            return False
+        try:
+            num = float(value)
+        except (ValueError, TypeError):
+            return False
+        return math.isfinite(num)
     
     def filter_bool(self, value, default=False):
         if isinstance(value, jinja2.Undefined): return default

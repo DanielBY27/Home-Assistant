@@ -4,21 +4,76 @@
     unit_of_measurement:
     device_class:
     state: >
+      {# Sensor entities (both use gross EUR/kWh pricing) #}
       {% set input_tibber_price_sensor = "sensor.tibber27a_strompreis" %}
-      {% set tibber_price = states(input_tibber_price_sensor) | float(0.0) %}
-      {% set tibber_avg = state_attr(input_tibber_price_sensor, 'avg_price') | float(0.0) %}
-      {% set tibber_max = state_attr(input_tibber_price_sensor, 'max_price') | float(0.0) %}
-      {% set tibber_peak_factor = 1.15 %}
-      {% set fix_cheap_price = 0.3 %}
-      {% if tibber_price <= 0 or
-        (tibber_price > 0 and tibber_price <= fix_cheap_price)
-      %}
-      {{ "LOW_COST" }}
-      {% elif tibber_price > 0 and tibber_avg > 0 and
-        tibber_price <= tibber_avg and
-        tibber_max > (tibber_price * tibber_peak_factor)
-      %}
-        {{ "MODERATE" }}
-      {% else %}
+      {% set input_tibber_cache_sensor = "sensor.tibber_rohdaten_cache" %}
+
+      {# Tariff classification constants #}
+      {# Fixed low-price threshold (EUR/kWh): always LOW_COST when <= this value #}
+      {% set fix_cheap_price = 0.30 %}
+      {# Hard upper price ceiling (EUR/kWh): always HIGH_COST when > this value #}
+      {% set max_price_limit = 0.60 %}
+      {# Relative price band threshold (0.0..1.0): <= 25% of spread qualifies as MODERATE #}
+      {% set max_position_ratio = 0.25 %}
+      {# Minimum rolling-window coverage: 48 x 15-min slots = 12 hours #}
+      {% set min_window_slots = 48 %}
+
+      {% set raw_price = states(input_tibber_price_sensor) %}
+      {% if not (has_value(input_tibber_price_sensor) and is_number(raw_price)) %}
+        {# Guard against unknown/unavailable/non-numeric states (never misclassify as LOW_COST) #}
         {{ "HIGH_COST" }}
+      {% else %}
+        {% set tibber_price = raw_price | float(0.0) %}
+        {% set ns = namespace(window_prices=[], all_prices=[]) %}
+        {% set window_start = now() - timedelta(minutes=15) %}
+        {% set window_end = now() + timedelta(hours=24) %}
+
+        {% for item in state_attr(input_tibber_cache_sensor, 'price_data') | default([], true) %}
+          {% if item is mapping %}
+            {% set raw_t = as_datetime(item.get('start_time') | default('', true)) %}
+            {% set t = (raw_t | as_local) if raw_t is not none else none %}
+            {% if t is not none and is_number(item.get('price')) %}
+              {% set slot_price = item.get('price') | float(0.0) %}
+              {% set ns.all_prices = ns.all_prices + [slot_price] %}
+              {% if window_start <= t <= window_end %}
+                {% set ns.window_prices = ns.window_prices + [slot_price] %}
+              {% endif %}
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+
+        {# Use rolling 24h window when at least min_window_slots (12h) are present;
+           otherwise fall back to all valid slots in price_data (full day).
+           Only when price_data is empty, fall back to Tibber sensor min_price/max_price attributes. #}
+        {% if ns.window_prices | count >= min_window_slots %}
+          {% set selected_prices = ns.window_prices %}
+        {% elif ns.all_prices | count > 0 %}
+          {% set selected_prices = ns.all_prices %}
+        {% else %}
+          {% set attr_min = state_attr(input_tibber_price_sensor, 'min_price') %}
+          {% set attr_max = state_attr(input_tibber_price_sensor, 'max_price') %}
+          {% if is_number(attr_min) and is_number(attr_max) %}
+            {% set selected_prices = [attr_min | float(0.0), attr_max | float(0.0)] %}
+          {% else %}
+            {% set selected_prices = [] %}
+          {% endif %}
+        {% endif %}
+
+        {# Always include current tibber_price in min/max bounds #}
+        {% set ref_prices = selected_prices + [tibber_price] %}
+        {% set tibber_min = ref_prices | min %}
+        {% set tibber_max = ref_prices | max %}
+        {% set spread = tibber_max - tibber_min %}
+        {# spread == 0 conservatively maps to price_position = 1.0 (HIGH_COST) to avoid ~10% charging losses without price benefit #}
+        {% set price_position = ((tibber_price - tibber_min) / spread) if spread > 0 else 1.0 %}
+
+        {% if tibber_price > max_price_limit %}
+          {{ "HIGH_COST" }}
+        {% elif tibber_price <= fix_cheap_price %}
+          {{ "LOW_COST" }}
+        {% elif price_position <= max_position_ratio %}
+          {{ "MODERATE" }}
+        {% else %}
+          {{ "HIGH_COST" }}
+        {% endif %}
       {% endif %}
