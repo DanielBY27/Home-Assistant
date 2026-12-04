@@ -109,7 +109,7 @@ use_blueprint:
     emhass_config_battery_minimum_state_of_charge: 0.1
     emhass_config_sensor_power_battery: sensor.scb_battery_power
     emhass_config_sensor_battery_state_of_charge: sensor.scb_battery_soc
-    emhass_config_battery_identification_trust_tier: observe
+    emhass_config_battery_identification_trust_tier: suggest
     notify_group_name: parents_mobile_phones
     enable_optim_failure_notification: true
     emhass_config_set_nodischarge_to_grid: true
