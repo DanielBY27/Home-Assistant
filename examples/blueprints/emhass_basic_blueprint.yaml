@@ -53,8 +53,7 @@ use_blueprint:
       {% else %}
         {{ ([0] * 100) }}
       {% endif %}
-    emhass_config_soc_init: '{{ (states(''sensor.scb_battery_soc'') | float(10) / 100) | round(2) }}'
-    emhass_config_soc_final: >-
+    emhass_config_battery_target_state_of_charge: >-
       {%- set current_hour = now().hour -%}
 
       {%- set current_soc = (states('sensor.scb_battery_soc') | float(10) / 100)

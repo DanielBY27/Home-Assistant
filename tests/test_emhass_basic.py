@@ -1,5 +1,6 @@
 import pytest
 import json
+import yaml
 from ha_mock import load_example_inputs, load_blueprint_and_render_variables, HomeAssistantMockEnv
 
 def setup_basic_mock(overrides=None, trigger=None):
@@ -114,6 +115,23 @@ def test_emhass_basic_notification_status_codes(status_code, notify_enabled, exp
     assert (result.strip().lower() == "true") == expected_notification
 
 
+SOC_FINAL_TIME_WINDOW_TEMPLATE = (
+    "{%- set current_hour = now().hour -%}"
+    "{%- set current_soc = (states('sensor.scb_battery_soc') | float(10) / 100) | round(2) -%}"
+    "{%- set night_soc = 0.6 -%}"
+    "{%- set first_half_day_soc = 0.7 -%}"
+    "{%- set second_half_day_soc = 0.65 -%}"
+    "{%- if current_hour >= 10 and current_hour < 16 -%}"
+    "{%- set min_soc = first_half_day_soc -%}"
+    "{%- elif current_hour >= 16 and current_hour < 20 -%}"
+    "{%- set min_soc = second_half_day_soc -%}"
+    "{%- else -%}"
+    "{%- set min_soc = night_soc -%}"
+    "{%- endif -%}"
+    "{{ [current_soc, min_soc] | max }}"
+)
+
+
 @pytest.mark.parametrize("now_iso, battery_soc, expected_soc_final", [
     ("2026-10-23T22:00:00+02:00", "20", 0.6),   # Night (20-10h), current < min (0.20 < 0.60) -> 0.60
     ("2026-10-23T08:00:00+02:00", "75", 0.75),  # Night/Morning (20-10h), current > min (0.75 > 0.60) -> 0.75
@@ -124,16 +142,128 @@ def test_emhass_basic_notification_status_codes(status_code, notify_enabled, exp
 ])
 def test_emhass_basic_soc_final_calculation(now_iso, battery_soc, expected_soc_final):
     """
-    Verifies that emhass_config_soc_final applies the time-based minimum SoC
-    (20-10h: 0.6, 10-16h: 0.7, 16-20h: 0.65) and preserves current_soc if higher.
+    Verifies that emhass_config_battery_target_state_of_charge evaluates the time-based
+    minimum SoC template (20-10h: 0.6, 10-16h: 0.7, 16-20h: 0.65), preserves current_soc
+    if higher, and populates both optim['soc_final'] and save['battery_target_state_of_charge'].
     """
     mock_data = setup_basic_mock(overrides={"sensor.scb_battery_soc": battery_soc})
     mock_data["now"] = now_iso
+    mock_data["inputs"].pop("emhass_config_soc_final", None)
+    mock_data["inputs"]["emhass_config_battery_target_state_of_charge"] = SOC_FINAL_TIME_WINDOW_TEMPLATE
+
     variables = load_blueprint_and_render_variables('blueprints/automation/emhass_basic.yaml', mock_data)
     context_raw = variables["context"]
     context_json = json.loads(context_raw) if isinstance(context_raw, str) else context_raw
     optim_payload = context_json["result"]["optim"]
+    save_payload = context_json["result"]["save"]
+
     assert float(optim_payload["soc_final"]) == pytest.approx(expected_soc_final, 0.001)
+    assert float(save_payload["battery_target_state_of_charge"]) == pytest.approx(expected_soc_final, 0.001)
+
+
+@pytest.mark.parametrize("target_input, expected_soc_final", [
+    (0.6, 0.6),          # Static float
+    ("0.6", 0.6),        # Static string
+    ("0.726", 0.73),     # Rounded to 2 decimal places
+    ("", 0.6),           # Empty string -> fallback 0.6
+    (None, 0.6),         # None -> fallback 0.6
+    ("invalid", 0.6),    # Invalid string -> fallback 0.6
+    ("1.25", 1.0),       # Above upper bound -> clamped to 1.0
+    ("-0.2", 0.0),       # Below lower bound -> clamped to 0.0
+])
+def test_emhass_basic_soc_final_static_fallback_and_clamping(target_input, expected_soc_final):
+    """
+    Verifies static numeric/string values, invalid/empty fallbacks (0.6), and [0.0, 1.0] clamping
+    for emhass_config_battery_target_state_of_charge in both optim and save payloads.
+    """
+    mock_data = setup_basic_mock()
+    mock_data["inputs"].pop("emhass_config_soc_final", None)
+    mock_data["inputs"]["emhass_config_battery_target_state_of_charge"] = target_input
+
+    variables = load_blueprint_and_render_variables('blueprints/automation/emhass_basic.yaml', mock_data)
+    context_raw = variables["context"]
+    context_json = json.loads(context_raw) if isinstance(context_raw, str) else context_raw
+    optim_payload = context_json["result"]["optim"]
+    save_payload = context_json["result"]["save"]
+
+    assert float(optim_payload["soc_final"]) == pytest.approx(expected_soc_final, 0.001)
+    assert float(save_payload["battery_target_state_of_charge"]) == pytest.approx(expected_soc_final, 0.001)
+
+
+@pytest.mark.parametrize(
+    "battery_soc_state, soc_sensor_input, min_soc, expected_soc_init, expected_save_sensor, expected_batt_ident",
+    [
+        # Normal SoC values (1:1 mapping, rounded to 2 decimal places)
+        ("43", "sensor.scb_battery_soc", 0.1, 0.43, "sensor.scb_battery_soc", True),
+        ("75.4", "sensor.scb_battery_soc", 0.1, 0.75, "sensor.scb_battery_soc", True),
+        # Below battery_minimum_state_of_charge -> clamped to min_soc (prevents LP infeasibility)
+        ("9", "sensor.scb_battery_soc", 0.1, 0.1, "sensor.scb_battery_soc", True),
+        # Boundary clamping
+        ("105", "sensor.scb_battery_soc", 0.1, 1.0, "sensor.scb_battery_soc", True),
+        ("-5", "sensor.scb_battery_soc", 0.1, 0.1, "sensor.scb_battery_soc", True),
+        # Unknown / unavailable sensor state -> fallback to battery_minimum_state_of_charge
+        ("unknown", "sensor.scb_battery_soc", 0.1, 0.1, "sensor.scb_battery_soc", True),
+        ("unavailable", "sensor.scb_battery_soc", 0.1, 0.1, "sensor.scb_battery_soc", True),
+        # Empty / None sensor input -> fallback to battery_minimum_state_of_charge
+        ("50", "", 0.1, 0.1, "sensor.battery_state_of_charge", False),
+        ("50", None, 0.1, 0.1, "sensor.battery_state_of_charge", False),
+    ],
+)
+def test_emhass_basic_soc_init_auto_calculation(
+    battery_soc_state,
+    soc_sensor_input,
+    min_soc,
+    expected_soc_init,
+    expected_save_sensor,
+    expected_batt_ident,
+):
+    """
+    Verifies that soc_init is automatically derived 1:1 from emhass_config_sensor_battery_state_of_charge,
+    clamped to [battery_minimum_state_of_charge, 1.0] with fallback to battery_minimum_state_of_charge,
+    while preserving sensor_battery_state_of_charge and set_use_battery_identification in save payload.
+    """
+    mock_data = setup_basic_mock(overrides={"sensor.scb_battery_soc": battery_soc_state})
+    mock_data["inputs"].pop("emhass_config_soc_init", None)
+    mock_data["inputs"]["emhass_config_sensor_battery_state_of_charge"] = soc_sensor_input
+    mock_data["inputs"]["emhass_config_battery_minimum_state_of_charge"] = min_soc
+
+    variables = load_blueprint_and_render_variables('blueprints/automation/emhass_basic.yaml', mock_data)
+    context_raw = variables["context"]
+    context_json = json.loads(context_raw) if isinstance(context_raw, str) else context_raw
+    optim_payload = context_json["result"]["optim"]
+    save_payload = context_json["result"]["save"]
+
+    assert float(optim_payload["soc_init"]) == pytest.approx(expected_soc_init, 0.001)
+    assert save_payload["sensor_battery_state_of_charge"] == expected_save_sensor
+    assert save_payload["set_use_battery_identification"] is expected_batt_ident
+
+
+def test_emhass_basic_removed_soc_overwrite_inputs():
+    """
+    Verifies that legacy overwrite inputs emhass_config_soc_init and emhass_config_soc_final
+    no longer exist anywhere under blueprint.input.
+    """
+    class BlueprintLoader(yaml.SafeLoader):
+        pass
+
+    BlueprintLoader.add_constructor("!input", lambda loader, node: loader.construct_scalar(node))
+
+    with open("blueprints/automation/emhass_basic.yaml", "r", encoding="utf-8") as f:
+        blueprint_yaml = yaml.load(f, Loader=BlueprintLoader)
+
+    def collect_input_keys(input_dict):
+        keys = set()
+        for key, value in (input_dict or {}).items():
+            keys.add(key)
+            if isinstance(value, dict) and "input" in value and isinstance(value["input"], dict):
+                keys.update(collect_input_keys(value["input"]))
+        return keys
+
+    all_input_keys = collect_input_keys(blueprint_yaml["blueprint"]["input"])
+    assert "emhass_config_soc_init" not in all_input_keys
+    assert "emhass_config_soc_final" not in all_input_keys
+    assert "emhass_config_battery_target_state_of_charge" in all_input_keys
+    assert "emhass_config_sensor_battery_state_of_charge" in all_input_keys
 
 
 @pytest.mark.parametrize("now_iso, expected_steps, expected_num_lags", [

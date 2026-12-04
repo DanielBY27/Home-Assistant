@@ -1,5 +1,5 @@
 blueprint:
-  name: EMHASS Basic Automation Controller (v202611-1)
+  name: EMHASS Basic Automation Controller (v202612-1)
   description: |
     This blueprint acts as the central controller for the EMHASS (Energy Management Optimization for Home Assistant) integration.
     It is the **only** automation that should communicate directly with the EMHASS add-on.
@@ -237,22 +237,6 @@ blueprint:
               max: 100
               step: 1
               mode: box
-        emhass_config_soc_init:
-          name: soc_init (Initial SOC Template)
-          description: >
-            (Runtime) Initial battery state of charge. Provide a template or a value between 0.0 and 1.0 (e.g., 0.43 for 43%).
-          default:
-          selector:
-            text:
-              multiline: true
-        emhass_config_soc_final:
-          name: soc_final (Target SOC Template)
-          description: >
-            (Runtime) Target battery state of charge at the end of the optimization period. Template or value (0.0 - 1.0).
-          default:
-          selector:
-            text:
-              multiline: true
 
     # --- EMHASS Connection Configuration
     grid_emhass_connection_config:
@@ -958,16 +942,15 @@ blueprint:
               step: 0.05
               mode: box
         emhass_config_battery_target_state_of_charge:
-          name: battery_target_state_of_charge
+          name: battery_target_state_of_charge (Value or Template)
           description: >
-            The target state of charge for the battery at the end of the optimization.
-          default: 0.6
+            Target battery state of charge at the end of the optimization period (0.0 - 1.0).
+            Accepts a static value (e.g., 0.6) or a Jinja2 template. Controls both runtime
+            `soc_final` and persisted `battery_target_state_of_charge`.
+          default: "0.6"
           selector:
-            number:
-              min: 0.0
-              max: 10.0
-              step: 0.05
-              mode: box
+            text:
+              multiline: true
         emhass_config_sensor_power_battery:
           name: sensor_power_battery
           description: >
@@ -983,9 +966,10 @@ blueprint:
         emhass_config_sensor_battery_state_of_charge:
           name: sensor_battery_state_of_charge
           description: >
-            Your sensor entity for battery state of charge (in %). When both this sensor and
-            sensor_power_battery are configured while set_use_battery is enabled,
-            set_use_battery_identification is automatically enabled.
+            Your sensor entity for battery state of charge (in %). Used both to automatically
+            compute runtime `soc_init` (1:1 physical SoC clamped to [min_soc, 1.0]) and, when
+            paired with `sensor_power_battery` while `set_use_battery` is enabled, to automatically
+            enable EMHASS battery self-identification (`set_use_battery_identification`).
           default:
           selector:
             entity:
@@ -1010,7 +994,7 @@ blueprint:
 # --------------------
 
 variables:
-  blueprint_version: v202611-1
+  blueprint_version: v202612-1
   automation_logger_name: homeassistant.components.automation.{{ this.entity_id.split('.')[1] }}
   input_automation_logger_level: !input automation_logger_level
   input_automation_trace_count: !input automation_trace_count
@@ -1034,24 +1018,6 @@ variables:
     {% set raw_value = emhass_publish_minutes_timer_raw | default("/5") %}
     {% set clean_string = raw_value | replace('/', '') %}
     {{ clean_string | int(default=5) }}
-  emhass_config_soc_init_raw: !input emhass_config_soc_init
-  emhass_config_soc_init_calc: >
-    {% set raw_value = emhass_config_soc_init_raw | string | trim %}
-    {% if '{{' in raw_value and '}}' in raw_value %}
-      {{ raw_value }}
-    {% else %}
-      {% set single_value = raw_value | float(0) | round(2) %}
-      {{ single_value }}
-    {% endif %}
-  emhass_config_soc_final_raw: !input emhass_config_soc_final
-  emhass_config_soc_final_calc: >
-    {% set raw_value = emhass_config_soc_final_raw | string | trim %}
-    {% if '{{' in raw_value and '}}' in raw_value %}
-      {{ raw_value }}
-    {% else %}
-      {% set single_value = raw_value | float(0) | round(2) %}
-      {{ single_value }}
-    {% endif %}
   emhass_config_battery_charge_efficiency: !input emhass_config_battery_charge_efficiency
   emhass_config_battery_charge_power_max: !input emhass_config_battery_charge_power_max
   emhass_config_battery_discharge_efficiency: !input emhass_config_battery_discharge_efficiency
@@ -1064,6 +1030,28 @@ variables:
   emhass_config_battery_target_state_of_charge: !input emhass_config_battery_target_state_of_charge
   emhass_config_sensor_power_battery: !input emhass_config_sensor_power_battery
   emhass_config_sensor_battery_state_of_charge: !input emhass_config_sensor_battery_state_of_charge
+  emhass_config_soc_init_calc: >
+    {% set min_soc = emhass_config_battery_minimum_state_of_charge | default(0.1, true) | float(0.1) %}
+    {% set soc_sensor = emhass_config_sensor_battery_state_of_charge | default('', true) | string | trim %}
+    {% if soc_sensor | length > 0 %}
+      {% set raw_soc = states(soc_sensor) | float(-1) %}
+      {% if raw_soc >= 0 %}
+        {% set soc_frac = (raw_soc / 100.0) | round(2) %}
+        {{ [[soc_frac, min_soc] | max, 1.0] | min | round(2) }}
+      {% else %}
+        {{ [[min_soc, 0.0] | max, 1.0] | min | round(2) }}
+      {% endif %}
+    {% else %}
+      {{ [[min_soc, 0.0] | max, 1.0] | min | round(2) }}
+    {% endif %}
+  emhass_config_soc_final_calc: >
+    {% set raw_value = emhass_config_battery_target_state_of_charge | default('0.6', true) | string | trim %}
+    {% if '{{' in raw_value and '}}' in raw_value %}
+      {{ raw_value }}
+    {% else %}
+      {% set parsed_val = raw_value | float(0.6) %}
+      {{ [[parsed_val, 0.0] | max, 1.0] | min | round(2) }}
+    {% endif %}
   emhass_config_battery_identification_trust_tier: !input emhass_config_battery_identification_trust_tier
   emhass_config_battery_identification_model_max_age: 24
   emhass_config_adjusted_pv_regression_model: !input emhass_config_adjusted_pv_regression_model
@@ -1471,8 +1459,8 @@ actions:
         {# --- Action build result data from triggers --- #}
         {% set result_data = {
           'optim': {
-            'soc_init': emhass_config_soc_init_calc,
-            'soc_final': emhass_config_soc_final_calc,
+            'soc_init': emhass_config_soc_init_calc | float(emhass_config_battery_minimum_state_of_charge | default(0.1, true) | float(0.1)),
+            'soc_final': emhass_config_soc_final_calc | float(0.6),
             'load_cost_forecast': emhass_config_load_cost_forecast_calc,
             'p_pv_forecast': emhass_config_p_pv_forecast_calc,
             'pv_power_forecast': emhass_config_p_pv_forecast_calc,
@@ -1494,8 +1482,6 @@ actions:
             'get_data_from_home_assistant': emhass_config_get_data_from_home_assistant
           },
           'save': {
-            'soc_init': emhass_config_soc_init_calc,
-            'soc_final': emhass_config_soc_final_calc,
             'battery_charge_efficiency': emhass_config_battery_charge_efficiency,
             'battery_charge_power_max': emhass_config_battery_charge_power_max,
             'battery_discharge_efficiency': emhass_config_battery_discharge_efficiency,
@@ -1505,7 +1491,7 @@ actions:
             'battery_maximum_state_of_charge': emhass_config_battery_maximum_state_of_charge,
             'battery_minimum_state_of_charge': emhass_config_battery_minimum_state_of_charge,
             'battery_nominal_energy_capacity': emhass_config_battery_nominal_energy_capacity,
-            'battery_target_state_of_charge': emhass_config_battery_target_state_of_charge,
+            'battery_target_state_of_charge': emhass_config_soc_final_calc | float(0.6),
             'adjusted_pv_regression_model': emhass_config_adjusted_pv_regression_model,
             'adjusted_pv_solar_elevation_threshold': emhass_config_adjusted_pv_solar_elevation_threshold,
             'compute_curtailment': emhass_config_compute_curtailment,
