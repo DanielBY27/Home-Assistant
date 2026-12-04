@@ -147,13 +147,14 @@ Configure Antigravity (AGY) to use the central MCP SSE endpoints by adding the f
 #### Open WebUI (`http://localhost:3000`)
 * **URL:** `http://localhost:3000`
 * **Pre-configured Backend:** Connected internally to `http://litellm:4000/v1` using `LITELLM_MASTER_KEY`.
+* **Pre-configured MCP Tool Servers:** Automatically connected via `TOOL_SERVER_CONNECTIONS` to all four StreamableHTTP endpoints on `http://mcp-hub:8080/servers/<name>/mcp` (`memory`, `google_workspace`, `home_assistant`, `web_search`).
 * **Default Model:** `cheap-tasks` (strictly routed to the free-tier `gemini/gemini-3.8-flash` key).
 * **Use Case:** Ideal for drafting prompts, pre-analyzing logs, or preparing task specifications in the browser without consuming paid agent tokens.
 
 #### LiteLLM Cost & Usage Dashboard (`http://localhost:4000/ui`)
 * **URL:** `http://localhost:4000/ui`
 * **Authentication:** Sign in with username `admin` and your `LITELLM_MASTER_KEY` from `.env`.
-* **Features:** Real-time and historical token consumption, cost tracking per model alias (`fast-agent`, `fast-agent-paid`, `smart-agent`, `smart-agent-paid`, `smart-agent-claude`, `cheap-tasks`), and fallback inspection backed by the `litellm` PostgreSQL database.
+* **Features:** Real-time and historical token consumption, cost tracking per model alias (`fast-agent`, `fast-agent-paid`, `smart-agent`, `smart-agent-paid`, `smart-agent-claude`, `cheap-tasks`), built-in MCP Gateway (`mcp_servers` connected to `http://mcp-hub:8080/servers/<name>/mcp`), and fallback inspection backed by the `litellm` PostgreSQL database.
 
 #### AgentsView Session Dashboard (`http://localhost:3001`)
 * **URL:** `http://localhost:3001`

@@ -49,6 +49,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      mcp-hub:
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:4000/health/liveliness\")'"]
       interval: 10s
@@ -128,10 +130,13 @@ services:
       OPENAI_API_KEY: ${LITELLM_MASTER_KEY}
       WEBUI_NAME: "AI Stack Tasks & Chat"
       DEFAULT_MODELS: "cheap-tasks"
+      TOOL_SERVER_CONNECTIONS: '[{"type":"mcp","url":"http://mcp-hub:8080/servers/memory/mcp","spec_type":"url","spec":"","path":"","auth_type":"none","key":"","config":{"enable":true,"access_grants":[{"principal_type":"user","principal_id":"*","permission":"read"}]},"info":{"id":"memory","name":"Memory","description":"Knowledge Graph Memory MCP Server"}},{"type":"mcp","url":"http://mcp-hub:8080/servers/google_workspace/mcp","spec_type":"url","spec":"","path":"","auth_type":"none","key":"","config":{"enable":true,"access_grants":[{"principal_type":"user","principal_id":"*","permission":"read"}]},"info":{"id":"google_workspace","name":"Google Workspace","description":"Google Workspace MCP Server"}},{"type":"mcp","url":"http://mcp-hub:8080/servers/home_assistant/mcp","spec_type":"url","spec":"","path":"","auth_type":"none","key":"","config":{"enable":true,"access_grants":[{"principal_type":"user","principal_id":"*","permission":"read"}]},"info":{"id":"home_assistant","name":"Home Assistant","description":"Home Assistant MCP Server"}},{"type":"mcp","url":"http://mcp-hub:8080/servers/web_search/mcp","spec_type":"url","spec":"","path":"","auth_type":"none","key":"","config":{"enable":true,"access_grants":[{"principal_type":"user","principal_id":"*","permission":"read"}]},"info":{"id":"web_search","name":"Web Search","description":"SearXNG Web Search MCP Server"}}]'
     volumes:
       - ./data/open-webui:/app/backend/data
     depends_on:
       litellm:
+        condition: service_healthy
+      mcp-hub:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8080/health || exit 1"]

@@ -30,4 +30,4 @@ ENV PYTHONPATH=/app/google_workspace/src
 EXPOSE 8080
 
 ENTRYPOINT ["mcp-proxy"]
-CMD ["--transport", "sse", "--port", "8080", "--host", "0.0.0.0", "--pass-environment", "--named-server-config", "/app/mcp_servers.json"]
+CMD ["--transport", "sse", "--port", "8080", "--host", "0.0.0.0", "--allowed-host", "mcp-hub:*", "--allowed-host", "ai-mcp-hub:*", "--allowed-host", "host.docker.internal:*", "--pass-environment", "--named-server-config", "/app/mcp_servers.json"]

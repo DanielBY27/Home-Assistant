@@ -68,3 +68,24 @@ litellm_settings:
   set_verbose: False
   # File logging target within container
   output_parse_log_path: "/app/logs/litellm/"
+
+mcp_servers:
+  memory:
+    url: "http://mcp-hub:8080/servers/memory/mcp"
+    transport: "http"
+    description: "Memory MCP Server"
+
+  google_workspace:
+    url: "http://mcp-hub:8080/servers/google_workspace/mcp"
+    transport: "http"
+    description: "Google Workspace MCP Server"
+
+  home_assistant:
+    url: "http://mcp-hub:8080/servers/home_assistant/mcp"
+    transport: "http"
+    description: "Home Assistant MCP Server"
+
+  web_search:
+    url: "http://mcp-hub:8080/servers/web_search/mcp"
+    transport: "http"
+    description: "Web Search MCP Server"
