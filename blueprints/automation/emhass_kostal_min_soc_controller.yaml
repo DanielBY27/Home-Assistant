@@ -1,5 +1,5 @@
 blueprint:
-  name: EMHASS Kostal min SoC Controller (v202612-1)
+  name: EMHASS Kostal min SoC Controller (v202612-2)
   description: |
     Controls the minimum SoC of the Kostal Plenticore inverter based on EMHASS targets, household load peaks, and energy price tiers.
     Protects battery capacity during cheap tariff hours for upcoming peaks and prevents unplanned battery drain during high household load peaks while allowing natural self-consumption in solar abundance.
@@ -9,8 +9,8 @@ blueprint:
     * **EMHASS Grid Charging:** Dynamically raises `battery_min_soc` to EMHASS target SoC when battery charging is active.
     * **Household Load Peak Protection:** Prevents high household loads (e.g. EV charging, oven, heat pump) from draining the planned battery reserve when solar generation is insufficient.
     * **Opportunity Grid Charging:** Lifts `battery_min_soc` when real PV underperforms EMHASS forecast during cheap tariff hours before expensive peaks.
+    * **Winter Mode Recovery Charging:** Actively wakes the battery from Kostal `Winter Mode Step 1` during allowed price tiers (`WINTER_RECOVERY_CHARGE`: charges to `winter_recovery_soc` in Case A, rounded EMHASS forecast SoC in Case B, or triggers a short wake-up charge with lowered min SoC in Case C; skips charging without passive floor lift on `HIGH_COST` in Case D).
     * **Economic Tariff Safeguard:** Holds battery capacity during cheap hours (LOW_COST/MODERATE) when an expensive peak lies ahead and solar is scarce.
-    * **Winter Mode Recovery Floor:** Enforces a configurable minimum SoC floor (`winter_recovery_soc`, default 25%) across all states while the Kostal Energy Manager reports `Winter Mode Step 1` (without starting active grid charging; higher EMHASS targets still take precedence).
     * **Solar Abundance Bypass:** Allows natural self-consumption down to hardware floor (10%) when solar generation/forecast is abundant.
     * **Bus Traffic Optimization:** Suppresses redundant Modbus writes when target equals current setting.
 
@@ -77,8 +77,8 @@ blueprint:
               filter:
                 domain: sensor
         winter_recovery_soc:
-          name: Winter Recovery Minimum SoC Floor (%)
-          description: Minimum SoC floor enforced while the Kostal Energy Manager is in 'Winter Mode Step 1' (no active grid charging; higher EMHASS targets still win).
+          name: Winter Recovery Target SoC (%)
+          description: Target SoC for active recovery charging when the Kostal Energy Manager reports 'Winter Mode Step 1' during an allowed price tier.
           default: 25
           selector:
             number:
@@ -428,7 +428,7 @@ blueprint:
 # --------------------------------
 
 variables:
-  blueprint_version: v202612-1
+  blueprint_version: v202612-2
   automation_logger_name: "homeassistant.components.automation.{{ this.entity_id.split('.')[1] | default('emhass_kostal_min_soc_controller') }}"
   input_automation_logger_level: !input automation_logger_level
   input_automation_trace_count: !input automation_trace_count
@@ -687,39 +687,80 @@ actions:
         {% set hold_rounded = ((hold_raw / 5) | round(0) * 5) | int(10) %}
         {% set emhass_hold_soc = [config.hardware_floor_soc, [hold_rounded, config.max_protect_soc] | min] | max %}
 
+        {# --- Base State Machine (Priorities 6 & 7: Tariff Peak Protect / Normal Self-Consumption) --- #}
+        {% set base_normal_state = 'TARIFF_PEAK_PROTECT' if protect_battery_for_peak else 'NORMAL_SELF_CONSUMPTION' %}
+        {% set base_normal_soc = ([tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else config.hardware_floor_soc] | max) if protect_battery_for_peak else config.hardware_floor_soc %}
+
+        {# --- Winter Mode Step 1 Active Recovery Charging (Cases A-D, Priority 5) --- #}
+        {% set recovery_active = (config.energy_manager_state == 'Winter Mode Step 1') %}
+        {% set winter_recovery_target_soc = [config.hardware_floor_soc, [config.winter_recovery_soc, config.max_protect_soc] | min] | max %}
+        {% set winter_forecast_charge_soc = [config.hardware_floor_soc, [target_rounded_charge, config.max_protect_soc] | min] | max %}
+        {% set winter_case_c_soc = [([config.hardware_floor_soc, rounded_current - 5] | max), base_normal_soc] | min %}
+        {% set winter_can_continue = (is_already_charging and config.pv_power < config.abundance_min_pv) %}
+
+        {% set is_winter_case_a = (
+          is_cheap_tariff and
+          (recovery_active or winter_can_continue) and
+          config.current_soc < winter_recovery_target_soc
+        ) %}
+        {% set is_winter_case_b = (
+          not is_winter_case_a and
+          is_cheap_tariff and
+          (recovery_active or winter_can_continue) and
+          config.is_emhass_valid and
+          config.current_soc < config.max_protect_soc and
+          soc_deficit >= 1.0
+        ) %}
+        {% set is_winter_case_c = (
+          not is_winter_case_a and
+          not is_winter_case_b and
+          recovery_active and
+          is_cheap_tariff
+        ) %}
+        {% set is_winter_recovery_charge = (is_winter_case_a or is_winter_case_b or is_winter_case_c) %}
+
         {# --- Flat State Machine (Single Source of Truth for Battery Status & Min SoC) --- #}
         {% if is_force_window_charge %}
           {% set state_name = 'FORCE_WINDOW_CHARGE' %}
           {% set base_target_soc = config.max_protect_soc %}
           {% set target_battery_status = 'running' %}
+          {% set winter_recovery_case = 'none' %}
         {% elif is_force_charge or is_emhass_grid_charge %}
           {% set state_name = 'GRID_CHARGE' %}
           {% set base_target_soc = emhass_grid_charge_soc %}
           {% set target_battery_status = 'force' if is_force_charge else 'running' %}
+          {% set winter_recovery_case = 'none' %}
         {% elif is_opportunity_charge %}
           {% set state_name = 'OPPORTUNITY_GRID_CHARGE' %}
           {% set base_target_soc = opportunity_charge_soc %}
           {% set target_battery_status = 'running' %}
+          {% set winter_recovery_case = 'none' %}
         {% elif is_load_peak %}
           {% set state_name = 'LOAD_PEAK_PROTECT' %}
           {% set base_target_soc = load_peak_protect_soc %}
           {% set target_battery_status = 'done' %}
-        {% elif protect_battery_for_peak %}
-          {% set state_name = 'TARIFF_PEAK_PROTECT' %}
-          {% set base_target_soc = [tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else config.hardware_floor_soc] | max %}
-          {% set target_battery_status = 'done' %}
+          {% set winter_recovery_case = 'none' %}
+        {% elif is_winter_recovery_charge %}
+          {% set state_name = 'WINTER_RECOVERY_CHARGE' %}
+          {% set target_battery_status = 'running' %}
+          {% if is_winter_case_a %}
+            {% set base_target_soc = winter_recovery_target_soc %}
+            {% set winter_recovery_case = 'A' %}
+          {% elif is_winter_case_b %}
+            {% set base_target_soc = winter_forecast_charge_soc %}
+            {% set winter_recovery_case = 'B' %}
+          {% else %}
+            {% set base_target_soc = winter_case_c_soc %}
+            {% set winter_recovery_case = 'C' %}
+          {% endif %}
         {% else %}
-          {% set state_name = 'NORMAL_SELF_CONSUMPTION' %}
-          {% set base_target_soc = config.hardware_floor_soc %}
+          {% set state_name = base_normal_state %}
+          {% set base_target_soc = base_normal_soc %}
           {% set target_battery_status = 'done' %}
+          {% set winter_recovery_case = 'D' if (recovery_active and not is_cheap_tariff) else 'none' %}
         {% endif %}
 
-        {# --- Winter Mode Step 1 Recovery Floor Override (across all states; no active grid charge) --- #}
-        {% set recovery_active = (config.energy_manager_state == 'Winter Mode Step 1') %}
-        {% set recovery_floor_soc = [config.hardware_floor_soc, config.winter_recovery_soc] | max %}
-        {% set uncapped_target_soc = ([base_target_soc, recovery_floor_soc] | max) if recovery_active else base_target_soc %}
-        {% set target_soc = [uncapped_target_soc, config.max_protect_soc] | min %}
-        {% set recovery_floor_applied = (recovery_active and target_soc > base_target_soc) %}
+        {% set target_soc = [config.hardware_floor_soc, [base_target_soc, config.max_protect_soc] | min] | max %}
 
         {% set need_soc_update = (config.current_min_setting != target_soc) %}
         {% set need_status_update = (config.battery_status != target_battery_status) %}
@@ -735,7 +776,7 @@ actions:
           "need_status_update": need_status_update,
           "need_usage_mode_update": need_usage_mode_update,
           "recovery_active": recovery_active,
-          "recovery_floor_applied": recovery_floor_applied,
+          "winter_recovery_charge": winter_recovery_case,
           "in_force_window": in_force_window,
           "is_force_window_charge": is_force_window_charge,
           "is_load_peak": is_load_peak,
@@ -780,7 +821,7 @@ actions:
               level: info
               logger: "{{ automation_logger_name }}"
               message: >
-                [INFO] Kostal min SoC Controller: State '{{ (context | from_json).state }}' -> min SoC {{ (context | from_json).current_min_setting }}% -> {{ (context | from_json).target_soc }}%, Status '{{ (context | from_json).current_battery_status }}' -> '{{ (context | from_json).target_battery_status }}' (Force Window: {{ (context | from_json).in_force_window }}, Winter Recovery: {{ (context | from_json).recovery_active }}, Floor Applied: {{ (context | from_json).recovery_floor_applied }})
+                [INFO] Kostal min SoC Controller: State '{{ (context | from_json).state }}' -> min SoC {{ (context | from_json).current_min_setting }}% -> {{ (context | from_json).target_soc }}%, Status '{{ (context | from_json).current_battery_status }}' -> '{{ (context | from_json).target_battery_status }}' (Force Window: {{ (context | from_json).in_force_window }}, Winter Mode: {{ (context | from_json).recovery_active }}, Winter Recovery Case: {{ (context | from_json).winter_recovery_charge }})
 
   # Step 4: Modbus bus traffic protected actions & Battery Status Helper synchronization
   - if:

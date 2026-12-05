@@ -1,5 +1,5 @@
 {
-  "_comment": "Winter Recovery: Energy Manager state unknown (e.g. during active Modbus charge) -> no winter recovery effect",
+  "_comment": "Winter Recovery: Energy Manager state unknown while battery status is done -> no winter recovery effect",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
@@ -17,7 +17,7 @@
   "trigger": {
     "id": "time_pattern_cycle"
   },
-  "now": "2026-12-03T18:30:00+01:00",
+  "now": "2026-12-05T18:30:00+01:00",
   "expected": {
     "context": {
       "state": "NORMAL_SELF_CONSUMPTION",
@@ -26,7 +26,7 @@
       "need_soc_update": false,
       "need_status_update": false,
       "recovery_active": false,
-      "recovery_floor_applied": false
+      "winter_recovery_charge": "none"
     }
   }
 }

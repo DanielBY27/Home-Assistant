@@ -1,0 +1,32 @@
+{
+  "_comment": "Winter Recovery Case C (No Continuation): Once Winter Mode Step 1 clears to 'unknown' (or 'Idle'), Controller resets status to 'done' while Modbus writer finishes its guaranteed min_loops=3",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "sensor.scb_energy_manager_state": "unknown",
+    "sensor.scb_battery_soc": "40",
+    "sensor.soc_batt_forecast": "35",
+    "sensor.p_batt_forecast": "0",
+    "sensor.p_pv_forecast": "0",
+    "sensor.scb_dc1_power": "0",
+    "sensor.scb_dc2_power": "0",
+    "sensor.energy_price_tier": "LOW_COST",
+    "number.scb_battery_min_soc": "35",
+    "input_select.pv_battery_emhass_status": "running"
+  },
+  "trigger": {
+    "id": "battery_status_changed"
+  },
+  "now": "2026-12-05T04:00:20+01:00",
+  "expected": {
+    "context": {
+      "state": "TARIFF_PEAK_PROTECT",
+      "target_soc": 40,
+      "target_battery_status": "done",
+      "need_soc_update": true,
+      "need_status_update": true,
+      "recovery_active": false,
+      "winter_recovery_charge": "none"
+    }
+  }
+}

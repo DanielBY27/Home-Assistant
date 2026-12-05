@@ -1,5 +1,5 @@
 alias: PV Battery Modbus writer
-description: "Periodically writes to Kostal Modbus register 1034 to charge the BYD battery from the grid when EMHASS plans grid charging or during opportunity charging upon PV forecast deficit."
+description: "Periodically writes to Kostal Modbus register 1034 to charge the BYD battery from the grid when EMHASS plans grid charging, during opportunity charging upon PV forecast deficit, or for Winter Mode Step 1 recovery."
 use_blueprint:
   path: emhass_modbus_writer.yaml
   input:
@@ -11,7 +11,7 @@ use_blueprint:
       {% set current_soc = states('sensor.scb_battery_soc') | float(0.0) %}
       {% set status_val = states('input_select.pv_battery_emhass_status') %}
       {% set is_cheap_tariff = states('sensor.energy_price_tier') in ['LOW_COST', 'MODERATE'] %}
-      {{ is_cheap_tariff and current_soc < 85 and status_val in ['running', 'force'] }}
+      {{ is_cheap_tariff and current_soc <= 85 and status_val in ['running', 'force'] }}
     stop_condition: >-
       {% set current_soc = states('sensor.scb_battery_soc') | float(0.0) %}
       {% set status_val = states('input_select.pv_battery_emhass_status') %}
@@ -23,3 +23,4 @@ use_blueprint:
     modbus_config_slave: 71
     modbus_config_value: "[0, 50744]"
     modbus_config_wait: 25
+    modbus_config_min_loops: 3

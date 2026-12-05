@@ -123,17 +123,28 @@ def test_modbus_writer_force_mode_start_and_stop():
     assert env_force.env.from_string(start_template_str).render().strip().lower() == 'true'
     assert env_force.env.from_string(stop_template_str).render().strip().lower() == 'false'
 
-    # 2. Force mode reaches 85% ceiling -> stop_condition must be True and start_condition False
-    mock_force_ceiling = {
+    # 2. Force mode at 85% allows 3-loop winter recovery start (<= 85) while stop_condition is True; above 85% blocks start
+    mock_force_ceiling_85 = {
         **mock_force_active,
         "states": {
             **mock_force_active["states"],
             'sensor.scb_battery_soc': {'state': '85.0', 'attributes': {}}
         }
     }
-    env_ceiling = HomeAssistantMockEnv(mock_force_ceiling)
-    assert env_ceiling.env.from_string(start_template_str).render().strip().lower() == 'false'
-    assert env_ceiling.env.from_string(stop_template_str).render().strip().lower() == 'true'
+    env_ceiling_85 = HomeAssistantMockEnv(mock_force_ceiling_85)
+    assert env_ceiling_85.env.from_string(start_template_str).render().strip().lower() == 'true'
+    assert env_ceiling_85.env.from_string(stop_template_str).render().strip().lower() == 'true'
+
+    mock_force_above_85 = {
+        **mock_force_active,
+        "states": {
+            **mock_force_active["states"],
+            'sensor.scb_battery_soc': {'state': '86.0', 'attributes': {}}
+        }
+    }
+    env_above_85 = HomeAssistantMockEnv(mock_force_above_85)
+    assert env_above_85.env.from_string(start_template_str).render().strip().lower() == 'false'
+    assert env_above_85.env.from_string(stop_template_str).render().strip().lower() == 'true'
 
 
 def test_modbus_writer_blueprint_cleanup_orphaned_running():
@@ -183,6 +194,39 @@ def test_modbus_writer_strictly_follows_status_helper():
     env_done = HomeAssistantMockEnv(mock_done)
     assert env_done.env.from_string(start_template_str).render().strip().lower() == 'false'
     assert env_done.env.from_string(stop_template_str).render().strip().lower() == 'true'
+
+
+import glob
+import json
+from ha_mock import load_example_inputs, simulate_modbus_writer_blueprint
+
+MODBUS_SCENARIOS = sorted(glob.glob('tests/scenarios/modbus_writer/*.json'))
+
+
+@pytest.mark.parametrize("scenario_file", MODBUS_SCENARIOS)
+def test_modbus_writer_scenarios(scenario_file):
+    """Run data-driven Modbus writer loop scenarios (min_loops, stop_condition, HIGH_COST abort)."""
+    with open(scenario_file, 'r', encoding='utf-8') as f:
+        scenario = json.load(f)
+
+    mock_data = {
+        "now": scenario.get("now", "2026-12-05T03:00:00+01:00"),
+        "inputs": load_example_inputs(scenario["example_inputs"]) if "example_inputs" in scenario else {},
+        "states": {},
+        "iteration_state_changes": scenario.get("iteration_state_changes", {})
+    }
+    for key, val in scenario.get("overrides", {}).items():
+        if key in mock_data["inputs"] or "." not in key:
+            mock_data["inputs"][key] = val
+        elif isinstance(val, dict):
+            mock_data["states"][key] = val
+        else:
+            mock_data["states"][key] = {"state": str(val), "attributes": {}}
+
+    result = simulate_modbus_writer_blueprint('blueprints/automation/emhass_modbus_writer.yaml', mock_data)
+    for k, expected_v in scenario.get("expected", {}).items():
+        assert result.get(k) == expected_v, f"[{scenario_file}] {k}: expected {expected_v}, got {result.get(k)} (full={result})"
+
 
 
 

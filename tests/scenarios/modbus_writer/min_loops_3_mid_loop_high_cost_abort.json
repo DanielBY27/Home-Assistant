@@ -1,0 +1,21 @@
+{
+  "_comment": "Modbus Writer: Price tier spike to HIGH_COST during loop 1 aborts immediately after 1 write even before modbus_config_min_loops=3 is reached",
+  "example_inputs": "examples/blueprints/emhass_modbuss_writer_pv_battery.yaml",
+  "now": "2026-12-05T05:59:50+01:00",
+  "overrides": {
+    "modbus_config_min_loops": 3,
+    "input_select.pv_battery_emhass_status": "running",
+    "sensor.scb_battery_soc": "40.0",
+    "sensor.energy_price_tier": "MODERATE"
+  },
+  "iteration_state_changes": {
+    "1": {
+      "sensor.energy_price_tier": "HIGH_COST"
+    }
+  },
+  "expected": {
+    "write_count": 1,
+    "final_status": "done",
+    "actions_blocked_by_condition": false
+  }
+}

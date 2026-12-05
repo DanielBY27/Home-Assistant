@@ -1,7 +1,7 @@
 blueprint:
-  name: EMHASS Modbus writer (v202611-2)
+  name: EMHASS Modbus writer (v202612-1)
   description: |
-    This blueprint allows you to write to a Modbus register based on configurable start and stop conditions.
+    This blueprint allows you to write to a Modbus register based on configurable start and stop conditions, with an optional minimum loop count (`modbus_config_min_loops`) while allowed price tiers remain active.
     However, this requires an entry in the Home Assistant `configuration.yaml` file.
     Before writing to a Modbus register, read your device manual first!
     Example:
@@ -146,13 +146,24 @@ blueprint:
               max: 59
               step: 1
               mode: box
+        modbus_config_min_loops:
+          name: Minimum write loops
+          description: >
+            Minimum number of write loop iterations once the write loop has started, even if the stop condition is already met. 0 = disabled. Disallowed price tiers always abort immediately.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 20
+              step: 1
+              mode: box
 
 # ----------------------------
 # --- Modbus Trigger Variables
 # ----------------------------
 
 variables:
-  blueprint_version: v202611-2
+  blueprint_version: v202612-1
   tmp_input_status: !input input_status
   tmp_energy_price_tier_sensor: !input energy_price_tier_sensor
   tmp_allowed_charge_price_tiers: !input allowed_charge_price_tiers
@@ -161,6 +172,7 @@ variables:
   tmp_modbus_config_slave: !input modbus_config_slave
   tmp_modbus_config_value: !input modbus_config_value
   tmp_modbus_config_wait: !input modbus_config_wait
+  tmp_modbus_config_min_loops: !input modbus_config_min_loops
   tmp_start_active: !input start_condition
   tmp_price_allowed: >-
     {{ tmp_energy_price_tier_sensor is not defined or not tmp_energy_price_tier_sensor or states(tmp_energy_price_tier_sensor) in (tmp_allowed_charge_price_tiers | default(['LOW_COST', 'MODERATE'], true)) }}
@@ -218,14 +230,18 @@ actions:
             data:
               option: running
 
-      # 1b. While loop: Continue writing Modbus until stop condition is met OR price tier changes out of allowed range
+      # 1b. While loop: Continue writing Modbus while (stop_condition is FALSE OR repeat.index <= min_loops) AND price tier is still ALLOWED
       - repeat:
           while:
-            # Continue only if stop_condition is FALSE and price tier is still ALLOWED
-            - condition: not
+            - condition: or
               conditions:
+                - condition: not
+                  conditions:
+                    - condition: template
+                      value_template: !input stop_condition
                 - condition: template
-                  value_template: !input stop_condition
+                  value_template: >-
+                    {{ (repeat.index | default(1) | int(1)) <= (tmp_modbus_config_min_loops | int(0)) }}
             - condition: template
               value_template: >-
                 {{ tmp_energy_price_tier_sensor is not defined or not tmp_energy_price_tier_sensor or states(tmp_energy_price_tier_sensor) in (tmp_allowed_charge_price_tiers | default(['LOW_COST', 'MODERATE'], true)) }}

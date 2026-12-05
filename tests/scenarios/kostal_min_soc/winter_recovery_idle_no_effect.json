@@ -17,7 +17,7 @@
   "trigger": {
     "id": "time_pattern_cycle"
   },
-  "now": "2026-12-03T12:00:00+01:00",
+  "now": "2026-12-05T12:00:00+01:00",
   "expected": {
     "context": {
       "state": "NORMAL_SELF_CONSUMPTION",
@@ -26,7 +26,7 @@
       "need_soc_update": false,
       "need_status_update": false,
       "recovery_active": false,
-      "recovery_floor_applied": false
+      "winter_recovery_charge": "none"
     }
   }
 }

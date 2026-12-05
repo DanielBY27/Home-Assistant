@@ -1,5 +1,5 @@
 {
-  "_comment": "Winter Recovery: Energy Manager in Winter Mode Step 1, SoC 12%, EMHASS target 10% -> floor lifted to winter_recovery_soc (25%)",
+  "_comment": "Winter Recovery Case A (Entry): Winter Mode Step 1, LOW_COST, SoC 12% < winter_recovery_soc (25%), EMHASS target 10% -> WINTER_RECOVERY_CHARGE with target_soc=25 and status=running",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
@@ -17,16 +17,16 @@
   "trigger": {
     "id": "time_pattern_cycle"
   },
-  "now": "2026-12-03T18:00:00+01:00",
+  "now": "2026-12-05T02:00:00+01:00",
   "expected": {
     "context": {
-      "state": "TARIFF_PEAK_PROTECT",
+      "state": "WINTER_RECOVERY_CHARGE",
       "target_soc": 25,
-      "target_battery_status": "done",
+      "target_battery_status": "running",
       "need_soc_update": true,
-      "need_status_update": false,
+      "need_status_update": true,
       "recovery_active": true,
-      "recovery_floor_applied": true
+      "winter_recovery_charge": "A"
     }
   }
 }

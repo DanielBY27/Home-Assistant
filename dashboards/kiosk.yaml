@@ -3808,6 +3808,20 @@ views:
                 show_icon: false
                 name: Batterieleistung
                 scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
+                entity: sensor.scb_energy_manager_state
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
+                name: Energiemanager
+                scrolling_effect: false
             - type: markdown
               content: |
                 {% set tier = states('sensor.energy_price_tier') %}

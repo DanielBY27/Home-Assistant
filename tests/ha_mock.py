@@ -406,6 +406,134 @@ def load_blueprint_and_render_variables(blueprint_path, mock_data):
 
     return resolved_vars
 
+
+def simulate_modbus_writer_blueprint(blueprint_path, mock_data, max_iterations=25):
+    """
+    Simulates execution of emhass_modbus_writer.yaml (conditions, if, repeat.while with 1-based repeat.index)
+    against mock_data, supporting optional per-iteration state overrides ('iteration_state_changes').
+    Returns dict with write_count, final_status, and actions_blocked_by_condition.
+    """
+    class SafeLoaderIgnoreUnknown(yaml.SafeLoader):
+        pass
+
+    def construct_input(loader, node):
+        return {"!input": loader.construct_scalar(node)}
+
+    SafeLoaderIgnoreUnknown.add_constructor('!input', construct_input)
+
+    with open(blueprint_path, 'r', encoding='utf-8') as f:
+        blueprint_data = yaml.load(f, Loader=SafeLoaderIgnoreUnknown)
+
+    def extract_inputs(input_schema):
+        inputs = {}
+        for k, v in input_schema.items():
+            if isinstance(v, dict):
+                if "default" in v:
+                    inputs[k] = v["default"]
+                elif "input" in v and isinstance(v["input"], dict):
+                    inputs.update(extract_inputs(v["input"]))
+                elif "selector" in v:
+                    inputs[k] = ""
+        return inputs
+
+    blueprint_inputs_schema = blueprint_data.get("blueprint", {}).get("input", {})
+    input_defaults = extract_inputs(blueprint_inputs_schema)
+
+    sim_data = json.loads(json.dumps(mock_data))
+    all_inputs = {**input_defaults, **sim_data.get("inputs", {})}
+
+    def make_env():
+        return HomeAssistantMockEnv(sim_data)
+
+    env_wrapper = make_env()
+    env = env_wrapper.env
+
+    def resolve_input_or_template(val, eval_ctx, cur_env):
+        if isinstance(val, dict) and "!input" in val:
+            raw_in = all_inputs.get(val["!input"], "")
+            if isinstance(raw_in, str) and ("{{" in raw_in or "{%" in raw_in):
+                return cur_env.from_string(raw_in).render(**eval_ctx)
+            return raw_in
+        if isinstance(val, str) and ("{{" in val or "{%" in val):
+            return cur_env.from_string(val).render(**eval_ctx)
+        return val
+
+    context_vars = {
+        "trigger": sim_data.get("trigger", {}),
+        "this": {"entity_id": "automation.test_modbus_writer"}
+    }
+
+    resolved_vars = {}
+    for var_name, var_val in blueprint_data.get("variables", {}).items():
+        resolved_vars[var_name] = resolve_input_or_template(var_val, {**context_vars, **resolved_vars}, env)
+
+    def eval_condition(cond, extra_vars=None):
+        cur_wrapper = make_env()
+        cur_env = cur_wrapper.env
+        eval_ctx = {**context_vars, **resolved_vars, **(extra_vars or {})}
+        ctype = cond.get("condition")
+        if ctype == "template":
+            vt = cond.get("value_template", "")
+            rendered = resolve_input_or_template(vt, eval_ctx, cur_env)
+            return cur_wrapper.filter_bool(rendered)
+        if ctype == "not":
+            return not all(eval_condition(c, extra_vars) for c in cond.get("conditions", []))
+        if ctype == "or":
+            return any(eval_condition(c, extra_vars) for c in cond.get("conditions", []))
+        if ctype == "and":
+            return all(eval_condition(c, extra_vars) for c in cond.get("conditions", []))
+        raise ValueError(f"Unsupported condition type in simulator: {ctype}")
+
+    for cond in blueprint_data.get("conditions", []):
+        if not eval_condition(cond):
+            status_entity = all_inputs.get("input_status", "")
+            final_st = sim_data.get("states", {}).get(status_entity, {}).get("state") if status_entity else None
+            return {"write_count": 0, "final_status": final_st, "actions_blocked_by_condition": True}
+
+    write_count = 0
+    iteration_changes = sim_data.get("iteration_state_changes", {})
+
+    def set_entity_state(entity_id, option_val):
+        if not entity_id:
+            return
+        sim_data.setdefault("states", {}).setdefault(entity_id, {"attributes": {}})["state"] = str(option_val)
+
+    def run_sequence(seq, extra_vars=None):
+        nonlocal write_count
+        for step in seq:
+            if "if" in step:
+                if all(eval_condition(c, extra_vars) for c in step["if"]):
+                    run_sequence(step.get("then", []), extra_vars)
+                elif "else" in step:
+                    run_sequence(step.get("else", []), extra_vars)
+            elif "repeat" in step:
+                rep = step["repeat"]
+                while_conds = rep.get("while", [])
+                idx = 1
+                while idx <= max_iterations:
+                    repeat_ctx = {"repeat": {"index": idx, "first": idx == 1}}
+                    if not all(eval_condition(c, repeat_ctx) for c in while_conds):
+                        break
+                    run_sequence(rep.get("sequence", []), repeat_ctx)
+                    # Apply any scripted state changes after iteration `idx` (during delay)
+                    changes_after = iteration_changes.get(str(idx), {})
+                    for ent_id, new_st in changes_after.items():
+                        set_entity_state(ent_id, new_st)
+                    idx += 1
+            elif step.get("action") == "modbus.write_register":
+                write_count += 1
+            elif step.get("action") == "input_select.select_option":
+                target_ent = step.get("target", {}).get("entity_id")
+                if isinstance(target_ent, dict) and "!input" in target_ent:
+                    target_ent = all_inputs.get(target_ent["!input"], "")
+                opt = step.get("data", {}).get("option", "")
+                set_entity_state(target_ent, opt)
+
+    run_sequence(blueprint_data.get("actions", []))
+    status_entity = all_inputs.get("input_status", "")
+    final_st = sim_data.get("states", {}).get(status_entity, {}).get("state") if status_entity else None
+    return {"write_count": write_count, "final_status": final_st, "actions_blocked_by_condition": False}
+
 def load_mock_data(mock_path):
     with open(mock_path, 'r') as f:
         return json.load(f)

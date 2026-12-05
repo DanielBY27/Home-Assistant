@@ -1,6 +1,6 @@
 ---
 name: emhass-develop
-description: Architectural and development guide for EMHASS energy management in Home Assistant, covering optimization modes, deferrable load scheduling, go-eCharger surplus vs grid charging logic, Kostal min SoC control, and battery automation synchronization.
+description: Architectural and development guide for EMHASS energy management in Home Assistant, covering optimization modes, deferrable load scheduling, go-eCharger surplus vs grid charging logic, and a pointer to the battery reference (Kostal min SoC control, Winter Mode, Modbus writer).
 ---
 
 # EMHASS Development & Architecture Guide
@@ -118,69 +118,9 @@ The go-eCharger controller (`examples/blueprints/emhass_basic_trigger_go_echarge
 
 ## 4. Battery Storage & SoC Management
 
-### Kostal Plenticore Sensor Quirk: Real PV vs. Total Inverter DC Power
-- **Hardware Quirk:** On Kostal Plenticore inverters with a high-voltage battery connected to DC3, `sensor.scb_solar_power` reports total inverter DC power:
-  $$\text{Power} = \text{DC1} + \text{DC2} + \text{Battery Discharge (DC3)}$$
-- **Critical Rule:** Never use `sensor.scb_solar_power` to determine available solar generation during battery discharge. It causes a runaway positive feedback loop where battery discharge into the car is misidentified as solar surplus.
-- **Actual Solar Generation Calculation:**
-  ```jinja2
-  {{ (states('sensor.scb_dc1_power') | float(0.0)) + (states('sensor.scb_dc2_power') | float(0.0)) }}
-  ```
-- **Native Kostal Pure PV Sensor (`sensor.scb_sum_power_of_all_pv_dc_inputs`):**
-  Kostal also provides `sensor.scb_sum_power_of_all_pv_dc_inputs` (`__virt__pv_P`), which measures pure PV DC power ($\text{DC1} + \text{DC2}$ without DC3 battery discharge/charge). It is preserved in the 60-day recorder retention (`ha_database_purge.yaml`) and configured as `emhass_config_sensor_power_photovoltaics` in `emhass_basic_blueprint.yaml` (EMHASS v0.19.0 gracefully handles partial history across the 60-day lookback window). `emhass_config_set_use_adjusted_pv` remains `false` because Solcast forecasts are already weather- and shading-damped via `solcast-update`.
+**Detailed reference (read only for battery topics): [`references/battery.md`](./references/battery.md)** — Kostal PV sensor quirk, 10% floor, EMHASS battery parameters, Kostal min SoC controller states (`FORCE_WINDOW_CHARGE`, `GRID_CHARGE`, `OPPORTUNITY_GRID_CHARGE`, `LOAD_PEAK_PROTECT`, `WINTER_RECOVERY_CHARGE`, `TARIFF_PEAK_PROTECT`, `NORMAL_SELF_CONSUMPTION`), Modbus writer (`modbus_config_min_loops`), and `sensor.scb_energy_manager_state` / `Winter Mode Step 1` knowledge.
 
-### Physical Battery Constraints & True 1:1 SoC Mapping
-- **Hardware Minimum Floor (10%):** The Kostal BYD/home battery system has a physical hardware floor at 10% to prevent deep discharge degradation. It cannot discharge below 10%.
-- **EMHASS Parameter Configuration:**
-  - `emhass_config_battery_minimum_state_of_charge` must be set to `0.10` (10%). Never configure it to lower values (such as `0.05`), as that causes the LP solver to schedule unachievable discharges.
-  - `emhass_config_inverter_efficiency_dc_ac` and `emhass_config_inverter_efficiency_ac_dc`: Both set to `0.95` (95%) to reflect realistic hybrid inverter conversion losses and prevent unprofitable micro-cycling on small tariff spreads.
-  - **Automatic `soc_init` Calculation (`emhass_config_sensor_battery_state_of_charge`):** `emhass_config_soc_init` was removed in `v202612-1`. The blueprint automatically derives `optim.soc_init` 1:1 from `emhass_config_sensor_battery_state_of_charge` (`sensor.scb_battery_soc`) via `(states(sensor) / 100) | round(2)`, clamped to `[battery_minimum_state_of_charge, 1.0]` with fallback to `battery_minimum_state_of_charge` on unavailable/invalid values (preventing LP infeasibility if the physical sensor briefly dips below the 10% floor). Artificial compression or linear shifting (e.g., `(soc - 20) / 80`) or overriding `soc_init` during `Winter Mode Step 1` must NOT be used, as it misrepresents actual available energy to the LP solver.
-  - **Consolidated Target SoC (`emhass_config_battery_target_state_of_charge`):** `emhass_config_soc_final` was removed in `v202612-1` and consolidated into `emhass_config_battery_target_state_of_charge` (a multiline `text` selector accepting either a static float `0.0–1.0` or a Jinja2 template, clamped to `[0.0, 1.0]` and rounded to 2 decimals, fallback `0.6`). The computed value feeds both `optim.soc_final` and `save.battery_target_state_of_charge`. In `emhass_basic_blueprint.yaml`, it uses fixed time-window minimums (`night_soc = 0.6` for 20:00–10:00, `first_half_day_soc = 0.7` for 10:00–16:00, `second_half_day_soc = 0.65` for 16:00–20:00) combined with `[current_soc, min_soc] | max`. If the current battery SoC exceeds the window's minimum, EMHASS must restore at least `current_soc` by the end of the 24h horizon, maintaining higher battery reserves during poor PV periods, preventing net battery depletion when EV charging is scheduled overnight, and incentivizing grid charging during cheap tariff windows when solar forecast is insufficient.
-  - `emhass_config_weight_battery_discharge`: Set to `0.05` €/kWh (realistic battery degradation cost for the 18 kWh BYD HVS, while reserve protection is handled via `emhass_config_battery_target_state_of_charge` and `emhass_kostal_min_soc_controller.yaml`).
-  - **Battery Self-Identification (`set_use_battery_identification` in EMHASS ≥v0.19.0):**
-    - Configured via `emhass_config_sensor_power_battery: sensor.scb_battery_power`, `emhass_config_sensor_battery_state_of_charge: sensor.scb_battery_soc` (must remain an `entity` selector so EMHASS receives the exact entity ID), and `emhass_config_battery_identification_trust_tier: suggest` (default `observe`).
-    - `set_use_battery_identification` is **not** an input field in `emhass_basic.yaml`; it is automatically calculated as `true` whenever `emhass_config_set_use_battery == true` and both `sensor_power_battery` and `sensor_battery_state_of_charge` are non-empty.
-    - Both `sensor.scb_battery_power` and `sensor.scb_battery_soc` are excluded from the 10-day database purge so EMHASS can analyze a full 60-day cycle history.
-
-### Battery Floor & Dynamic Min SoC Control
-The Kostal BYD/home battery system operates with a strict hardware floor at 10% to prevent deep discharge degradation.
-- The previous **SoC-based 20% recovery hysteresis** was intentionally removed because it caused the inverter to buy 100% of household power from the grid while routing all solar production into battery charging whenever SoC reached $\le 10\%$.
-- **Distinction — Stateless `Winter Mode Step 1` Floor Override:** Separate from that removed SoC hysteresis, the controller monitors `sensor.scb_energy_manager_state` (`energy_manager_state_sensor`). Exclusively while the inverter reports `'Winter Mode Step 1'` (stateless, no latch; `'unknown'` during Modbus charging and `'Idle'` do **not** trigger), it enforces a configurable minimum SoC floor (`winter_recovery_soc`, default `25%`, 10–85% in 5% steps) across all states via `min(max(base_target_soc, winter_recovery_soc), max_protect_soc)` without starting active grid charging. Higher EMHASS targets still win.
-
-### Kostal Min SoC Controller Blueprint (`blueprints/automation/emhass_kostal_min_soc_controller.yaml`)
-Acts as the **Single Source of Truth** for both `number.scb_battery_min_soc` and `input_select.pv_battery_emhass_status`, coordinating with EMHASS forecasts, household load peaks, and dynamic energy price tiers (`sensor.energy_price_tier`, using a 24h rolling window over `sensor.tibber_rohdaten_cache.price_data`, instantiated via `examples/blueprints/emhass_kostal_min_soc_controller.yaml` / `automation.kostal_min_soc_controller_blueprint`):
-- **Triggers**: Time pattern every 5 minutes (`minutes: "/5"`, `seconds: 10`) synchronized after EMHASS optimization runs, immediate state changes of `input_select.pv_battery_emhass_status`, plus `numeric_state` triggers on `sensor.scb_home_power` (`above: load_peak_threshold_w` for `15s` as `load_peak_detected` and `below: load_peak_threshold_w` for `30s` as `load_peak_cleared`).
-- **Redundant Write Suppression**: All `number.set_value` (`need_soc_update`) and `input_select.select_option` (`need_status_update`) actions are gated so bus/state updates only occur on actual transitions.
-- **Upper Limit Clamp (85% Maximum)**: All target SoC calculations are strictly clamped to a maximum of 85% (`[10, [target, 85] | min] | max`). This preserves a 5% margin below the water boiler stop condition (`stop_value: 90%` in `emhass_basic_trigger_water_boiler.yaml`), preventing the boiler from pulling expensive grid power when solar drops.
-- **Start/Stop Hysteresis (`soc_deficit_ok`)**:
-  - Starting a new automatic grid charge (`is_emhass_grid_charge` or `is_opportunity_charge`) strictly requires `soc_deficit >= opportunity_min_deficit_soc` (default `10%`).
-  - Once charging is active (`input_select.pv_battery_emhass_status in ['running', 'force']`), charging continues smoothly until `soc_deficit < 1.0%` (`current_soc >= target_soc`), preventing premature stops at `soc_deficit = 9%` and avoiding `done <-> running` oscillation.
-- **Case 0 (Highest Priority): Force Charging Time Window (`FORCE_WINDOW_CHARGE`)**:
-  - Configured in `tariff_config` via `force_window_enabled` (default `false`), `force_window_start`, and `force_window_end` (`datetime` selectors, default `"2026-01-01 00:00:00"`).
-  - Evaluates the half-open local interval `[start, end)` via `as_datetime | as_local` (supports overnight ranges; invalid/empty/inverted bounds safely evaluate to `false`).
-  - Active when `in_force_window and is_cheap_tariff and current_soc < max_protect_soc`. Overrides the EMHASS plan (and solar abundance), setting `target_soc = max_protect_soc` (`85%`) and `target_battery_status = 'running'` (instead of `'force'`, so the Modbus writer executes identically while the normal state machine cleanly resets `'running'` back to `'done'` when the window ends).
-- **Case 1: EMHASS Grid Charging (`GRID_CHARGE`)**:
-  - Triggered when `input_select.pv_battery_emhass_status == 'force'` (`is_force_charge`) OR when EMHASS plans true grid-to-battery charging (`is_emhass_grid_charge`: `emhass_grid_to_batt_w = max(0, (-p_batt_fc) - p_pv_fc) >= 500 W`, `p_grid_fc > p_load_fc + 500 W`, `is_cheap_tariff`, `not has_solar_abundance`, and `soc_deficit_ok`). Subtracting `p_pv_fc` ensures running deferrable loads (which inflate `p_grid_forecast` while battery charges purely from PV) never falsely trigger grid charging.
-  - Sets `scb_battery_min_soc` to `emhass_grid_charge_soc` (`85%` on `force`, otherwise `ceil(emhass_target_soc / 5) * 5` clamped between 10% and 85%) and sets `input_select.pv_battery_emhass_status` to `'force'` or `'running'`.
-- **Case 2: Opportunity Grid Charging upon Forecast Deficit (`OPPORTUNITY_GRID_CHARGE`)**:
-  - Triggered during cheap tariff windows (`is_cheap_tariff`) when solar is scarce (`not has_solar_abundance`), remaining Solcast is modest ($\le 8\text{ kWh}$), battery is below ceiling ($< 85\%$), `soc_deficit_ok` holds ($\ge 10\%$ to start, $\ge 1\%$ to continue), and a significant PV deficit ($\ge 500\text{ W}$) or negative battery forecast ($p_{\text{batt}} < -500\text{ W}$) exists.
-  - Dynamically raises `number.scb_battery_min_soc` to `opportunity_charge_soc` and sets `input_select.pv_battery_emhass_status` to `'running'`, which immediately dispatches `PV Battery Modbus writer` (register 1034).
-- **Case 3: Household Load Peak Protection (`LOAD_PEAK_PROTECT`)**:
-  - Decoupled from specific Wallbox entities; monitors total household consumption (`sensor.scb_home_power`, `sensor.scb_home_power_from_grid`, `sensor.emhass_config_home_power_no_var_loads`).
-  - When `load_peak_protect_enabled` is `true` and net household power draw (`net_home_load = max(0, home_power - pv_power)`) meets or exceeds `load_peak_threshold_w` (default `3000 W`), locks `scb_battery_min_soc` to `load_peak_protect_soc` and sets `target_battery_status = 'done'`.
-  - Uses a 5% ratchet (`base_protect_soc = ceil_current if (current_min_setting >= ceil_current and current_soc > rounded_current) else rounded_current`) so `min_soc` never drops 5% below `current_soc` right after grid charging finishes.
-- **Case 4: Economic & Peak Safeguard (`TARIFF_PEAK_PROTECT`)**:
-  - Triggered when current tariff is cheap (`is_cheap_tariff`) and solar is scarce (`not has_solar_abundance`).
-  - Reserves capacity for upcoming high-tariff periods via `[tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else 10] | max` (with the 5% ratchet on `tariff_protect_soc`) and sets `target_battery_status = 'done'`.
-- **Case 5: Solar Abundance & Normal Self-Consumption (`NORMAL_SELF_CONSUMPTION`)**:
-  - When solar energy is plentiful (`has_solar_abundance`: `current_soc >= 60%`, `pv_power >= 2500 W`, `solcast_remaining_today >= 12.0 kWh`, or `max_forecast_soc >= 80%`) or during `HIGH_COST` peak hours, `target_soc` is strictly `10%` and `target_battery_status = 'done'`.
-  - Ensures `select.battery_charging_usage_mode` is `None` (only written if not already `None`).
-
-### EMHASS PV Battery Modbus Writer (`examples/blueprints/emhass_modbuss_writer_pv_battery.yaml`)
-- Acts strictly as the **Modbus Execution Worker** following `input_select.pv_battery_emhass_status` (managed by `Kostal min SoC Controller` or manual `force` selection):
-  - **`start_condition`**: `is_cheap_tariff and current_soc < 85 and status_val in ['running', 'force']`.
-  - **`stop_condition`**: `current_soc >= 85 or not is_cheap_tariff or status_val not in ['running', 'force']`.
-- Eliminates duplicate decision formulas between the two automations and guarantees that `opportunity_min_deficit_soc` (`10%`) and true grid-to-battery power checks in `Kostal min SoC Controller` are never bypassed.
-- **Self-Healing Reload Recovery (`emhass_modbus_writer.yaml`)**:
-  - `start_condition` accepts `['running', 'force']` (relying on `mode: single` to prevent duplicate loops) so an automation reload or Home Assistant restart while `input_select.pv_battery_emhass_status` is `running` never deadlocks subsequent runs.
-  - Retains 20 execution traces (`trace: stored_traces: 20`) so the 5-minute polling trigger does not evict diagnostic traces within 25 minutes.
+Non-negotiable rules (full details in the reference):
+- Real PV = `sensor.scb_dc1_power + sensor.scb_dc2_power` (or `sensor.scb_sum_power_of_all_pv_dc_inputs`), never `sensor.scb_solar_power`.
+- Battery hardware floor is `10%`; min SoC target is clamped to `[10, 85]`.
+- Never raise `number.scb_battery_min_soc` to ≥ SoC without a plan: after 30 min without battery current the inverter switches the battery off (`Winter Mode Step 1`).

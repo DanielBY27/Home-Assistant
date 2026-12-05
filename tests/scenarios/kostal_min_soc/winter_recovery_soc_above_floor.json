@@ -1,5 +1,5 @@
 {
-  "_comment": "Winter Recovery: Winter Mode Step 1 with SoC 50% (above floor) and EMHASS target 10% -> floor set to 25%, no grid charge",
+  "_comment": "Winter Recovery Case D: Winter Mode Step 1 with SoC 50% (above floor) and HIGH_COST tariff -> no passive floor, base target_soc=10 and status=done",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
@@ -17,16 +17,16 @@
   "trigger": {
     "id": "time_pattern_cycle"
   },
-  "now": "2026-12-03T20:00:00+01:00",
+  "now": "2026-12-05T20:00:00+01:00",
   "expected": {
     "context": {
       "state": "NORMAL_SELF_CONSUMPTION",
-      "target_soc": 25,
+      "target_soc": 10,
       "target_battery_status": "done",
-      "need_soc_update": true,
+      "need_soc_update": false,
       "need_status_update": false,
       "recovery_active": true,
-      "recovery_floor_applied": true
+      "winter_recovery_charge": "D"
     }
   }
 }

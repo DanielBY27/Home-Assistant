@@ -1,0 +1,32 @@
+{
+  "_comment": "Winter Recovery Case A (Invalid Forecast): Winter Mode Step 1, MODERATE, SoC 15% < 25%, EMHASS forecast unavailable -> Case A still runs with target_soc=25 and status=running",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "sensor.scb_energy_manager_state": "Winter Mode Step 1",
+    "sensor.scb_battery_soc": "15",
+    "sensor.soc_batt_forecast": "unavailable",
+    "sensor.p_batt_forecast": "unavailable",
+    "sensor.p_pv_forecast": "0",
+    "sensor.scb_dc1_power": "0",
+    "sensor.scb_dc2_power": "0",
+    "sensor.energy_price_tier": "MODERATE",
+    "number.scb_battery_min_soc": "10",
+    "input_select.pv_battery_emhass_status": "done"
+  },
+  "trigger": {
+    "id": "time_pattern_cycle"
+  },
+  "now": "2026-12-05T02:05:00+01:00",
+  "expected": {
+    "context": {
+      "state": "WINTER_RECOVERY_CHARGE",
+      "target_soc": 25,
+      "target_battery_status": "running",
+      "need_soc_update": true,
+      "need_status_update": true,
+      "recovery_active": true,
+      "winter_recovery_charge": "A"
+    }
+  }
+}

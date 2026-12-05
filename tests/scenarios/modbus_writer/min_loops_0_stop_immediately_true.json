@@ -1,0 +1,16 @@
+{
+  "_comment": "Modbus Writer: SoC at 85% (stop_condition immediately true) with modbus_config_min_loops=0 (disabled) executes 0 writes",
+  "example_inputs": "examples/blueprints/emhass_modbuss_writer_pv_battery.yaml",
+  "now": "2026-12-05T03:00:00+01:00",
+  "overrides": {
+    "modbus_config_min_loops": 0,
+    "input_select.pv_battery_emhass_status": "running",
+    "sensor.scb_battery_soc": "85.0",
+    "sensor.energy_price_tier": "LOW_COST"
+  },
+  "expected": {
+    "write_count": 0,
+    "final_status": "done",
+    "actions_blocked_by_condition": false
+  }
+}
