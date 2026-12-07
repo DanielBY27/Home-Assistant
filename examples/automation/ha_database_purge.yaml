@@ -15,6 +15,13 @@ description: |
   - `sensor.emhass_config_home_power_no_var_loads`
   - `sensor.scb_battery_power`
   - `sensor.scb_battery_soc`
+  - `sensor.p_pv_forecast` (training feature for `set_use_adjusted_pv`)
+  - `sensor.p_pv_curtailment` (curtailment filter for `set_use_adjusted_pv`)
+
+  Do not add the sensors above to `purge_entities`: EMHASS reads their raw
+  recorder history (`historic_days_to_retrieve`, 60 days). The effective
+  retention is limited by the recorder `purge_keep_days` (60), not by this
+  automation.
 triggers:
   - trigger: time
     at: "23:00:00"

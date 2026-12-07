@@ -39,6 +39,8 @@ To support EMHASS optimization and household resource tracking, the system utili
 * **[energy_price_tier.yaml](./sensors/energy_price_tier.yaml)**:
   - Template sensor classifying the current Tibber gross electricity price (`sensor.tibber27a_strompreis`) into `LOW_COST`, `MODERATE`, or `HIGH_COST` using a 24h rolling window (`now - 15m` to `now + 24h`) over `sensor.tibber_rohdaten_cache.price_data`.
   - Constants: `fix_cheap_price = 0.30` EUR/kWh (always `LOW_COST`), `max_price_limit = 0.60` EUR/kWh (always `HIGH_COST`), `max_position_ratio = 0.25` (lowest 25% of price spread = `MODERATE`), `min_window_slots = 48` (12h minimum rolling-window coverage; falls back to full cached `price_data`, then sensor `min_price`/`max_price`). Invalid/unavailable prices and zero spread conservatively return `HIGH_COST`.
+* **[pv_forecast_next_24h_emhass.yaml](./sensors/pv_forecast_next_24h_emhass.yaml)**:
+  - Template sensor (kWh) summing the `forecasts` attribute of `sensor.p_pv_forecast` (96 steps x 15 min = 24 h horizon, `sum * 0.25 / 1000`). Shown as "Prognose bis +24 h" in the kiosk dashboard solar popups, replacing the former Solcast today/tomorrow rows.
 * **[total_water_usage.yaml](./sensors/total_water_usage.yaml)**:
   - Template sensor calculating total household water consumption from Grünbeck Softliq softened water volume and measured blending hardness.
 

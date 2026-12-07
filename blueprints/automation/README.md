@@ -18,6 +18,7 @@ All files in this module are located in [blueprints/automation/](./).
 * **[emhass_basic.yaml](./emhass_basic.yaml)**:
   - The central manager ("brain") that communicates with the EMHASS add-on.
   - *Dependencies*: Requires a REST command in your Home Assistant configuration (see [Step 1 of Setup](../../README.md#step-1-configure-home-assistant-rest-command)).
+  - *PV forecast correction*: Optional `set_use_adjusted_pv` with configurable regression model, solar-elevation threshold and model max age (`emhass_config_adjusted_pv_model_max_age`, default 24 h).
   - *Examples*: Instantiated config at [emhass_basic_blueprint.yaml](../../examples/blueprints/emhass_basic_blueprint.yaml).
 * **[emhass_basic_trigger.yaml](./emhass_basic_trigger.yaml)**:
   - The universal satellite controller for deferrable loads, managing both standard household appliances and EV wallboxes via the `device_type` selector (`standard` | `go-e`).

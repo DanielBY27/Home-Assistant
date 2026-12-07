@@ -29,7 +29,7 @@ Home-Assistant/
 │   ├── README.md          # Documentation for Examples module
 │   ├── automation/        # Initial automation concepts (e.g. database purge)
 │   ├── blueprints/        # Yaml instantiations of the blueprints
-│   └── sensors/           # Template helpers and virtual sensors
+│   └── sensors/           # Template helpers and virtual sensors (incl. pv_forecast_next_24h_emhass)
 │
 ├── .docker/               # Central AI & MCP Docker stack (see .docker/README.md)
 │   ├── mcp-hub/           # MCP SSE hub (incl. google_workspace server source)

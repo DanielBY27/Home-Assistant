@@ -12,9 +12,9 @@ use_blueprint:
 
       {% set tibber_avg_list = [tibber_avg] * 100 %}
 
-      {% set now = now() %}
-      {% set ts_minute = (now.minute // 15) * 15 %}
-      {% set current_slot_start = now.replace(minute=ts_minute, second=0, microsecond=0) %}
+      {% set now = now() %} {% set ts_minute = (now.minute // 15) * 15 %} {% set
+      current_slot_start = now.replace(minute=ts_minute, second=0,
+      microsecond=0) %}
 
       {% if tibber_list is not none %}
         {% set ns = namespace(data=[]) %}
@@ -35,9 +35,9 @@ use_blueprint:
       {% set tomorrow = state_attr('sensor.solcast_pv_forecast_prognose_morgen',
       'detailedForecast') %}
 
-      {% set now = now() %}
-      {% set ts_minute = (now.minute // 30) * 30 %}
-      {% set current_slot_start = now.replace(minute=ts_minute, second=0, microsecond=0) %}
+      {% set now = now() %} {% set ts_minute = (now.minute // 30) * 30 %} {% set
+      current_slot_start = now.replace(minute=ts_minute, second=0,
+      microsecond=0) %}
 
       {% if today is not none and tomorrow is not none %}
         {% set combined_forecast = today + tomorrow %}
@@ -53,27 +53,6 @@ use_blueprint:
       {% else %}
         {{ ([0] * 100) }}
       {% endif %}
-    emhass_config_battery_target_state_of_charge: >-
-      {%- set current_hour = now().hour -%}
-
-      {%- set current_soc = (states('sensor.scb_battery_soc') | float(10) / 100)
-      | round(2) -%}
-
-      {%- set night_soc = 0.6 -%}
-
-      {%- set first_half_day_soc = 0.7 -%}
-
-      {%- set second_half_day_soc = 0.65 -%}
-
-      {%- if current_hour >= 10 and current_hour < 16 -%}
-        {%- set min_soc = first_half_day_soc -%}
-      {%- elif current_hour >= 16 and current_hour < 20 -%}
-        {%- set min_soc = second_half_day_soc -%}
-      {%- else -%}
-        {%- set min_soc = night_soc -%}
-      {%- endif -%}
-
-      {{ [current_soc, min_soc] | max }}
     list_emhass_deferrable_loads:
       - input_text.dishwasher_emhass_json
       - input_text.tumble_dryer_emhass_json
@@ -101,14 +80,8 @@ use_blueprint:
     automation_started_manually: log
     emhass_config_inverter_ac_output_max: 10000
     emhass_config_inverter_ac_input_max: 10000
-    emhass_config_inverter_efficiency_dc_ac: 0.95
-    emhass_config_inverter_efficiency_ac_dc: 0.95
-    emhass_config_set_use_adjusted_pv: false
     emhass_config_set_nocharge_from_grid: false
     emhass_config_battery_minimum_state_of_charge: 0.1
-    emhass_config_sensor_power_battery: sensor.scb_battery_power
-    emhass_config_sensor_battery_state_of_charge: sensor.scb_battery_soc
-    emhass_config_battery_identification_trust_tier: suggest
     notify_group_name: parents_mobile_phones
     enable_optim_failure_notification: true
     emhass_config_set_nodischarge_to_grid: true
@@ -117,3 +90,30 @@ use_blueprint:
     emhass_config_photovoltaic_production_sell_price: 0.082
     emhass_host: 127.0.0.1
     emhass_config_weight_battery_discharge: 0.05
+    emhass_config_inverter_efficiency_dc_ac: 0.95
+    emhass_config_inverter_efficiency_ac_dc: 0.95
+    emhass_config_set_use_adjusted_pv: true
+    emhass_config_sensor_power_battery: sensor.scb_battery_power
+    emhass_config_sensor_battery_state_of_charge: sensor.scb_battery_soc
+    emhass_config_battery_identification_trust_tier: suggest
+    emhass_config_battery_target_state_of_charge: >-
+      {%- set current_hour = now().hour -%}
+
+      {%- set current_soc = (states('sensor.scb_battery_soc') | float(10) / 100)
+      | round(2) -%}
+
+      {%- set night_soc = 0.6 -%}
+
+      {%- set first_half_day_soc = 0.7 -%}
+
+      {%- set second_half_day_soc = 0.65 -%}
+
+      {%- if current_hour >= 10 and current_hour < 16 -%}
+        {%- set min_soc = first_half_day_soc -%}
+      {%- elif current_hour >= 16 and current_hour < 20 -%}
+        {%- set min_soc = second_half_day_soc -%}
+      {%- else -%}
+        {%- set min_soc = night_soc -%}
+      {%- endif -%}
+
+      {{ [current_soc, min_soc] | max }}

@@ -2476,8 +2476,20 @@ views:
               data_generator: |
                 const prices = (entity && entity.attributes && entity.attributes.price_data) ? entity.attributes.price_data : [];
                 return prices.map(item => [new Date(item.start_time).getTime(), item.price * 100]);
-            - entity: sensor.solcast_pv_forecast_prognose_heute
-              name: Solcast PV (W)
+            - entity: sensor.p_pv_forecast
+              name: PV Prognose Verlauf (W)
+              yaxis_id: power
+              type: area
+              curve: smooth
+              stroke_width: 2
+              color: '#ffc107'
+              opacity: 0.22
+              extend_to: false
+              show:
+                legend_value: false
+                in_header: false
+            - entity: sensor.p_pv_forecast
+              name: PV Prognose (W)
               yaxis_id: power
               type: area
               curve: smooth
@@ -2488,10 +2500,8 @@ views:
                 legend_value: false
                 in_header: false
               data_generator: |
-                const today = (entity && entity.attributes && entity.attributes.detailedForecast) ? entity.attributes.detailedForecast : [];
-                const tomorrowState = hass.states['sensor.solcast_pv_forecast_prognose_morgen'];
-                const tomorrow = (tomorrowState && tomorrowState.attributes && tomorrowState.attributes.detailedForecast) ? tomorrowState.attributes.detailedForecast : [];
-                return today.concat(tomorrow).map(item => [new Date(item.period_start).getTime(), Math.round(item.pv_estimate * 1000)]);
+                const forecasts = (entity && entity.attributes && entity.attributes.forecasts) ? entity.attributes.forecasts : [];
+                return forecasts.map(item => [new Date(item.date).getTime(), Math.round(parseFloat(item.p_pv_forecast) || 0)]);
             - entity: sensor.scb_sum_power_of_all_pv_dc_inputs
               name: PV Ist (W)
               yaxis_id: power
@@ -2628,7 +2638,7 @@ views:
                 - type: custom:bubble-card
                   card_type: button
                   button_type: state
-                  entity: sensor.solcast_pv_forecast_prognose_heute
+                  entity: sensor.pv_forecast_next_24h_emhass
                   tap_action:
                     action: none
                   button_action:
@@ -2638,22 +2648,7 @@ views:
                       action: none
                   show_icon: true
                   icon: mdi:solar-power-variant
-                  name: Solcast Heute
-                  scrolling_effect: false
-                - type: custom:bubble-card
-                  card_type: button
-                  button_type: state
-                  entity: sensor.solcast_pv_forecast_prognose_morgen
-                  tap_action:
-                    action: none
-                  button_action:
-                    tap_action:
-                      action: none
-                    hold_action:
-                      action: none
-                  show_icon: true
-                  icon: mdi:weather-sunset-up
-                  name: Solcast Morgen
+                  name: Prognose bis +24 h
                   scrolling_effect: false
           - type: custom:bubble-card
             card_type: pop-up
@@ -4066,7 +4061,7 @@ views:
               - type: custom:bubble-card
                 card_type: button
                 button_type: state
-                entity: sensor.solcast_pv_forecast_prognose_heute
+                entity: sensor.pv_forecast_next_24h_emhass
                 tap_action:
                   action: none
                 button_action:
@@ -4075,21 +4070,7 @@ views:
                   hold_action:
                     action: none
                 show_icon: false
-                name: Solcast Heute
-                scrolling_effect: false
-              - type: custom:bubble-card
-                card_type: button
-                button_type: state
-                entity: sensor.solcast_pv_forecast_prognose_morgen
-                tap_action:
-                  action: none
-                button_action:
-                  tap_action:
-                    action: none
-                  hold_action:
-                    action: none
-                show_icon: false
-                name: Solcast Morgen
+                name: Prognose bis +24 h
                 scrolling_effect: false
             - type: custom:bubble-card
               card_type: separator

@@ -78,7 +78,7 @@ graph TD
 - **Home Assistant Core** configured with metric units and correct coordinates/timezone.
 - **EMHASS Add-on** (port 5000, data folder `/share`).
 - **Required Sensors**:
-  - PV Irradiance Forecast (e.g. Solcast).
+  - PV Irradiance Forecast (e.g. Solcast). EMHASS learns systematic deviations (shading, soiling, inverter limits) itself via `set_use_adjusted_pv` (trained on `sensor.p_pv_forecast` vs. real PV), so no additional Solcast dampening should be applied (keep Solcast dampening neutral at `1.0`).
   - Battery State of Charge (SoC).
   - Real PV Production (W) — strictly `sensor.scb_dc1_power + sensor.scb_dc2_power` on Kostal systems.
   - Base Load Power (W) — house consumption excluding deferrable loads (see [template sensor example](./examples/sensors/emhass_config_home_power_no_var_loads.yaml)).
