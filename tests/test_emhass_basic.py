@@ -423,5 +423,56 @@ def test_emhass_basic_save_payload_parameters():
     assert save_payload["set_use_adjusted_pv"] is False
 
 
+def _render_save_payload(input_overrides=None):
+    mock_data = setup_basic_mock()
+    if input_overrides:
+        mock_data["inputs"].update(input_overrides)
+    variables = load_blueprint_and_render_variables("blueprints/automation/emhass_basic.yaml", mock_data)
+    context_raw = variables["context"]
+    context_json = json.loads(context_raw) if isinstance(context_raw, str) else context_raw
+    return context_json["result"]["save"]
+
+
+def test_emhass_basic_adjusted_pv_model_max_age_default():
+    """The blueprint default (24 h) is sent when the input is not overridden."""
+    save_payload = _render_save_payload()
+    assert int(save_payload["adjusted_pv_model_max_age"]) == 24
+
+
+def test_emhass_basic_adjusted_pv_model_max_age_override():
+    """An overridden adjusted_pv_model_max_age input reaches the payload."""
+    save_payload = _render_save_payload({"emhass_config_adjusted_pv_model_max_age": 48})
+    assert int(save_payload["adjusted_pv_model_max_age"]) == 48
+
+
+def test_emhass_basic_set_use_adjusted_pv_enabled():
+    """Enabling set_use_adjusted_pv via the input is forwarded as True."""
+    save_payload = _render_save_payload({"emhass_config_set_use_adjusted_pv": True})
+    assert save_payload["set_use_adjusted_pv"] is True
+
+
+def test_emhass_basic_adjusted_pv_model_and_threshold_passthrough():
+    """Regression model and solar elevation threshold arrive unchanged."""
+    save_payload = _render_save_payload({
+        "emhass_config_adjusted_pv_regression_model": "RandomForestRegressor",
+        "emhass_config_adjusted_pv_solar_elevation_threshold": 15,
+    })
+    assert save_payload["adjusted_pv_regression_model"] == "RandomForestRegressor"
+    assert float(save_payload["adjusted_pv_solar_elevation_threshold"]) == pytest.approx(15)
+
+    default_payload = _render_save_payload()
+    assert default_payload["adjusted_pv_regression_model"] == "LassoRegression"
+    assert float(default_payload["adjusted_pv_solar_elevation_threshold"]) == pytest.approx(10)
+
+
+def test_emhass_basic_compute_curtailment_in_payload():
+    """compute_curtailment stays in the payload (needed to filter curtailed training data)."""
+    save_payload = _render_save_payload()
+    assert "compute_curtailment" in save_payload
+    assert save_payload["compute_curtailment"] is True
+    # No custom curtailment sensor input: EMHASS default sensor.p_pv_curtailment applies.
+    assert "custom_pv_curtailment_id" not in save_payload
+
+
 
 
