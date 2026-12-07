@@ -1,5 +1,5 @@
 blueprint:
-  name: EMHASS Kostal min SoC Controller (v202612-2)
+  name: EMHASS Kostal min SoC Controller (v202612-3)
   description: |
     Controls the minimum SoC of the Kostal Plenticore inverter based on EMHASS targets, household load peaks, and energy price tiers.
     Protects battery capacity during cheap tariff hours for upcoming peaks and prevents unplanned battery drain during high household load peaks while allowing natural self-consumption in solar abundance.
@@ -10,7 +10,7 @@ blueprint:
     * **Household Load Peak Protection:** Prevents high household loads (e.g. EV charging, oven, heat pump) from draining the planned battery reserve when solar generation is insufficient.
     * **Opportunity Grid Charging:** Lifts `battery_min_soc` when real PV underperforms EMHASS forecast during cheap tariff hours before expensive peaks.
     * **Winter Mode Recovery Charging:** Actively wakes the battery from Kostal `Winter Mode Step 1` during allowed price tiers (`WINTER_RECOVERY_CHARGE`: charges to `winter_recovery_soc` in Case A, rounded EMHASS forecast SoC in Case B, or triggers a short wake-up charge with lowered min SoC in Case C; skips charging without passive floor lift on `HIGH_COST` in Case D).
-    * **Economic Tariff Safeguard:** Holds battery capacity during cheap hours (LOW_COST/MODERATE) when an expensive peak lies ahead and solar is scarce.
+    * **Economic Tariff Safeguard:** Holds battery capacity during cheap hours (LOW_COST/MODERATE) when an expensive peak lies ahead and solar is scarce. The min SoC follows the EMHASS plan: `min(ceil5(EMHASS target SoC), current SoC rounded to 5%)`, so it never exceeds the current SoC and only drops to the EMHASS level when that is lower (falls back to the current-SoC-based value if the EMHASS forecast is invalid). Household load peak protection keeps the current-SoC-based value.
     * **Solar Abundance Bypass:** Allows natural self-consumption down to hardware floor (10%) when solar generation/forecast is abundant.
     * **Bus Traffic Optimization:** Suppresses redundant Modbus writes when target equals current setting.
 
@@ -189,7 +189,7 @@ blueprint:
                 domain: sensor
         emhass_hold_power_threshold:
           name: EMHASS Hold Power Threshold (W)
-          description: Threshold below which battery power forecast is considered holding/charging.
+          description: Threshold below which battery power forecast is considered holding/charging. No longer used for TARIFF_PEAK_PROTECT (min SoC now follows the EMHASS target SoC regardless of planned discharge); kept for compatibility and trace output only.
           default: 50
           selector:
             number:
@@ -428,7 +428,7 @@ blueprint:
 # --------------------------------
 
 variables:
-  blueprint_version: v202612-2
+  blueprint_version: v202612-3
   automation_logger_name: "homeassistant.components.automation.{{ this.entity_id.split('.')[1] | default('emhass_kostal_min_soc_controller') }}"
   input_automation_logger_level: !input automation_logger_level
   input_automation_trace_count: !input automation_trace_count
@@ -687,9 +687,14 @@ actions:
         {% set hold_rounded = ((hold_raw / 5) | round(0) * 5) | int(10) %}
         {% set emhass_hold_soc = [config.hardware_floor_soc, [hold_rounded, config.max_protect_soc] | min] | max %}
 
+        {# EMHASS-aligned tariff protection: min(ceil5(emhass_target_soc), base_protect_soc), clamped to [hardware_floor, max_protect_soc].
+           Independent of emhass_wants_hold; falls back to tariff_protect_soc when the EMHASS forecast is invalid. #}
+        {% set emhass_protect_ceil = ((config.emhass_target_soc / 5) | round(0, 'ceil') * 5) | int(10) %}
+        {% set emhass_protect_soc = ([config.hardware_floor_soc, [([emhass_protect_ceil, base_protect_soc] | min), config.max_protect_soc] | min] | max) if config.is_emhass_valid else tariff_protect_soc %}
+
         {# --- Base State Machine (Priorities 6 & 7: Tariff Peak Protect / Normal Self-Consumption) --- #}
         {% set base_normal_state = 'TARIFF_PEAK_PROTECT' if protect_battery_for_peak else 'NORMAL_SELF_CONSUMPTION' %}
-        {% set base_normal_soc = ([tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else config.hardware_floor_soc] | max) if protect_battery_for_peak else config.hardware_floor_soc %}
+        {% set base_normal_soc = emhass_protect_soc if protect_battery_for_peak else config.hardware_floor_soc %}
 
         {# --- Winter Mode Step 1 Active Recovery Charging (Cases A-D, Priority 5) --- #}
         {% set recovery_active = (config.energy_manager_state == 'Winter Mode Step 1') %}
@@ -793,7 +798,8 @@ actions:
           "opportunity_charge_soc": opportunity_charge_soc,
           "load_peak_protect_soc": load_peak_protect_soc,
           "tariff_protect_soc": tariff_protect_soc,
-          "emhass_hold_soc": emhass_hold_soc
+          "emhass_hold_soc": emhass_hold_soc,
+          "emhass_protect_soc": emhass_protect_soc
         } %}
         {{ res | to_json }}
 

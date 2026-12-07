@@ -68,7 +68,7 @@ graph TD
 - **Centralized Parameter Management**: Full control of EMHASS configuration parameters and timers directly from Home Assistant.
 - **Dynamic Deferrable Loads**: Add or remove loads simply by maintaining standard `input_text` JSON helpers.
 - **Robust State Machine**: Lifecycle control supporting `done`, `wait`, `running`, `force`, and `surplus` (EV charging).
-- **Solar, Load Peak, Winter Recovery & Tariff Protection**: Intelligent battery management coordinating dynamic grid import windows, optional absolute force-charging time windows (`FORCE_WINDOW_CHARGE`), active Kostal `Winter Mode Step 1` recovery charging (`WINTER_RECOVERY_CHARGE`), peak-tariff battery holding, and household load peak protection (`LOAD_PEAK_PROTECT`).
+- **Solar, Load Peak, Winter Recovery & Tariff Protection**: Intelligent battery management coordinating dynamic grid import windows, optional absolute force-charging time windows (`FORCE_WINDOW_CHARGE`), active Kostal `Winter Mode Step 1` recovery charging (`WINTER_RECOVERY_CHARGE`), peak-tariff battery holding (`TARIFF_PEAK_PROTECT`: min SoC follows the EMHASS plan as `min(ceil5(EMHASS SoC), current SoC)`), and household load peak protection (`LOAD_PEAK_PROTECT`).
 
 ---
 

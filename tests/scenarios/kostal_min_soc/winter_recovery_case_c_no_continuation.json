@@ -1,5 +1,5 @@
 {
-  "_comment": "Winter Recovery Case C (No Continuation): Once Winter Mode Step 1 clears to 'unknown' (or 'Idle'), Controller resets status to 'done' while Modbus writer finishes its guaranteed min_loops=3",
+  "_comment": "Winter Recovery Case C (No Continuation): Once Winter Mode Step 1 clears to 'unknown' (or 'Idle'), Controller resets status to 'done' while Modbus writer finishes its guaranteed min_loops=3. TARIFF_PEAK_PROTECT follows EMHASS 35% (lower than SoC protect 40%); current min SoC is still 40% from the preceding state -> write needed",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
@@ -11,7 +11,7 @@
     "sensor.scb_dc1_power": "0",
     "sensor.scb_dc2_power": "0",
     "sensor.energy_price_tier": "LOW_COST",
-    "number.scb_battery_min_soc": "35",
+    "number.scb_battery_min_soc": "40",
     "input_select.pv_battery_emhass_status": "running"
   },
   "trigger": {
@@ -21,7 +21,7 @@
   "expected": {
     "context": {
       "state": "TARIFF_PEAK_PROTECT",
-      "target_soc": 40,
+      "target_soc": 35,
       "target_battery_status": "done",
       "need_soc_update": true,
       "need_status_update": true,

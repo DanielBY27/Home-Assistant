@@ -1,5 +1,5 @@
 {
-  "_comment": "Scenario 4: Cheap Tariff before Expensive Peak with Scarce Solar -> Hold battery capacity for peak",
+  "_comment": "Scenario 4: Cheap Tariff before Expensive Peak with Scarce Solar -> Hold battery capacity for peak; min_soc follows EMHASS (45%) since it is lower than the SoC protect value (50%)",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
@@ -29,7 +29,7 @@
       "state": "TARIFF_PEAK_PROTECT",
       "protect_battery_for_peak": true,
       "has_solar_abundance": false,
-      "target_soc": 50,
+      "target_soc": 45,
       "need_soc_update": true
     }
   }

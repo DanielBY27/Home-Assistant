@@ -65,7 +65,11 @@ Acts as the **Single Source of Truth** for both `number.scb_battery_min_soc` and
     - **Case D (`Winter Mode Step 1` and `not is_cheap_tariff` / `HIGH_COST`)**: No grid charging and no passive floor lift; falls through to the base state machine (`NORMAL_SELF_CONSUMPTION`, `target_soc = 10%`, `target_battery_status = 'done'`) and logs `winter_recovery_charge = 'D'`.
 - **Case 5: Economic & Peak Safeguard (`TARIFF_PEAK_PROTECT`)**:
   - Triggered when current tariff is cheap (`is_cheap_tariff`) and solar is scarce (`not has_solar_abundance`).
-  - Reserves capacity for upcoming high-tariff periods via `[tariff_protect_soc, emhass_hold_soc if emhass_wants_hold else 10] | max` (with the 5% ratchet on `tariff_protect_soc`) and sets `target_battery_status = 'done'`.
+  - Aligns `min_soc` with the EMHASS plan via `emhass_protect_soc = min(ceil5(emhass_target_soc), base_protect_soc)`, clamped to `[hardware_floor_soc, max_protect_soc]`, and sets `target_battery_status = 'done'`. The lower of the EMHASS value and the (rounded) current SoC wins, so `min_soc` never exceeds the current SoC and drops to the EMHASS level when that is lower (e.g. SoC 46 %, EMHASS 37 % -> `40`, not `45`).
+  - `ceil5` rounds **up** (37 % -> 40 %). The 5% ratchet stays inside `base_protect_soc`, so `min_soc` does not fall below it right after grid charging unless the EMHASS value is lower.
+  - Independent of `emhass_wants_hold`: the EMHASS value is used even when EMHASS plans discharge (`p_batt_forecast > 50 W`). If the EMHASS forecast is invalid (`is_emhass_valid = false`), falls back to `tariff_protect_soc` (current-SoC-based, conservative). `emhass_hold_power_threshold` is kept for compatibility/trace output only.
+  - Interaction with Winter Case C: `winter_case_c_soc` uses `base_normal_soc` (= `emhass_protect_soc`) as upper bound, so the 5% dip vanishes once EMHASS is already $\le$ SoC - 5 and the following `Idle` cycle no longer jumps back to the current SoC (avoids the 40/45 oscillation).
+  - `LOAD_PEAK_PROTECT` (Case 3) is unchanged and keeps `load_peak_protect_soc = base_protect_soc`.
 - **Case 6: Solar Abundance & Normal Self-Consumption (`NORMAL_SELF_CONSUMPTION`)**:
   - When solar energy is plentiful (`has_solar_abundance`: `current_soc >= 60%`, `pv_power >= 2500 W`, `solcast_remaining_today >= 12.0 kWh`, or `max_forecast_soc >= 80%`) or during `HIGH_COST` peak hours, `target_soc` is strictly `10%` and `target_battery_status = 'done'`.
   - Ensures `select.battery_charging_usage_mode` is `None` (only written if not already `None`).

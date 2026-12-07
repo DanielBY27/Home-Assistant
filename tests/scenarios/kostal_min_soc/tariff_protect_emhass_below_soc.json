@@ -1,0 +1,26 @@
+{
+  "_comment": "TARIFF_PEAK_PROTECT follows EMHASS if lower than SoC: SoC 46% (protect 45), EMHASS 37% (ceil5 = 40) while EMHASS plans discharge (+400 W) -> min_soc 40% instead of 45% (06.12. case)",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "sensor.scb_dc1_power": "0",
+    "sensor.scb_dc2_power": "0",
+    "sensor.p_pv_forecast": "0",
+    "sensor.energy_price_tier": "MODERATE",
+    "sensor.scb_battery_soc": "46",
+    "sensor.soc_batt_forecast": "37",
+    "sensor.p_batt_forecast": "400",
+    "number.scb_battery_min_soc": "45"
+  },
+  "trigger": {
+    "id": "time_pattern_cycle"
+  },
+  "now": "2026-12-06T20:00:00+01:00",
+  "expected": {
+    "context": {
+      "state": "TARIFF_PEAK_PROTECT",
+      "target_soc": 40,
+      "need_soc_update": true
+    }
+  }
+}
