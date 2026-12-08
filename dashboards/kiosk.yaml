@@ -2381,7 +2381,18 @@ views:
                   --icon-consumer-{{ n }}-color: {{ icon }} !important;
                 {% endfor %}
                 }
-          - type: custom:apexcharts-card
+          - type: custom:statistics-graph-chart-card
+            card_header: Energie-Prognose (-1h bis +24h)
+            hours_to_show: 1
+            points_per_hour: 6
+            height: 205
+            show_legend: true
+            show_now_line: true
+            now_line_color: '#f44336'
+            lower_bound: 0
+            lower_bound_secondary: 0
+            y_axis_decimals: 0
+            show_y2_axis: true
             card_mod:
               style: |
                 ha-card {
@@ -2394,136 +2405,61 @@ views:
                   box-shadow: var(--ha-card-box-shadow, none) !important;
                   padding: 6px 10px 2px 10px !important;
                 }
-            header:
-              show: true
-              title: Energie-Prognose (-1h bis +24h)
-              show_states: false
-              colorize_states: true
-            graph_span: 25h
-            span:
-              start: hour
-              offset: -1h
-            now:
-              show: true
-              label: Jetzt
-              color: '#f44336'
-            apex_config:
-              chart:
-                height: 205px
-                toolbar:
-                  show: false
-              grid:
-                borderColor: rgba(128, 128, 128, 0.15)
-                strokeDashArray: 3
-              legend:
-                show: true
-                position: top
-                horizontalAlign: right
-                fontSize: 11px
-                labels:
-                  useSeriesColors: true
-              xaxis:
-                labels:
-                  datetimeUTC: false
-                  format: HH:mm
-                  style:
-                    colors: var(--secondary-text-color)
-                    fontSize: 10px
-              tooltip:
-                enabled: true
-                shared: true
-            yaxis:
-            - id: power
-              min: 0
-              decimals: 0
-              apex_config:
-                tickAmount: 4
-                labels:
-                  style:
-                    colors: var(--secondary-text-color)
-                    fontSize: 10px
-                title:
-                  text: W
-                  style:
-                    color: var(--secondary-text-color)
-                    fontSize: 10px
-            - id: price
-              opposite: true
-              decimals: 1
-              apex_config:
-                tickAmount: 4
-                labels:
-                  style:
-                    colors: var(--secondary-text-color)
-                    fontSize: 10px
-                title:
-                  text: ct/kWh
-                  style:
-                    color: var(--secondary-text-color)
-                    fontSize: 10px
-            series:
+            entities:
             - entity: sensor.tibber_rohdaten_cache
               name: Tibber (ct)
-              yaxis_id: price
-              type: line
-              curve: stepline
-              stroke_width: 2
+              y_axis: secondary
+              graph_type: step
               color: '#e74c3c'
-              float_precision: 1
-              show:
-                legend_value: false
-                in_header: false
-              data_generator: |
-                const prices = (entity && entity.attributes && entity.attributes.price_data) ? entity.attributes.price_data : [];
-                return prices.map(item => [new Date(item.start_time).getTime(), item.price * 100]);
+              show_fill: false
+              line_width: 2
+              decimals: 1
+              show_state: false
+              data_attribute: price_data
+              data_time_field: start_time
+              data_value_field: price
+              value_factor: 2
             - entity: sensor.p_pv_forecast
               name: PV Prognose Verlauf (W)
-              yaxis_id: power
-              type: area
-              curve: smooth
-              stroke_width: 2
               color: '#ffc107'
-              opacity: 0.22
-              extend_to: false
-              show:
-                legend_value: false
-                in_header: false
+              show_fill: true
+              fill_opacity: 0.22
+              smooth: true
+              line_width: 2
+              decimals: 0
+              show_state: false
+              show_in_compact_legend: false
+              aggregate_func: avg
             - entity: sensor.p_pv_forecast
               name: PV Prognose (W)
-              yaxis_id: power
-              type: area
-              curve: smooth
-              stroke_width: 2
               color: '#ffc107'
-              opacity: 0.22
-              show:
-                legend_value: false
-                in_header: false
-              data_generator: |
-                const forecasts = (entity && entity.attributes && entity.attributes.forecasts) ? entity.attributes.forecasts : [];
-                return forecasts.map(item => [new Date(item.date).getTime(), Math.round(parseFloat(item.p_pv_forecast) || 0)]);
+              show_fill: true
+              fill_opacity: 0.22
+              smooth: true
+              line_width: 2
+              decimals: 0
+              show_state: false
+              data_attribute: forecasts
+              data_time_field: date
+              data_value_field: p_pv_forecast
             - entity: sensor.scb_sum_power_of_all_pv_dc_inputs
               name: PV Ist (W)
-              yaxis_id: power
-              type: line
-              curve: smooth
               color: '#4caf50'
-              stroke_width: 2
-              extend_to: now
-              show:
-                legend_value: false
-                in_header: false
+              show_fill: false
+              smooth: true
+              line_width: 2
+              decimals: 0
+              show_state: false
+              aggregate_func: avg
             - entity: sensor.emhass_config_home_power_no_var_loads
               name: Hauslast (W)
-              yaxis_id: power
-              type: line
-              curve: smooth
               color: '#03a9f4'
-              stroke_width: 1.5
-              extend_to: now
-              show:
-                legend_value: false
-                in_header: false
+              show_fill: false
+              smooth: true
+              line_width: 1.5
+              decimals: 0
+              show_state: false
+              aggregate_func: avg
           - type: custom:button-card
             template: weather_footer_bar
           - type: custom:button-card
@@ -2634,6 +2570,21 @@ views:
                   show_icon: true
                   icon: mdi:solar-power
                   name: PV Ist-Leistung
+                  scrolling_effect: false
+                - type: custom:bubble-card
+                  card_type: button
+                  button_type: state
+                  entity: sensor.pv_forecast_remaining_today_emhass
+                  tap_action:
+                    action: none
+                  button_action:
+                    tap_action:
+                      action: none
+                    hold_action:
+                      action: none
+                  show_icon: true
+                  icon: mdi:solar-power-variant
+                  name: Prognose heute
                   scrolling_effect: false
                 - type: custom:bubble-card
                   card_type: button
@@ -2842,25 +2793,23 @@ views:
               card_type: separator
               name: Verlauf
               icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: Leistungsverlauf (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              series:
+            - type: custom:statistics-graph-chart-card
+              card_header: Leistungsverlauf (24h)
+              hours_to_show: 24
+              points_per_hour: 6
+              height: 150
+              card_background_color: transparent
+              state_layout: horizontal
+              entities:
               - entity: sensor.geschirrspuler_leistung
                 name: Leistung
-                type: area
-                curve: smooth
-                stroke_width: 2
                 color: '#4caf50'
-                opacity: 0.2
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
+                show_fill: true
+                fill_opacity: 0.2
+                smooth: true
+                line_width: 2
+                aggregate_func: avg
+                align_state: right
           - type: custom:bubble-card
             card_type: pop-up
             hash: '#appliance-washing-machine'
@@ -3031,25 +2980,23 @@ views:
               card_type: separator
               name: Verlauf
               icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: Leistungsverlauf (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              series:
+            - type: custom:statistics-graph-chart-card
+              card_header: Leistungsverlauf (24h)
+              hours_to_show: 24
+              points_per_hour: 6
+              height: 150
+              card_background_color: transparent
+              state_layout: horizontal
+              entities:
               - entity: sensor.waschmaschine_leistung_2
                 name: Leistung
-                type: area
-                curve: smooth
-                stroke_width: 2
                 color: '#4caf50'
-                opacity: 0.2
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
+                show_fill: true
+                fill_opacity: 0.2
+                smooth: true
+                line_width: 2
+                aggregate_func: avg
+                align_state: right
           - type: custom:bubble-card
             card_type: pop-up
             hash: '#appliance-dryer'
@@ -3220,25 +3167,23 @@ views:
               card_type: separator
               name: Verlauf
               icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: Leistungsverlauf (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              series:
+            - type: custom:statistics-graph-chart-card
+              card_header: Leistungsverlauf (24h)
+              hours_to_show: 24
+              points_per_hour: 6
+              height: 150
+              card_background_color: transparent
+              state_layout: horizontal
+              entities:
               - entity: sensor.tz3000_2putqrmw_ts011f_leistung
                 name: Leistung
-                type: area
-                curve: smooth
-                stroke_width: 2
                 color: '#4caf50'
-                opacity: 0.2
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
+                show_fill: true
+                fill_opacity: 0.2
+                smooth: true
+                line_width: 2
+                aggregate_func: avg
+                align_state: right
           - type: custom:bubble-card
             card_type: pop-up
             hash: '#appliance-boiler'
@@ -3409,25 +3354,23 @@ views:
               card_type: separator
               name: Verlauf
               icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: Heizleistungsverlauf (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              series:
+            - type: custom:statistics-graph-chart-card
+              card_header: Heizleistungsverlauf (24h)
+              hours_to_show: 24
+              points_per_hour: 6
+              height: 150
+              card_background_color: transparent
+              state_layout: horizontal
+              entities:
               - entity: sensor.heisswasser_pv_leistung
                 name: Leistung
-                type: area
-                curve: smooth
-                stroke_width: 2
                 color: '#ff9800'
-                opacity: 0.2
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
+                show_fill: true
+                fill_opacity: 0.2
+                smooth: true
+                line_width: 2
+                aggregate_func: avg
+                align_state: right
           - type: custom:bubble-card
             card_type: pop-up
             hash: '#appliance-wallbox'
@@ -3718,25 +3661,23 @@ views:
               card_type: separator
               name: Verlauf
               icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: Ladeleistung (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              series:
+            - type: custom:statistics-graph-chart-card
+              card_header: Ladeleistung (24h)
+              hours_to_show: 24
+              points_per_hour: 6
+              height: 150
+              card_background_color: transparent
+              state_layout: horizontal
+              entities:
               - entity: sensor.goe_297534_nrg_11
                 name: Ladeleistung
-                type: area
-                curve: smooth
-                stroke_width: 2
                 color: '#03a9f4'
-                opacity: 0.2
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
+                show_fill: true
+                fill_opacity: 0.2
+                smooth: true
+                line_width: 2
+                aggregate_func: avg
+                align_state: right
           - type: custom:bubble-card
             card_type: pop-up
             hash: '#energy-battery'
@@ -3971,41 +3912,35 @@ views:
               card_type: separator
               name: Verlauf
               icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: Batterie SoC & Leistung (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              yaxis:
-              - id: soc
-                min: 0
-                max: 100
-                decimals: 0
-                apex_config:
-                  tickAmount: 4
-              - id: power
-                opposite: true
-                decimals: 0
-              series:
+            - type: custom:statistics-graph-chart-card
+              card_header: Batterie SoC & Leistung (24h)
+              hours_to_show: 24
+              points_per_hour: 6
+              height: 150
+              card_background_color: transparent
+              state_layout: horizontal
+              lower_bound: 0
+              upper_bound: 100
+              show_y2_axis: true
+              entities:
               - entity: sensor.scb_battery_soc
                 name: SoC (%)
-                yaxis_id: soc
-                type: area
-                curve: smooth
-                stroke_width: 2
                 color: '#4caf50'
-                opacity: 0.2
-                extend_to: now
+                show_fill: true
+                fill_opacity: 0.2
+                smooth: true
+                line_width: 2
+                aggregate_func: avg
+                align_state: right
               - entity: sensor.scb_battery_power
                 name: Leistung (W)
-                yaxis_id: power
-                type: line
-                curve: smooth
-                stroke_width: 1.5
                 color: '#ff9800'
-                extend_to: now
+                show_fill: false
+                smooth: true
+                line_width: 1.5
+                aggregate_func: avg
+                align_state: right
+                y_axis: secondary
           - type: custom:bubble-card
             card_type: pop-up
             hash: '#energy-solar'
@@ -4061,6 +3996,20 @@ views:
               - type: custom:bubble-card
                 card_type: button
                 button_type: state
+                entity: sensor.pv_forecast_remaining_today_emhass
+                tap_action:
+                  action: none
+                button_action:
+                  tap_action:
+                    action: none
+                  hold_action:
+                    action: none
+                show_icon: false
+                name: Prognose heute
+                scrolling_effect: false
+              - type: custom:bubble-card
+                card_type: button
+                button_type: state
                 entity: sensor.pv_forecast_next_24h_emhass
                 tap_action:
                   action: none
@@ -4076,25 +4025,23 @@ views:
               card_type: separator
               name: Verlauf
               icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: PV Produktion (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              series:
+            - type: custom:statistics-graph-chart-card
+              card_header: PV Produktion (24h)
+              hours_to_show: 24
+              points_per_hour: 6
+              height: 150
+              card_background_color: transparent
+              state_layout: horizontal
+              entities:
               - entity: sensor.scb_sum_power_of_all_pv_dc_inputs
                 name: DC Gesamt
-                type: area
-                curve: smooth
-                stroke_width: 2
                 color: '#ffc107'
-                opacity: 0.2
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
+                show_fill: true
+                fill_opacity: 0.2
+                smooth: true
+                line_width: 2
+                aggregate_func: avg
+                align_state: right
           - type: custom:bubble-card
             card_type: pop-up
             hash: '#energy-grid'
@@ -4151,35 +4098,31 @@ views:
               card_type: separator
               name: Verlauf
               icon: mdi:chart-line
-            - type: custom:apexcharts-card
-              header:
-                show: true
-                title: Netz & Hausverbrauch (24h)
-                show_states: true
-                colorize_states: true
-              graph_span: 24h
-              series:
+            - type: custom:statistics-graph-chart-card
+              card_header: Netz & Hausverbrauch (24h)
+              hours_to_show: 24
+              points_per_hour: 6
+              height: 150
+              card_background_color: transparent
+              state_layout: horizontal
+              entities:
               - entity: sensor.scb_home_power_from_grid
                 name: Netzbezug
-                type: area
-                curve: smooth
-                stroke_width: 2
                 color: '#f44336'
-                opacity: 0.2
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
+                show_fill: true
+                fill_opacity: 0.2
+                smooth: true
+                line_width: 2
+                aggregate_func: avg
+                align_state: right
               - entity: sensor.emhass_config_home_power_no_var_loads
                 name: Hauslast
-                type: line
-                curve: smooth
-                stroke_width: 1.5
                 color: '#03a9f4'
-                extend_to: now
-                group_by:
-                  func: avg
-                  duration: 10min
+                show_fill: false
+                smooth: true
+                line_width: 1.5
+                aggregate_func: avg
+                align_state: right
 - title: Wohnen
   path: wohnzimmer
   type: panel
