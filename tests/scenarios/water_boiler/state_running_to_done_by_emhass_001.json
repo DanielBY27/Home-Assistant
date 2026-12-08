@@ -1,5 +1,5 @@
 {
-    "_comment": "Water Boiler: running -> done when EMHASS load is 0 and no more future deferrable loads are scheduled (emhass_deferrable_power_open == 0); turns switch.heisswasser_switch OFF.",
+    "_comment": "Water Boiler: running -> done when EMHASS load is 0 and no more future deferrable loads are scheduled (emhass_deferrable_power_open == 0); turns switch.heisswasser_pv OFF.",
     "base_mock": "tests/mocks/emhass_basic_trigger_mock.json",
     "example_inputs": "examples/blueprints/emhass_basic_trigger_water_boiler.yaml",
     "overrides": {
@@ -17,7 +17,7 @@
             }
         },
         "sensor.scb_battery_soc": "94",
-        "switch.heisswasser_switch": "on"
+        "switch.heisswasser_pv": "on"
     },
     "trigger": {
         "id": "input_sensor_value_below",
@@ -30,7 +30,7 @@
             "target_status": "done",
             "sensor": {
                 "type": "switch",
-                "name": "switch.heisswasser_switch",
+                "name": "switch.heisswasser_pv",
                 "value_switch": "off"
             },
             "target_json": {

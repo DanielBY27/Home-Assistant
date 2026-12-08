@@ -1,5 +1,5 @@
 {
-    "_comment": "Water Boiler: wait -> running when EMHASS schedules load > 0; turns switch.heisswasser_switch ON.",
+    "_comment": "Water Boiler: wait -> running when EMHASS schedules load > 0; turns switch.heisswasser_pv ON.",
     "base_mock": "tests/mocks/emhass_basic_trigger_mock.json",
     "example_inputs": "examples/blueprints/emhass_basic_trigger_water_boiler.yaml",
     "overrides": {
@@ -25,7 +25,7 @@
             }
         },
         "sensor.scb_battery_soc": "98",
-        "switch.heisswasser_switch": "off"
+        "switch.heisswasser_pv": "off"
     },
     "trigger": {
         "id": "input_sensor_value_above",
@@ -38,7 +38,7 @@
             "target_status": "running",
             "sensor": {
                 "type": "switch",
-                "name": "switch.heisswasser_switch",
+                "name": "switch.heisswasser_pv",
                 "value_switch": "on"
             },
             "target_json": {

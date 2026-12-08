@@ -1,10 +1,9 @@
 alias: EMHASS Deferrable Load Controller for go-echarger
-description: ""
+description: ''
 use_blueprint:
   path: emhass_basic_trigger.yaml
   input:
-    device_type: "go-e"
-    trigger_strategy: "5"
+    trigger_strategy: '5'
     input_status: input_select.wallbox_emhass_status
     input_emhass: input_text.wallbox_emhass_json
     input_trigger: sensor.p_deferrable4
@@ -13,7 +12,8 @@ use_blueprint:
     operating_hours: >-
       {% set nominal_power_w = 11000 %}
 
-      {% set power_needed = states('sensor.emhass_go_echarger_trigger') | float(0.0) %}
+      {% set power_needed = states('sensor.emhass_go_echarger_trigger') |
+      float(0.0) %}
 
       {% set raw_hours = power_needed / nominal_power_w %}
 
@@ -28,24 +28,23 @@ use_blueprint:
       {% endif %}
     start_timesteps: 0
     end_timesteps: >-
-      {# We do not calculate with 11 kW; we give EMHASS leeway to determine the optimal charging window #}
-      {% set nominal_power_w = 7000 %}
-      {% set power_needed = states('sensor.emhass_go_echarger_trigger') | float(0.0) %}
-      {% set max_index = 96 %}
-      {% set seconds_per_timestep = 15 * 60 %}
-      {% set current_dt = now() %}
-      {% set min_timesteps_needed = (power_needed / nominal_power_w * 4) | round(0, 'ceil') | int(0) %}
-      {% set target_times_h_m_s = ["13:00:00", "17:00:00", "05:00:00"] %}
+      {# We do not calculate with 11 kW; we give EMHASS leeway to determine the
+      optimal charging window #} {% set nominal_power_w = 7000 %} {% set
+      power_needed = states('sensor.emhass_go_echarger_trigger') | float(0.0) %}
+      {% set max_index = 96 %} {% set seconds_per_timestep = 15 * 60 %} {% set
+      current_dt = now() %} {% set min_timesteps_needed = (power_needed /
+      nominal_power_w * 4) | round(0, 'ceil') | int(0) %} {% set
+      target_times_h_m_s = ["13:00:00", "17:00:00", "05:00:00"] %}
 
-      {# -------------------- TEST AREA START -------------------- #}
-      {# set current_dt = now().replace(hour=13, minute=0, second=0, microsecond=0) #}
-      {# set min_timesteps_needed = 14 #}
-      {# -------------------- TEST AREA END ---------------------- #}
+      {# -------------------- TEST AREA START -------------------- #} {# set
+      current_dt = now().replace(hour=13, minute=0, second=0, microsecond=0) #}
+      {# set min_timesteps_needed = 14 #} {# -------------------- TEST AREA END
+      ---------------------- #}
 
-      {% set current_time_ts = as_timestamp(current_dt) %}
-      {% set min_end_seconds_needed = min_timesteps_needed * seconds_per_timestep %}
-      {% set min_end_ts = current_time_ts + min_end_seconds_needed %}
-      {% set ns = namespace(valid_end_timesteps=[max_index]) %}
+      {% set current_time_ts = as_timestamp(current_dt) %} {% set
+      min_end_seconds_needed = min_timesteps_needed * seconds_per_timestep %} {%
+      set min_end_ts = current_time_ts + min_end_seconds_needed %} {% set ns =
+      namespace(valid_end_timesteps=[max_index]) %}
 
       {% for target_time_str in target_times_h_m_s %}
         {% set target_hour = target_time_str.split(':')[0] | int(0) %}
@@ -62,8 +61,8 @@ use_blueprint:
         {% endfor %}
       {% endfor %}
 
-      {% set final_emhass_timestep = ns.valid_end_timesteps | min %}
-      {{ [final_emhass_timestep, 1] | max }}
+      {% set final_emhass_timestep = ns.valid_end_timesteps | min %} {{
+      [final_emhass_timestep, 1] | max }}
     minimum_power_deferrable_load: 4200
     deferrable_startup_penalty: 2
     notify_group: parents_mobile_phones
@@ -86,7 +85,7 @@ use_blueprint:
     goe_pluged_binary_sensor: binary_sensor.goe_297534_car_0
     goe_power_number_sensor: number.goe_297534_amp
     goe_allow_charging_select: select.goe_297534_frc
-    emhass_config_optimization_time_step: "15"
+    emhass_config_optimization_time_step: '15'
     automation_logger_level: INFO
     goe_logic_mode: select.goe_297534_lmo
     goe_grid_single_entity: sensor.scb_grid_power
@@ -97,9 +96,8 @@ use_blueprint:
     goe_pv_entities:
       - sensor.scb_sum_power_of_all_pv_dc_inputs
     goe_pv_surplus_enabled: >-
-      {% set is_day = is_state('sun.sun', 'above_horizon') %}
-      {% set current_month = now().month %}
-      {% if not is_day %}
+      {% set is_day = is_state('sun.sun', 'above_horizon') %} {% set
+      current_month = now().month %} {% if not is_day %}
         {{ false }}
       {% elif current_month in [5, 6, 7, 8, 9] %}
         {{ true }}
@@ -109,3 +107,4 @@ use_blueprint:
         {% set needed_kwh = (states('sensor.emhass_go_echarger_trigger') | float(0.0)) / 1000.0 %}
         {{ needed_kwh > 0 and remaining_pv_kwh >= needed_kwh }}
       {% endif %}
+    device_type: go-e

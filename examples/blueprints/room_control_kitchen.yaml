@@ -1,5 +1,5 @@
 alias: Kitchen
-description: ""
+description: ''
 use_blueprint:
   path: room_control.yaml
   input:
@@ -15,7 +15,7 @@ use_blueprint:
     heating_entity:
       - climate.kuche_antrieb
     blind_allow_opening_at_home: true
-    blind_open_earliest: "06:30:00"
+    blind_open_earliest: '06:30:00'
     blind_open_offset_time:
       hours: 0
       minutes: 0
@@ -24,7 +24,7 @@ use_blueprint:
       hours: 2
       minutes: 0
       seconds: 0
-    blind_close_latest: "21:30:00"
+    blind_close_latest: '21:30:00'
     blind_setup: vent_disabled_open
-    is_presence_change_enabled: "[[1, 2, 3, 4, 5, 9, 10, 11, 12]]"
+    is_presence_change_enabled: '[[1, 2, 3, 4, 5, 9, 10, 11, 12]]'
     blind_pos_shading: 40

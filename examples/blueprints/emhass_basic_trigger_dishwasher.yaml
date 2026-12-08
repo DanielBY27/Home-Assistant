@@ -1,5 +1,5 @@
 alias: Dishwasher EMHASS Trigger
-description: ""
+description: ''
 use_blueprint:
   path: emhass_basic_trigger.yaml
   input:
@@ -8,7 +8,7 @@ use_blueprint:
     input_trigger: sensor.p_deferrable0
     update_sensor: switch.geschirrspuler
     nominal_powers: 1000
-    operating_hours: "1.5"
+    operating_hours: '1.5'
     start_timesteps: 0
     end_timesteps: 12
     minimum_power_deferrable_load: 200
@@ -19,7 +19,7 @@ use_blueprint:
     stop_value: 30
     deferrable_load_as_semi_cont: false
     deferrable_load_single_constant: true
-    notify_done: Geschirrspüler ist fertig!
-    emhass_config_optimization_time_step: "15"
+    emhass_config_optimization_time_step: '15'
     automation_logger_level: INFO
     running_stabilize_sensors_delay: 6
+    notify_done: Geschirrspüler ist fertig!

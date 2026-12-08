@@ -1,5 +1,5 @@
 alias: Living Room
-description: ""
+description: ''
 use_blueprint:
   path: room_control.yaml
   input:
@@ -18,7 +18,7 @@ use_blueprint:
       - climate.wohnzimmer_antrieb_hof
       - climate.wohnzimmer_antrieb_garten
     blind_allow_opening_at_home: true
-    blind_open_earliest: "06:30:00"
+    blind_open_earliest: '06:30:00'
     blind_open_offset_time:
       hours: 0
       minutes: 0
@@ -27,17 +27,23 @@ use_blueprint:
       hours: 0
       minutes: 20
       seconds: 0
-    blind_close_latest: "21:30:00"
+    blind_close_latest: '21:30:00'
     blind_setup: default,vent_disabled
-    blind_shading_template: |-
-      {% set temp_inside = state_attr('climate.wohnzimmer_thermostat', 'current_temperature') | float(0) %}
-      {% set temp_outside = [states('sensor.thermometer_garden_temperatur') | float(0),
+    blind_shading_template: >-
+      {% set temp_inside = state_attr('climate.wohnzimmer_thermostat',
+      'current_temperature') | float(0) %}
+
+      {% set temp_outside = [states('sensor.thermometer_garden_temperatur') |
+      float(0),
                             states('sensor.motion_detector_outside_hue_temperatur') | float(0)] | max %}
-      {% set lx_outside = states('sensor.motion_detector_outside_hue_beleuchtungsstarke') | float(0) %}
+      {% set lx_outside =
+      states('sensor.motion_detector_outside_hue_beleuchtungsstarke') | float(0)
+      %}
+
       {{
         temp_outside > temp_inside and
         today_at('11:00') <= now() <= today_at('22:00') and
         (temp_inside >= 20 or lx_outside >= 10000)
       }}
     blind_pos_shading: 40
-    is_presence_change_enabled: "[[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],[1, 2, 3, 4, 5, 9, 10, 11, 12]]"
+    is_presence_change_enabled: '[[6, 7, 8],[1, 2, 3, 4, 5, 9, 10, 11, 12]]'

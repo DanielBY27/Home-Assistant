@@ -1,26 +1,39 @@
 alias: PV Battery Modbus writer
-description: "Periodically writes to Kostal Modbus register 1034 to charge the BYD battery from the grid when EMHASS plans grid charging, during opportunity charging upon PV forecast deficit, or for Winter Mode Step 1 recovery."
+description: >-
+  Periodically writes to Kostal Modbus register 1034 to charge the BYD battery
+  from the grid when EMHASS plans grid charging, during opportunity charging
+  upon PV forecast deficit, or for Winter Mode Step 1 recovery.
 use_blueprint:
-  path: emhass_modbus_writer.yaml
   input:
-    energy_price_tier_sensor: sensor.energy_price_tier
     allowed_charge_price_tiers:
       - LOW_COST
       - MODERATE
+    energy_price_tier_sensor: sensor.energy_price_tier
+    input_status: input_select.pv_battery_emhass_status
+    modbus_config_address: 1034
+    modbus_config_hub: PLENTICORE10
+    modbus_config_min_loops: 3
+    modbus_config_slave: 71
+    modbus_config_value: '[0, 50744]'
+    modbus_config_wait: 25
     start_condition: >-
       {% set current_soc = states('sensor.scb_battery_soc') | float(0.0) %}
+
       {% set status_val = states('input_select.pv_battery_emhass_status') %}
-      {% set is_cheap_tariff = states('sensor.energy_price_tier') in ['LOW_COST', 'MODERATE'] %}
-      {{ is_cheap_tariff and current_soc <= 85 and status_val in ['running', 'force'] }}
+
+      {% set is_cheap_tariff = states('sensor.energy_price_tier') in
+      ['LOW_COST', 'MODERATE'] %}
+
+      {{ is_cheap_tariff and current_soc <= 85 and status_val in ['running',
+      'force'] }}
     stop_condition: >-
       {% set current_soc = states('sensor.scb_battery_soc') | float(0.0) %}
+
       {% set status_val = states('input_select.pv_battery_emhass_status') %}
-      {% set is_cheap_tariff = states('sensor.energy_price_tier') in ['LOW_COST', 'MODERATE'] %}
-      {{ current_soc >= 85 or not is_cheap_tariff or status_val not in ['running', 'force'] }}
-    input_status: input_select.pv_battery_emhass_status
-    modbus_config_hub: PLENTICORE10
-    modbus_config_address: 1034
-    modbus_config_slave: 71
-    modbus_config_value: "[0, 50744]"
-    modbus_config_wait: 25
-    modbus_config_min_loops: 3
+
+      {% set is_cheap_tariff = states('sensor.energy_price_tier') in
+      ['LOW_COST', 'MODERATE'] %}
+
+      {{ current_soc >= 85 or not is_cheap_tariff or status_val not in
+      ['running', 'force'] }}
+  path: emhass_modbus_writer.yaml

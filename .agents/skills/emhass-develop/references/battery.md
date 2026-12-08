@@ -41,7 +41,7 @@ Acts as the **Single Source of Truth** for both `number.scb_battery_min_soc` and
 - **Redundant Write Suppression**: All `number.set_value` (`need_soc_update`) and `input_select.select_option` (`need_status_update`) actions are gated so bus/state updates only occur on actual transitions.
 - **Upper Limit Clamp (85% Maximum)**: All target SoC calculations are strictly clamped to a maximum of 85% (`[10, [target, 85] | min] | max`). This preserves a 5% margin below the water boiler stop condition (`stop_value: 90%` in `emhass_basic_trigger_water_boiler.yaml`), preventing the boiler from pulling expensive grid power when solar drops.
 - **Start/Stop Hysteresis (`soc_deficit_ok`)**:
-  - Starting a new automatic grid charge (`is_emhass_grid_charge` or `is_opportunity_charge`) strictly requires `soc_deficit >= opportunity_min_deficit_soc` (default `10%`).
+  - Starting a new automatic grid charge (`is_emhass_grid_charge` or `is_opportunity_charge`) strictly requires `soc_deficit >= opportunity_min_deficit_soc` (blueprint default `10%`; deployed instance in `examples/blueprints/emhass_kostal_min_soc_controller.yaml` uses `5%`).
   - Once charging is active (`input_select.pv_battery_emhass_status in ['running', 'force']`), charging continues smoothly until `soc_deficit < 1.0%` (`current_soc >= target_soc`), preventing premature stops at `soc_deficit = 9%` and avoiding `done <-> running` oscillation.
 - **Case 0 (Highest Priority): Force Charging Time Window (`FORCE_WINDOW_CHARGE`)**:
   - Configured in `tariff_config` via `force_window_enabled` (default `false`), `force_window_start`, and `force_window_end` (`datetime` selectors, default `"2026-01-01 00:00:00"`).

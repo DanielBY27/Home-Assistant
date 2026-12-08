@@ -1,5 +1,5 @@
 {
-    "_comment": "Water Boiler: when in running and EMHASS current load drops to 0 while future deferrable loads (> 0) are still scheduled, status stays running but switch.heisswasser_switch is turned OFF.",
+    "_comment": "Water Boiler: when in running and EMHASS current load drops to 0 while future deferrable loads (> 0) are still scheduled, status stays running but switch.heisswasser_pv is turned OFF.",
     "base_mock": "tests/mocks/emhass_basic_trigger_mock.json",
     "example_inputs": "examples/blueprints/emhass_basic_trigger_water_boiler.yaml",
     "overrides": {
@@ -25,7 +25,7 @@
             }
         },
         "sensor.scb_battery_soc": "98",
-        "switch.heisswasser_switch": "on"
+        "switch.heisswasser_pv": "on"
     },
     "trigger": {
         "id": "input_sensor_value_below",
@@ -38,7 +38,7 @@
             "target_status": "running",
             "sensor": {
                 "type": "switch",
-                "name": "switch.heisswasser_switch",
+                "name": "switch.heisswasser_pv",
                 "value_switch": "off"
             },
             "target_json": {

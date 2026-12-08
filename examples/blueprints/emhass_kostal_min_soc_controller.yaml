@@ -9,7 +9,6 @@ use_blueprint:
     abundance_min_forecast_soc: 80
     abundance_min_pv_power: 2500
     abundance_min_soc: 60
-    abundance_min_pv_forecast_kwh: 12
     allowed_charge_price_tiers:
       - LOW_COST
       - MODERATE
@@ -33,13 +32,14 @@ use_blueprint:
     load_peak_threshold_w: 3000
     max_protect_soc: 85
     opportunity_charge_enabled: true
-    opportunity_max_pv_forecast_kwh: 8
     opportunity_min_deficit_soc: 5
     opportunity_min_pv_deficit_w: 500
     pv_dc1_power_sensor: sensor.scb_dc1_power
     pv_dc2_power_sensor: sensor.scb_dc2_power
-    pv_forecast_remaining_today_sensor: sensor.pv_forecast_remaining_today_emhass
     emhass_p_grid_forecast_sensor: sensor.p_grid_forecast
     energy_manager_state_sensor: sensor.scb_energy_manager_state
     winter_recovery_soc: 25
+    abundance_min_pv_forecast_kwh: 12
+    opportunity_max_pv_forecast_kwh: 8
+    pv_forecast_remaining_today_sensor: sensor.pv_forecast_remaining_today_emhass
   path: emhass_kostal_min_soc_controller.yaml

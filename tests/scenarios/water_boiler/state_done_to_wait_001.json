@@ -12,7 +12,7 @@
             }
         },
         "sensor.scb_battery_soc": "98",
-        "switch.heisswasser_switch": "off"
+        "switch.heisswasser_pv": "off"
     },
     "trigger": {
         "id": "wait_sensor_value_above",
@@ -25,7 +25,7 @@
             "target_status": "wait",
             "sensor": {
                 "type": "switch",
-                "name": "switch.heisswasser_switch",
+                "name": "switch.heisswasser_pv",
                 "value_switch": "off"
             },
             "target_json": {
