@@ -1,5 +1,5 @@
 {
-  "_comment": "Summer solar abundance: Morning low PV, but Solcast remaining is 26 kWh -> NO grid charge, stays NORMAL_SELF_CONSUMPTION with target 10%",
+  "_comment": "Summer solar abundance: Morning low PV, but EMHASS PV remaining is 26 kWh -> NO grid charge, stays NORMAL_SELF_CONSUMPTION with target 10%",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
@@ -8,7 +8,7 @@
     "sensor.scb_dc2_power": "200",
     "sensor.p_pv_forecast": "1000",
     "sensor.p_batt_forecast": "0",
-    "sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute": "26.0",
+    "sensor.pv_forecast_remaining_today_emhass": "26.0",
     "sensor.energy_price_tier": "LOW_COST",
     "sensor.soc_batt_forecast": {
       "state": "80",

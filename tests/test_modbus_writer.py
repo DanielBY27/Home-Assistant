@@ -83,7 +83,7 @@ def test_modbus_writer_resume_when_orphaned_running():
             'sensor.p_pv_forecast': {'state': '3287.0', 'attributes': {}},
             'sensor.scb_dc1_power': {'state': '300.0', 'attributes': {}},
             'sensor.scb_dc2_power': {'state': '365.0', 'attributes': {}},
-            'sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute': {'state': '1.81', 'attributes': {}},
+            'sensor.pv_forecast_remaining_today_emhass': {'state': '1.81', 'attributes': {}},
             'sensor.energy_price_tier': {'state': 'MODERATE', 'attributes': {}}
         }
     }
@@ -114,7 +114,7 @@ def test_modbus_writer_force_mode_start_and_stop():
             'sensor.p_pv_forecast': {'state': '0.0', 'attributes': {}},
             'sensor.scb_dc1_power': {'state': '0.0', 'attributes': {}},
             'sensor.scb_dc2_power': {'state': '0.0', 'attributes': {}},
-            'sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute': {'state': '15.0', 'attributes': {}},
+            'sensor.pv_forecast_remaining_today_emhass': {'state': '15.0', 'attributes': {}},
             'sensor.energy_price_tier': {'state': 'MODERATE', 'attributes': {}}
         }
     }
@@ -165,7 +165,7 @@ def test_modbus_writer_blueprint_cleanup_orphaned_running():
             'sensor.p_pv_forecast': {'state': '0.0', 'attributes': {}},
             'sensor.scb_dc1_power': {'state': '0.0', 'attributes': {}},
             'sensor.scb_dc2_power': {'state': '0.0', 'attributes': {}},
-            'sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute': {'state': '0.0', 'attributes': {}},
+            'sensor.pv_forecast_remaining_today_emhass': {'state': '0.0', 'attributes': {}},
             'sensor.energy_price_tier': {'state': 'HIGH_COST', 'attributes': {}}
         }
     }

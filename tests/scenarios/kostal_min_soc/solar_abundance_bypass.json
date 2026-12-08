@@ -6,7 +6,7 @@
     "sensor.scb_battery_soc": "65",
     "sensor.scb_dc1_power": "1500",
     "sensor.scb_dc2_power": "1500",
-    "sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute": "15.0",
+    "sensor.pv_forecast_remaining_today_emhass": "15.0",
     "sensor.energy_price_tier": "LOW_COST",
     "number.scb_battery_min_soc": "10"
   },

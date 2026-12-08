@@ -11,7 +11,7 @@
     "sensor.emhass_config_home_power_no_var_loads": "400",
     "sensor.scb_dc1_power": "300",
     "sensor.scb_dc2_power": "400",
-    "sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute": "4.2",
+    "sensor.pv_forecast_remaining_today_emhass": "4.2",
     "sensor.energy_price_tier": "MODERATE",
     "sensor.p_pv_forecast": "1718.0",
     "sensor.p_batt_forecast": "-1718.0",

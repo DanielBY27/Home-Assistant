@@ -11,7 +11,7 @@
     "max_protect_soc": 85,
     "pv_dc1_power_sensor": "sensor.scb_dc1_power",
     "pv_dc2_power_sensor": "sensor.scb_dc2_power",
-    "solcast_remaining_today_sensor": "sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute",
+    "pv_forecast_remaining_today_sensor": "sensor.pv_forecast_remaining_today_emhass",
     "emhass_p_batt_forecast_sensor": "sensor.p_batt_forecast",
     "emhass_soc_batt_forecast_sensor": "sensor.soc_batt_forecast",
     "emhass_p_pv_forecast_sensor": "sensor.p_pv_forecast",
@@ -33,12 +33,12 @@
     "force_window_end": "2026-01-01 00:00:00",
     "abundance_min_soc": 60,
     "abundance_min_pv_power": 2500,
-    "abundance_min_solcast_kwh": 12.0,
+    "abundance_min_pv_forecast_kwh": 12.0,
     "abundance_min_forecast_soc": 80.0,
     "opportunity_charge_enabled": true,
     "opportunity_min_deficit_soc": 10,
     "opportunity_min_pv_deficit_w": 500,
-    "opportunity_max_solcast_rem_kwh": 8.0,
+    "opportunity_max_pv_forecast_kwh": 8.0,
     "automation_logger_level": "INFO",
     "automation_trace_count": 10
   },
@@ -83,7 +83,7 @@
       "state": "500",
       "attributes": {}
     },
-    "sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute": {
+    "sensor.pv_forecast_remaining_today_emhass": {
       "state": "5.0",
       "attributes": {}
     },

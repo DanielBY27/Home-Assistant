@@ -8,7 +8,7 @@
     "sensor.scb_dc2_power": "2500",
     "sensor.p_pv_forecast": "5200",
     "sensor.p_batt_forecast": "-2500",
-    "sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute": "18.0",
+    "sensor.pv_forecast_remaining_today_emhass": "18.0",
     "sensor.energy_price_tier": "LOW_COST",
     "sensor.soc_batt_forecast": {
       "state": "50",

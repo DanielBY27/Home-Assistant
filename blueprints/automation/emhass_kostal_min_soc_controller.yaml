@@ -113,7 +113,7 @@ blueprint:
     # --- PV Configuration
     pv_config:
       name: Photovoltaic Configuration
-      description: Real PV power string sensors and Solcast daily remaining forecast.
+      description: Real PV power string sensors and EMHASS remaining PV forecast for today.
       collapsed: true
       input:
         pv_dc1_power_sensor:
@@ -132,10 +132,10 @@ blueprint:
             entity:
               filter:
                 domain: sensor
-        solcast_remaining_today_sensor:
-          name: Solcast Remaining PV Today Sensor
-          description: Estimated remaining PV generation for today in kWh.
-          default: sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute
+        pv_forecast_remaining_today_sensor:
+          name: EMHASS Remaining PV Today Sensor
+          description: Remaining PV generation forecast for today in kWh (EMHASS-based, see examples/sensors/pv_forecast_remaining_today_emhass.yaml).
+          default: sensor.pv_forecast_remaining_today_emhass
           selector:
             entity:
               filter:
@@ -324,9 +324,9 @@ blueprint:
               step: 250
               unit_of_measurement: "W"
               mode: box
-        abundance_min_solcast_kwh:
-          name: Abundance Minimum Solcast Remaining (kWh)
-          description: Solcast remaining forecast today threshold for solar abundance.
+        abundance_min_pv_forecast_kwh:
+          name: Abundance Minimum EMHASS PV Remaining (kWh)
+          description: EMHASS remaining PV forecast today threshold for solar abundance.
           default: 12.0
           selector:
             number:
@@ -381,9 +381,9 @@ blueprint:
               step: 100
               unit_of_measurement: "W"
               mode: box
-        opportunity_max_solcast_rem_kwh:
-          name: Opportunity Maximum Solcast Remaining (kWh)
-          description: Upper threshold for remaining Solcast forecast today (guards against grid charging when afternoon sun is expected).
+        opportunity_max_pv_forecast_kwh:
+          name: Opportunity Maximum EMHASS PV Remaining (kWh)
+          description: Upper threshold for remaining EMHASS PV forecast today (guards against grid charging when afternoon sun is expected).
           default: 8.0
           selector:
             number:
@@ -444,7 +444,7 @@ variables:
 
   input_pv_dc1_power_sensor: !input pv_dc1_power_sensor
   input_pv_dc2_power_sensor: !input pv_dc2_power_sensor
-  input_solcast_remaining_today_sensor: !input solcast_remaining_today_sensor
+  input_pv_forecast_remaining_today_sensor: !input pv_forecast_remaining_today_sensor
 
   input_emhass_p_batt_forecast_sensor: !input emhass_p_batt_forecast_sensor
   input_emhass_soc_batt_forecast_sensor: !input emhass_soc_batt_forecast_sensor
@@ -467,13 +467,13 @@ variables:
 
   input_abundance_min_soc: !input abundance_min_soc
   input_abundance_min_pv_power: !input abundance_min_pv_power
-  input_abundance_min_solcast_kwh: !input abundance_min_solcast_kwh
+  input_abundance_min_pv_forecast_kwh: !input abundance_min_pv_forecast_kwh
   input_abundance_min_forecast_soc: !input abundance_min_forecast_soc
 
   input_opportunity_charge_enabled: !input opportunity_charge_enabled
   input_opportunity_min_deficit_soc: !input opportunity_min_deficit_soc
   input_opportunity_min_pv_deficit_w: !input opportunity_min_pv_deficit_w
-  input_opportunity_max_solcast_rem_kwh: !input opportunity_max_solcast_rem_kwh
+  input_opportunity_max_pv_forecast_kwh: !input opportunity_max_pv_forecast_kwh
 
   # Step 1: Snapshot creation
   snapshot: >
@@ -488,7 +488,8 @@ variables:
     {% set dc1_power = states(input_pv_dc1_power_sensor) | float(0.0) %}
     {% set dc2_power = states(input_pv_dc2_power_sensor) | float(0.0) %}
     {% set pv_power = dc1_power + dc2_power %}
-    {% set solcast_remaining = states(input_solcast_remaining_today_sensor) | float(0.0) %}
+    {% set pv_forecast_remaining = states(input_pv_forecast_remaining_today_sensor) | float(0.0) %}
+    {% set pv_forecast_valid = states(input_pv_forecast_remaining_today_sensor) not in ['unknown', 'unavailable', 'None', ''] %}
     {% set price_tier = states(input_energy_price_tier_sensor) | default('HIGH_COST', true) %}
     {% set allowed_tiers = input_allowed_charge_price_tiers | default(['LOW_COST', 'MODERATE'], true) %}
     {% set is_cheap_tariff = price_tier in allowed_tiers %}
@@ -514,7 +515,8 @@ variables:
       "grid_power": grid_power,
       "home_base_power": home_base_power,
       "pv_power": pv_power,
-      "solcast_remaining": solcast_remaining,
+      "pv_forecast_remaining": pv_forecast_remaining,
+      "pv_forecast_valid": pv_forecast_valid,
       "price_tier": price_tier,
       "is_cheap_tariff": is_cheap_tariff,
       "force_window_enabled": input_force_window_enabled | bool(false),
@@ -534,12 +536,12 @@ variables:
       "emhass_hold_threshold": input_emhass_hold_power_threshold | float(50.0),
       "abundance_min_soc": input_abundance_min_soc | float(60.0),
       "abundance_min_pv": input_abundance_min_pv_power | float(2500.0),
-      "abundance_min_rem": input_abundance_min_solcast_kwh | float(12.0),
+      "abundance_min_rem": input_abundance_min_pv_forecast_kwh | float(12.0),
       "abundance_min_fc_soc": input_abundance_min_forecast_soc | float(80.0),
       "opportunity_charge_enabled": input_opportunity_charge_enabled | bool(true),
       "opportunity_min_deficit_soc": input_opportunity_min_deficit_soc | float(10.0),
       "opportunity_min_pv_deficit_w": input_opportunity_min_pv_deficit_w | float(500.0),
-      "opportunity_max_solcast_rem_kwh": input_opportunity_max_solcast_rem_kwh | float(8.0),
+      "opportunity_max_pv_forecast_kwh": input_opportunity_max_pv_forecast_kwh | float(8.0),
       "logger_level": input_automation_logger_level | default('INFO', true)
     } %}
     {{ snap_dict | to_json }}
@@ -612,7 +614,7 @@ actions:
         {% set has_solar_abundance = (
           config.current_soc >= config.abundance_min_soc or
           config.pv_power >= config.abundance_min_pv or
-          config.solcast_remaining >= config.abundance_min_rem or
+          config.pv_forecast_remaining >= config.abundance_min_rem or
           config.max_forecast_soc >= config.abundance_min_fc_soc
         ) %}
         {% set is_cheap_tariff = config.is_cheap_tariff %}
@@ -665,7 +667,8 @@ actions:
           not has_solar_abundance and
           config.is_emhass_valid and
           config.current_soc < config.max_protect_soc and
-          config.solcast_remaining <= config.opportunity_max_solcast_rem_kwh and
+          config.pv_forecast_valid and
+          config.pv_forecast_remaining <= config.opportunity_max_pv_forecast_kwh and
           soc_deficit_ok and
           (pv_deficit >= config.opportunity_min_pv_deficit_w or config.p_batt_fc < -500.0)
         ) %}

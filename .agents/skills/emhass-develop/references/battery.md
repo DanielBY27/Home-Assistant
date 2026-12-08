@@ -51,7 +51,7 @@ Acts as the **Single Source of Truth** for both `number.scb_battery_min_soc` and
   - Triggered when `input_select.pv_battery_emhass_status == 'force'` (`is_force_charge`) OR when EMHASS plans true grid-to-battery charging (`is_emhass_grid_charge`: `emhass_grid_to_batt_w = max(0, (-p_batt_fc) - p_pv_fc) >= 500 W`, `p_grid_fc > p_load_fc + 500 W`, `is_cheap_tariff`, `not has_solar_abundance`, and `soc_deficit_ok`). Subtracting `p_pv_fc` ensures running deferrable loads (which inflate `p_grid_forecast` while battery charges purely from PV) never falsely trigger grid charging.
   - Sets `scb_battery_min_soc` to `emhass_grid_charge_soc` (`85%` on `force`, otherwise `ceil(emhass_target_soc / 5) * 5` clamped between 10% and 85%) and sets `input_select.pv_battery_emhass_status` to `'force'` or `'running'`.
 - **Case 2: Opportunity Grid Charging upon Forecast Deficit (`OPPORTUNITY_GRID_CHARGE`)**:
-  - Triggered during cheap tariff windows (`is_cheap_tariff`) when solar is scarce (`not has_solar_abundance`), remaining Solcast is modest ($\le 8\text{ kWh}$), battery is below ceiling ($< 85\%$), `soc_deficit_ok` holds ($\ge 10\%$ to start, $\ge 1\%$ to continue), and a significant PV deficit ($\ge 500\text{ W}$) or negative battery forecast ($p_{\text{batt}} < -500\text{ W}$) exists.
+  - Triggered during cheap tariff windows (`is_cheap_tariff`) when solar is scarce (`not has_solar_abundance`), remaining EMHASS PV forecast today is modest and valid (`pv_forecast_valid`) ($\le 8\text{ kWh}$), battery is below ceiling ($< 85\%$), `soc_deficit_ok` holds ($\ge 10\%$ to start, $\ge 1\%$ to continue), and a significant PV deficit ($\ge 500\text{ W}$) or negative battery forecast ($p_{\text{batt}} < -500\text{ W}$) exists.
   - Dynamically raises `number.scb_battery_min_soc` to `opportunity_charge_soc` and sets `input_select.pv_battery_emhass_status` to `'running'`, which immediately dispatches `PV Battery Modbus writer` (register 1034).
 - **Case 3: Household Load Peak Protection (`LOAD_PEAK_PROTECT`)**:
   - Decoupled from specific Wallbox entities; monitors total household consumption (`sensor.scb_home_power`, `sensor.scb_home_power_from_grid`, `sensor.emhass_config_home_power_no_var_loads`).
@@ -71,7 +71,7 @@ Acts as the **Single Source of Truth** for both `number.scb_battery_min_soc` and
   - Interaction with Winter Case C: `winter_case_c_soc` uses `base_normal_soc` (= `emhass_protect_soc`) as upper bound, so the 5% dip vanishes once EMHASS is already $\le$ SoC - 5 and the following `Idle` cycle no longer jumps back to the current SoC (avoids the 40/45 oscillation).
   - `LOAD_PEAK_PROTECT` (Case 3) is unchanged and keeps `load_peak_protect_soc = base_protect_soc`.
 - **Case 6: Solar Abundance & Normal Self-Consumption (`NORMAL_SELF_CONSUMPTION`)**:
-  - When solar energy is plentiful (`has_solar_abundance`: `current_soc >= 60%`, `pv_power >= 2500 W`, `solcast_remaining_today >= 12.0 kWh`, or `max_forecast_soc >= 80%`) or during `HIGH_COST` peak hours, `target_soc` is strictly `10%` and `target_battery_status = 'done'`.
+  - When solar energy is plentiful (`has_solar_abundance`: `current_soc >= 60%`, `pv_power >= 2500 W`, `pv_forecast_remaining >= 12.0 kWh`, or `max_forecast_soc >= 80%`) or during `HIGH_COST` peak hours, `target_soc` is strictly `10%` and `target_battery_status = 'done'`.
   - Ensures `select.battery_charging_usage_mode` is `None` (only written if not already `None`).
 
 ### EMHASS PV Battery Modbus Writer (`examples/blueprints/emhass_modbuss_writer_pv_battery.yaml`)

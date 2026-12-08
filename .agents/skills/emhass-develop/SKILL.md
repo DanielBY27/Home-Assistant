@@ -22,7 +22,8 @@ This skill documents the complete EMHASS setup, blueprint architectures, deferra
   - Dynamic Import Tariff: Tibber electricity price (`sensor.tibber_electricity_price`).
   - Solcast Solar Forecast: Real-time 48h irradiance forecast passed to EMHASS via `sensor.solcast_pv_forecast_prognose_aktuelle_stunde` and future timesteps. Solcast dampening is neutral (all 24 factors `1.0`); systematic over-forecast is corrected by EMHASS itself.
   - **Adjusted PV forecast (`set_use_adjusted_pv: true`)**: EMHASS trains a regression model (`adjusted_pv_regression_model`, default `LassoRegression`, retrained every `adjusted_pv_model_max_age` h via blueprint input `emhass_config_adjusted_pv_model_max_age`, default 24) on the history of `sensor.p_pv_forecast` vs. `sensor.scb_sum_power_of_all_pv_dc_inputs`, plus time and solar-elevation features (`adjusted_pv_solar_elevation_threshold`, default 10°). Curtailed steps are excluded when `compute_curtailment: true` (history of `sensor.p_pv_curtailment`). The correction also applies to the runtime-passed `p_pv_forecast` list; on errors EMHASS falls back to the uncorrected forecast. The training window is the global `historic_days_to_retrieve` (60 days). Caveat: the training feature is the already-published (possibly corrected) `sensor.p_pv_forecast`, so watch for over-/under-correction. Rollback: set the input back to `false`.
-  - `sensor.pv_forecast_next_24h_emhass` (template helper, [`examples/sensors/pv_forecast_next_24h_emhass.yaml`](../../examples/sensors/pv_forecast_next_24h_emhass.yaml)): kWh sum of the next 24 h of `sensor.p_pv_forecast`, used by the kiosk dashboard. The Kostal controller and wallbox logic still use the Solcast remaining-today sensor.
+  - `sensor.pv_forecast_next_24h_emhass` (template helper, [`examples/sensors/pv_forecast_next_24h_emhass.yaml`](../../examples/sensors/pv_forecast_next_24h_emhass.yaml)): kWh sum of the next 24 h of `sensor.p_pv_forecast`, used by the kiosk dashboard. 
+  - `sensor.pv_forecast_remaining_today_emhass` (template helper, [`examples/sensors/pv_forecast_remaining_today_emhass.yaml`](../../examples/sensors/pv_forecast_remaining_today_emhass.yaml)): kWh sum of the `sensor.p_pv_forecast` steps dated today (from now until midnight). Used by the Kostal min SoC controller (abundance/opportunity thresholds) and the wallbox surplus logic, replacing the former Solcast remaining-today sensor.
   - **Dynamic DST Horizon & ML Forecaster Lags (`emhass_basic.yaml`)**:
     - Because EMHASS calculates its optimization horizon in calendar days (`pd.date_range(start, end=start + DateOffset(days=1))`), the 24h window contains `96` steps on normal days, `100` steps (25 hours) on autumn Daylight Saving Time (DST) fall-back transitions, and `92` steps (23 hours) on spring DST transitions.
     - The blueprint dynamically computes `emhass_config_horizon_steps` (matching EMHASS `utils.get_forecast_dates`) and automatically slices or pads `load_cost_forecast` and `p_pv_forecast` (which are generated with up to `100` steps in the input templates) to the exact required length (`92`, `96`, or `100`).
@@ -73,7 +74,7 @@ The go-eCharger controller (`examples/blueprints/emhass_basic_trigger_go_echarge
   - When sun is above horizon (`sun.sun == 'above_horizon'`), surplus charging is enabled (`true`).
   - Sets go-eCharger to Mode 4 (eco/surplus), charging dynamically with available solar power.
 - **Transition & Winter (October to April):**
-  - Surplus charging is enabled **only** if the remaining Solcast daily forecast covers the entire EV charge demand:
+  - Surplus charging is enabled **only** if the remaining EMHASS PV forecast for today (`sensor.pv_forecast_remaining_today_emhass`) covers the entire EV charge demand:
     ```jinja2
     {% set is_day = is_state('sun.sun', 'above_horizon') %}
     {% set current_month = now().month %}
@@ -82,7 +83,7 @@ The go-eCharger controller (`examples/blueprints/emhass_basic_trigger_go_echarge
     {% elif current_month in [5, 6, 7, 8, 9] %}
       {{ true }}
     {% else %}
-      {% set remaining_pv_kwh = states('sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute') | float(0.0) %}
+      {% set remaining_pv_kwh = states('sensor.pv_forecast_remaining_today_emhass') | float(0.0) %}
       {% set needed_kwh = (states('sensor.emhass_go_echarger_trigger') | float(0.0)) / 1000.0 %}
       {{ needed_kwh > 0 and remaining_pv_kwh >= needed_kwh }}
     {% endif %}

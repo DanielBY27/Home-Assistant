@@ -1,51 +1,45 @@
-alias: Kostal min SoC Controller
-description: "Controls the minimum SoC of the Kostal inverter based on EMHASS targets, household load peaks, and energy price tiers, protecting battery capacity during cheap tariff hours and high load peaks while allowing natural self-consumption in solar abundance."
+alias: Kostal min SoC Controller (Blueprint)
+description: >-
+  Controls the minimum SoC of the Kostal inverter based on EMHASS targets,
+  household load peaks, and energy price tiers, protecting battery capacity
+  during cheap tariff hours and high load peaks while allowing natural
+  self-consumption in solar abundance.
 use_blueprint:
-  path: emhass_kostal_min_soc_controller.yaml
   input:
-    battery_soc_sensor: sensor.scb_battery_soc
-    battery_min_soc_number: number.scb_battery_min_soc
-    battery_usage_mode_select: select.battery_charging_usage_mode
-    battery_status_helper: input_select.pv_battery_emhass_status
-    energy_manager_state_sensor: sensor.scb_energy_manager_state
-    winter_recovery_soc: 25
-    hardware_floor_soc: 10
-    max_protect_soc: 85
-
-    pv_dc1_power_sensor: sensor.scb_dc1_power
-    pv_dc2_power_sensor: sensor.scb_dc2_power
-    solcast_remaining_today_sensor: sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute
-
-    emhass_p_batt_forecast_sensor: sensor.p_batt_forecast
-    emhass_soc_batt_forecast_sensor: sensor.soc_batt_forecast
-    emhass_p_pv_forecast_sensor: sensor.p_pv_forecast
-    emhass_p_load_forecast_sensor: sensor.p_load_forecast
-    emhass_p_grid_forecast_sensor: sensor.p_grid_forecast
-    emhass_hold_power_threshold: 50
-
-    home_power_sensor: sensor.scb_home_power
-    home_power_from_grid_sensor: sensor.scb_home_power_from_grid
-    home_power_base_sensor: sensor.emhass_config_home_power_no_var_loads
-    load_peak_threshold_w: 3000
-    load_peak_protect_enabled: true
-
-    energy_price_tier_sensor: sensor.energy_price_tier
+    abundance_min_forecast_soc: 80
+    abundance_min_pv_power: 2500
+    abundance_min_soc: 60
+    abundance_min_pv_forecast_kwh: 12
     allowed_charge_price_tiers:
       - LOW_COST
       - MODERATE
-    force_window_enabled: false
-    force_window_start: "2026-01-01 00:00:00"
-    force_window_end: "2026-01-01 00:00:00"
-
-    abundance_min_soc: 60
-    abundance_min_pv_power: 2500
-    abundance_min_solcast_kwh: 12.0
-    abundance_min_forecast_soc: 80.0
-
-    opportunity_charge_enabled: true
-    opportunity_min_deficit_soc: 10
-    opportunity_min_pv_deficit_w: 500
-    opportunity_max_solcast_rem_kwh: 8.0
-
     automation_logger_level: INFO
     automation_trace_count: 10
+    battery_min_soc_number: number.scb_battery_min_soc
+    battery_soc_sensor: sensor.scb_battery_soc
+    battery_status_helper: input_select.pv_battery_emhass_status
+    battery_usage_mode_select: select.battery_charging_usage_mode
+    emhass_hold_power_threshold: 50
+    emhass_p_batt_forecast_sensor: sensor.p_batt_forecast
+    emhass_p_load_forecast_sensor: sensor.p_load_forecast
+    emhass_p_pv_forecast_sensor: sensor.p_pv_forecast
+    emhass_soc_batt_forecast_sensor: sensor.soc_batt_forecast
+    energy_price_tier_sensor: sensor.energy_price_tier
+    hardware_floor_soc: 10
+    home_power_base_sensor: sensor.emhass_config_home_power_no_var_loads
+    home_power_from_grid_sensor: sensor.scb_home_power_from_grid
+    home_power_sensor: sensor.scb_home_power
+    load_peak_protect_enabled: true
+    load_peak_threshold_w: 3000
+    max_protect_soc: 85
+    opportunity_charge_enabled: true
+    opportunity_max_pv_forecast_kwh: 8
+    opportunity_min_deficit_soc: 5
+    opportunity_min_pv_deficit_w: 500
+    pv_dc1_power_sensor: sensor.scb_dc1_power
+    pv_dc2_power_sensor: sensor.scb_dc2_power
+    pv_forecast_remaining_today_sensor: sensor.pv_forecast_remaining_today_emhass
+    emhass_p_grid_forecast_sensor: sensor.p_grid_forecast
+    energy_manager_state_sensor: sensor.scb_energy_manager_state
+    winter_recovery_soc: 25
+  path: emhass_kostal_min_soc_controller.yaml

@@ -420,7 +420,7 @@ def test_emhass_basic_save_payload_parameters():
     assert float(save_payload["inverter_efficiency_dc_ac"]) == pytest.approx(0.95, 0.001)
     assert float(save_payload["inverter_efficiency_ac_dc"]) == pytest.approx(0.95, 0.001)
     assert float(save_payload["weight_battery_discharge"]) == pytest.approx(0.05, 0.001)
-    assert save_payload["set_use_adjusted_pv"] is False
+    assert save_payload["set_use_adjusted_pv"] is True  # example inputs enable adjusted PV (since 4b7da5a)
 
 
 def _render_save_payload(input_overrides=None):
