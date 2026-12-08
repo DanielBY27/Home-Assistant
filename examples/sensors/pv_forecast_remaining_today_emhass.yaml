@@ -1,0 +1,16 @@
+- sensor:
+  - name: PV Forecast Remaining Today (EMHASS)
+    unique_id: pv_forecast_remaining_today_emhass
+    unit_of_measurement: kWh
+    device_class: energy
+    state: >
+      {% set snapshot = state_attr('sensor.p_pv_forecast', 'forecasts') | default([], true) %}
+      {% set today = now().date() %}
+      {% set ns = namespace(wh=0.0) %}
+      {% for item in snapshot %}
+        {% set ts = item.date | default('', true) | as_datetime(none) %}
+        {% if ts is not none and (ts | as_local).date() == today %}
+          {% set ns.wh = ns.wh + (item.p_pv_forecast | float(0.0)) %}
+        {% endif %}
+      {% endfor %}
+      {{ (ns.wh * 0.25 / 1000) | round(2, default=0.0) }}

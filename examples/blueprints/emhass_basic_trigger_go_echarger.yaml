@@ -105,7 +105,7 @@ use_blueprint:
         {{ true }}
       {% else %}
         {# In transition and winter months (October to April), enable surplus only if remaining PV forecast covers needed EV energy #}
-        {% set remaining_pv_kwh = states('sensor.solcast_pv_forecast_prognose_verbleibende_leistung_heute') | float(0.0) %}
+        {% set remaining_pv_kwh = states('sensor.pv_forecast_remaining_today_emhass') | float(0.0) %}
         {% set needed_kwh = (states('sensor.emhass_go_echarger_trigger') | float(0.0)) / 1000.0 %}
         {{ needed_kwh > 0 and remaining_pv_kwh >= needed_kwh }}
       {% endif %}
