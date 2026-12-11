@@ -117,3 +117,4 @@ use_blueprint:
       {%- endif -%}
 
       {{ [current_soc, min_soc] | max }}
+    emhass_config_weather_forecast_method: list

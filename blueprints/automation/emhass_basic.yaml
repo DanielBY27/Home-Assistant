@@ -518,12 +518,13 @@ blueprint:
         emhass_config_weather_forecast_method:
           name: weather_forecast_method
           description: >
-            Source for weather forecast data (e.g., 'open-meteo').
+            Source for weather forecast data. Use 'list' when the PV forecast is passed as a runtime list via p_pv_forecast (e.g., Solcast); EMHASS then does not use Open-Meteo for PV. Otherwise 'open-meteo'.
           default: open-meteo
           selector:
             select:
               options:
                 - open-meteo
+                - list
         emhass_config_open_meteo_cache_max_age:
           name: open_meteo_cache_max_age
           description: >
