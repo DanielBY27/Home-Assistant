@@ -31,7 +31,6 @@
     "force_window_enabled": false,
     "force_window_start": "2026-01-01 00:00:00",
     "force_window_end": "2026-01-01 00:00:00",
-    "abundance_min_soc": 60,
     "abundance_min_pv_power": 2500,
     "abundance_min_pv_forecast_kwh": 12.0,
     "abundance_min_forecast_soc": 80.0,

@@ -1,0 +1,38 @@
+{
+  "_comment": "Regression: SoC 66% (>= old 60% abundance threshold) at night without PV, MODERATE tariff, EMHASS plans hold at 71.46% -> TARIFF_PEAK_PROTECT locks min_soc at 65 (min(ceil5(71.46)=75, rounded SoC 65)) instead of releasing to 10% and later re-charging from grid",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "sensor.scb_battery_soc": "66",
+    "sensor.scb_dc1_power": "0",
+    "sensor.scb_dc2_power": "0",
+    "sensor.scb_home_power": "745",
+    "sensor.pv_forecast_remaining_today_emhass": "0.0",
+    "sensor.energy_price_tier": "MODERATE",
+    "sensor.soc_batt_forecast": {
+      "state": "71.46",
+      "attributes": {
+        "battery_scheduled_soc": [
+          {"soc_batt_forecast": 71.46},
+          {"soc_batt_forecast": 60}
+        ]
+      }
+    },
+    "sensor.p_batt_forecast": "0",
+    "sensor.p_pv_forecast": "0",
+    "number.scb_battery_min_soc": "10"
+  },
+  "trigger": {
+    "id": "time_pattern_cycle"
+  },
+  "now": "2026-12-13T17:20:00+01:00",
+  "expected": {
+    "context": {
+      "state": "TARIFF_PEAK_PROTECT",
+      "protect_battery_for_peak": true,
+      "has_solar_abundance": false,
+      "target_soc": 65,
+      "need_soc_update": true
+    }
+  }
+}

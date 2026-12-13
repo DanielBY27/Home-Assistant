@@ -71,7 +71,7 @@ Acts as the **Single Source of Truth** for both `number.scb_battery_min_soc` and
   - Interaction with Winter Case C: `winter_case_c_soc` uses `base_normal_soc` (= `emhass_protect_soc`) as upper bound, so the 5% dip vanishes once EMHASS is already $\le$ SoC - 5 and the following `Idle` cycle no longer jumps back to the current SoC (avoids the 40/45 oscillation).
   - `LOAD_PEAK_PROTECT` (Case 3) is unchanged and keeps `load_peak_protect_soc = base_protect_soc`.
 - **Case 6: Solar Abundance & Normal Self-Consumption (`NORMAL_SELF_CONSUMPTION`)**:
-  - When solar energy is plentiful (`has_solar_abundance`: `current_soc >= 60%`, `pv_power >= 2500 W`, `pv_forecast_remaining >= 12.0 kWh`, or `max_forecast_soc >= 80%`) or during `HIGH_COST` peak hours, `target_soc` is strictly `10%` and `target_battery_status = 'done'`.
+  - When solar energy is plentiful (`has_solar_abundance`: `pv_power >= 2500 W`, `pv_forecast_remaining >= 12.0 kWh`, or `max_forecast_soc >= 80%`; the battery SoC alone is deliberately NOT a criterion, otherwise discharge would be released at high SoC and grid re-charging would start right below the threshold) or during `HIGH_COST` peak hours, `target_soc` is strictly `10%` and `target_battery_status = 'done'`.
   - Ensures `select.battery_charging_usage_mode` is `None` (only written if not already `None`).
 
 ### EMHASS PV Battery Modbus Writer (`examples/blueprints/emhass_modbuss_writer_pv_battery.yaml`)

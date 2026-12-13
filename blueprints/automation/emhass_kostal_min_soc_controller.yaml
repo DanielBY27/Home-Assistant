@@ -1,5 +1,5 @@
 blueprint:
-  name: EMHASS Kostal min SoC Controller (v202612-3)
+  name: EMHASS Kostal min SoC Controller (v202612-4)
   description: |
     Controls the minimum SoC of the Kostal Plenticore inverter based on EMHASS targets, household load peaks, and energy price tiers.
     Protects battery capacity during cheap tariff hours for upcoming peaks and prevents unplanned battery drain during high household load peaks while allowing natural self-consumption in solar abundance.
@@ -11,7 +11,7 @@ blueprint:
     * **Opportunity Grid Charging:** Lifts `battery_min_soc` when real PV underperforms EMHASS forecast during cheap tariff hours before expensive peaks.
     * **Winter Mode Recovery Charging:** Actively wakes the battery from Kostal `Winter Mode Step 1` during allowed price tiers (`WINTER_RECOVERY_CHARGE`: charges to `winter_recovery_soc` in Case A, rounded EMHASS forecast SoC in Case B, or triggers a short wake-up charge with lowered min SoC in Case C; skips charging without passive floor lift on `HIGH_COST` in Case D).
     * **Economic Tariff Safeguard:** Holds battery capacity during cheap hours (LOW_COST/MODERATE) when an expensive peak lies ahead and solar is scarce. The min SoC follows the EMHASS plan: `min(ceil5(EMHASS target SoC), current SoC rounded to 5%)`, so it never exceeds the current SoC and only drops to the EMHASS level when that is lower (falls back to the current-SoC-based value if the EMHASS forecast is invalid). Household load peak protection keeps the current-SoC-based value.
-    * **Solar Abundance Bypass:** Allows natural self-consumption down to hardware floor (10%) when solar generation/forecast is abundant.
+    * **Solar Abundance Bypass:** Allows natural self-consumption down to hardware floor (10%) when real PV generation or the PV/SoC forecast is abundant (the current battery SoC alone never triggers the bypass, so the min SoC keeps following the EMHASS plan).
     * **Bus Traffic Optimization:** Suppresses redundant Modbus writes when target equals current setting.
 
     **Requirements:**
@@ -302,17 +302,6 @@ blueprint:
       description: Thresholds for solar abundance bypass to allow full self-consumption during cheap hours.
       collapsed: true
       input:
-        abundance_min_soc:
-          name: Abundance Minimum SoC (%)
-          description: Battery SoC threshold indicating sufficient charge to bypass peak protection.
-          default: 60
-          selector:
-            number:
-              min: 30
-              max: 95
-              step: 5
-              unit_of_measurement: "%"
-              mode: box
         abundance_min_pv_power:
           name: Abundance Minimum PV Power (W)
           description: Current PV generation threshold for solar abundance.
@@ -428,7 +417,7 @@ blueprint:
 # --------------------------------
 
 variables:
-  blueprint_version: v202612-3
+  blueprint_version: v202612-4
   automation_logger_name: "homeassistant.components.automation.{{ this.entity_id.split('.')[1] | default('emhass_kostal_min_soc_controller') }}"
   input_automation_logger_level: !input automation_logger_level
   input_automation_trace_count: !input automation_trace_count
@@ -465,7 +454,6 @@ variables:
   input_force_window_start: !input force_window_start
   input_force_window_end: !input force_window_end
 
-  input_abundance_min_soc: !input abundance_min_soc
   input_abundance_min_pv_power: !input abundance_min_pv_power
   input_abundance_min_pv_forecast_kwh: !input abundance_min_pv_forecast_kwh
   input_abundance_min_forecast_soc: !input abundance_min_forecast_soc
@@ -534,7 +522,6 @@ variables:
       "load_peak_threshold": input_load_peak_threshold_w | float(3000.0),
       "load_peak_protect_enabled": input_load_peak_protect_enabled | bool(true),
       "emhass_hold_threshold": input_emhass_hold_power_threshold | float(50.0),
-      "abundance_min_soc": input_abundance_min_soc | float(60.0),
       "abundance_min_pv": input_abundance_min_pv_power | float(2500.0),
       "abundance_min_rem": input_abundance_min_pv_forecast_kwh | float(12.0),
       "abundance_min_fc_soc": input_abundance_min_forecast_soc | float(80.0),
@@ -611,8 +598,9 @@ actions:
           config.load_peak_protect_enabled and
           net_home_load >= config.load_peak_threshold
         ) %}
+        {# Solar abundance is purely PV/forecast based. The battery SoC alone must NOT release the min SoC floor:
+           otherwise discharge is unblocked above a SoC threshold and grid charging restarts right below it. #}
         {% set has_solar_abundance = (
-          config.current_soc >= config.abundance_min_soc or
           config.pv_power >= config.abundance_min_pv or
           config.pv_forecast_remaining >= config.abundance_min_rem or
           config.max_forecast_soc >= config.abundance_min_fc_soc

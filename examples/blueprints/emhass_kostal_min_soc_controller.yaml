@@ -8,7 +8,6 @@ use_blueprint:
   input:
     abundance_min_forecast_soc: 80
     abundance_min_pv_power: 2500
-    abundance_min_soc: 60
     allowed_charge_price_tiers:
       - LOW_COST
       - MODERATE
