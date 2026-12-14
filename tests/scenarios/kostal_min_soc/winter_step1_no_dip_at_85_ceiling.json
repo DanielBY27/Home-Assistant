@@ -1,5 +1,5 @@
 {
-  "_comment": "Winter Recovery Case C (At 85% Ceiling): Winter Mode Step 1, LOW_COST, SoC 85% -> dips 5% below SoC (80%, base TARIFF_PEAK_PROTECT follows EMHASS 85%) and triggers 3-loop short recovery charge (status=running)",
+  "_comment": "Winter Mode Step 1 without dip (former Case C removed): LOW_COST, SoC 85%, EMHASS 85%, min SoC already 85% -> TARIFF_PEAK_PROTECT holds 85%, no write, no running pulse",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
@@ -20,13 +20,13 @@
   "now": "2026-12-05T03:30:10+01:00",
   "expected": {
     "context": {
-      "state": "WINTER_RECOVERY_CHARGE",
-      "target_soc": 80,
-      "target_battery_status": "running",
-      "need_soc_update": true,
-      "need_status_update": true,
+      "state": "TARIFF_PEAK_PROTECT",
+      "target_soc": 85,
+      "target_battery_status": "done",
+      "need_soc_update": false,
+      "need_status_update": false,
       "recovery_active": true,
-      "winter_recovery_charge": "C"
+      "winter_recovery_charge": "none"
     }
   }
 }

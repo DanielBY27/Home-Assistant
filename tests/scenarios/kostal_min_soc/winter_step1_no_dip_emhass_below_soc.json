@@ -1,5 +1,5 @@
 {
-  "_comment": "Winter Case C aligned with EMHASS: Winter Mode Step 1, MODERATE, SoC 46%, EMHASS 37% -> base_normal 40%, dip = min(45-5, 40) = 40%, status=running",
+  "_comment": "Winter Mode Step 1 without dip: MODERATE, SoC 46%, EMHASS 37%, min SoC 45% -> TARIFF_PEAK_PROTECT min(ceil5(37)=40, 45) = 40%, status stays done (no wake-up pulse)",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
@@ -19,12 +19,12 @@
   "now": "2026-12-06T20:00:00+01:00",
   "expected": {
     "context": {
-      "state": "WINTER_RECOVERY_CHARGE",
-      "winter_recovery_charge": "C",
+      "state": "TARIFF_PEAK_PROTECT",
+      "winter_recovery_charge": "none",
       "target_soc": 40,
-      "target_battery_status": "running",
+      "target_battery_status": "done",
       "need_soc_update": true,
-      "need_status_update": true
+      "recovery_active": true
     }
   }
 }

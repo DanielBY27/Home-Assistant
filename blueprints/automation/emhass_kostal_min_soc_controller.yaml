@@ -1,5 +1,5 @@
 blueprint:
-  name: EMHASS Kostal min SoC Controller (v202612-4)
+  name: EMHASS Kostal min SoC Controller (v202612-5)
   description: |
     Controls the minimum SoC of the Kostal Plenticore inverter based on EMHASS targets, household load peaks, and energy price tiers.
     Protects battery capacity during cheap tariff hours for upcoming peaks and prevents unplanned battery drain during high household load peaks while allowing natural self-consumption in solar abundance.
@@ -9,7 +9,7 @@ blueprint:
     * **EMHASS Grid Charging:** Dynamically raises `battery_min_soc` to EMHASS target SoC when battery charging is active.
     * **Household Load Peak Protection:** Prevents high household loads (e.g. EV charging, oven, heat pump) from draining the planned battery reserve when solar generation is insufficient.
     * **Opportunity Grid Charging:** Lifts `battery_min_soc` when real PV underperforms EMHASS forecast during cheap tariff hours before expensive peaks.
-    * **Winter Mode Recovery Charging:** Actively wakes the battery from Kostal `Winter Mode Step 1` during allowed price tiers (`WINTER_RECOVERY_CHARGE`: charges to `winter_recovery_soc` in Case A, rounded EMHASS forecast SoC in Case B, or triggers a short wake-up charge with lowered min SoC in Case C; skips charging without passive floor lift on `HIGH_COST` in Case D).
+    * **Winter Mode Recovery Charging:** Actively wakes the battery from Kostal `Winter Mode Step 1` during allowed price tiers (`WINTER_RECOVERY_CHARGE`: charges to `winter_recovery_soc` in Case A or to the rounded EMHASS forecast SoC in Case B; otherwise no extra action, the min SoC simply follows the EMHASS plan without a dip, and `HIGH_COST` skips charging without passive floor lift in Case D).
     * **Economic Tariff Safeguard:** Holds battery capacity during cheap hours (LOW_COST/MODERATE) when an expensive peak lies ahead and solar is scarce. The min SoC follows the EMHASS plan: `min(ceil5(EMHASS target SoC), current SoC rounded to 5%)`, so it never exceeds the current SoC and only drops to the EMHASS level when that is lower (falls back to the current-SoC-based value if the EMHASS forecast is invalid). Household load peak protection keeps the current-SoC-based value.
     * **Solar Abundance Bypass:** Allows natural self-consumption down to hardware floor (10%) when real PV generation or the PV/SoC forecast is abundant (the current battery SoC alone never triggers the bypass, so the min SoC keeps following the EMHASS plan).
     * **Bus Traffic Optimization:** Suppresses redundant Modbus writes when target equals current setting.
@@ -417,7 +417,7 @@ blueprint:
 # --------------------------------
 
 variables:
-  blueprint_version: v202612-4
+  blueprint_version: v202612-5
   automation_logger_name: "homeassistant.components.automation.{{ this.entity_id.split('.')[1] | default('emhass_kostal_min_soc_controller') }}"
   input_automation_logger_level: !input automation_logger_level
   input_automation_trace_count: !input automation_trace_count
@@ -687,11 +687,10 @@ actions:
         {% set base_normal_state = 'TARIFF_PEAK_PROTECT' if protect_battery_for_peak else 'NORMAL_SELF_CONSUMPTION' %}
         {% set base_normal_soc = emhass_protect_soc if protect_battery_for_peak else config.hardware_floor_soc %}
 
-        {# --- Winter Mode Step 1 Active Recovery Charging (Cases A-D, Priority 5) --- #}
+        {# --- Winter Mode Step 1 Active Recovery Charging (Cases A, B and D, Priority 5) --- #}
         {% set recovery_active = (config.energy_manager_state == 'Winter Mode Step 1') %}
         {% set winter_recovery_target_soc = [config.hardware_floor_soc, [config.winter_recovery_soc, config.max_protect_soc] | min] | max %}
         {% set winter_forecast_charge_soc = [config.hardware_floor_soc, [target_rounded_charge, config.max_protect_soc] | min] | max %}
-        {% set winter_case_c_soc = [([config.hardware_floor_soc, rounded_current - 5] | max), base_normal_soc] | min %}
         {% set winter_can_continue = (is_already_charging and config.pv_power < config.abundance_min_pv) %}
 
         {% set is_winter_case_a = (
@@ -707,13 +706,8 @@ actions:
           config.current_soc < config.max_protect_soc and
           soc_deficit >= 1.0
         ) %}
-        {% set is_winter_case_c = (
-          not is_winter_case_a and
-          not is_winter_case_b and
-          recovery_active and
-          is_cheap_tariff
-        ) %}
-        {% set is_winter_recovery_charge = (is_winter_case_a or is_winter_case_b or is_winter_case_c) %}
+        {# No dip (former Case C removed): the min-SoC dip never ended Winter Mode Step 1 (observed 12.-14.12.2026), so Step 1 without Case A/B falls through to the base state machine. #}
+        {% set is_winter_recovery_charge = (is_winter_case_a or is_winter_case_b) %}
 
         {# --- Flat State Machine (Single Source of Truth for Battery Status & Min SoC) --- #}
         {% if is_force_window_charge %}
@@ -742,12 +736,9 @@ actions:
           {% if is_winter_case_a %}
             {% set base_target_soc = winter_recovery_target_soc %}
             {% set winter_recovery_case = 'A' %}
-          {% elif is_winter_case_b %}
+          {% else %}
             {% set base_target_soc = winter_forecast_charge_soc %}
             {% set winter_recovery_case = 'B' %}
-          {% else %}
-            {% set base_target_soc = winter_case_c_soc %}
-            {% set winter_recovery_case = 'C' %}
           {% endif %}
         {% else %}
           {% set state_name = base_normal_state %}

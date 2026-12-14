@@ -1,12 +1,12 @@
 {
-  "_comment": "Winter Recovery Case C (Tariff Hold): Winter Mode Step 1, LOW_COST, SoC 40% >= 25% and >= EMHASS forecast 35% -> lowers min_soc to 35% (rounded_current - 5) and triggers short charge (status=running)",
+  "_comment": "Winter Mode Step 1 without dip: LOW_COST, SoC 38%, EMHASS forecast unavailable -> Case B skipped, fallback tariff_protect_soc = 40% (current min SoC), no dip to 35%",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
     "sensor.scb_energy_manager_state": "Winter Mode Step 1",
-    "sensor.scb_battery_soc": "40",
-    "sensor.soc_batt_forecast": "35",
-    "sensor.p_batt_forecast": "0",
+    "sensor.scb_battery_soc": "38",
+    "sensor.soc_batt_forecast": "unavailable",
+    "sensor.p_batt_forecast": "unavailable",
     "sensor.p_pv_forecast": "0",
     "sensor.scb_dc1_power": "0",
     "sensor.scb_dc2_power": "0",
@@ -17,16 +17,16 @@
   "trigger": {
     "id": "time_pattern_cycle"
   },
-  "now": "2026-12-05T04:00:10+01:00",
+  "now": "2026-12-05T04:05:10+01:00",
   "expected": {
     "context": {
-      "state": "WINTER_RECOVERY_CHARGE",
-      "target_soc": 35,
-      "target_battery_status": "running",
-      "need_soc_update": true,
-      "need_status_update": true,
+      "state": "TARIFF_PEAK_PROTECT",
+      "target_soc": 40,
+      "target_battery_status": "done",
+      "need_soc_update": false,
+      "need_status_update": false,
       "recovery_active": true,
-      "winter_recovery_charge": "C"
+      "winter_recovery_charge": "none"
     }
   }
 }

@@ -1,5 +1,5 @@
 {
-  "_comment": "Follow-up cycle after Case C: manager back to Idle, status still running, min_soc 40% -> TARIFF_PEAK_PROTECT stays at 40% (no jump back to 45%), status reset to done",
+  "_comment": "Follow-up cycle after Step 1: manager back to Idle, status still running, min_soc 40% -> TARIFF_PEAK_PROTECT stays at 40%, status reset to done",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
