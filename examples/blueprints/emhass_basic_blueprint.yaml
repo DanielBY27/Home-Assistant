@@ -61,7 +61,7 @@ use_blueprint:
       - input_text.wallbox_emhass_json
     emhass_config_battery_discharge_power_max: 6000
     emhass_config_battery_charge_power_max: 10000
-    emhass_config_battery_nominal_energy_capacity: 18000
+    emhass_config_battery_nominal_energy_capacity: 20400
     emhass_config_sensor_power_photovoltaics: sensor.scb_sum_power_of_all_pv_dc_inputs
     emhass_config_sensor_power_load_no_var_loads: sensor.emhass_config_home_power_no_var_loads
     emhass_config_load_forecast_method: mlforecaster
