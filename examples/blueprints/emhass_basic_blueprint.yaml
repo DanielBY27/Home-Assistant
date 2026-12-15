@@ -35,21 +35,24 @@ use_blueprint:
       {% set tomorrow = state_attr('sensor.solcast_pv_forecast_prognose_morgen',
       'detailedForecast') %}
 
-      {% set now = now() %} {% set ts_minute = (now.minute // 30) * 30 %} {% set
-      current_slot_start = now.replace(minute=ts_minute, second=0,
+      {% set now = now() %}
+
+      {% set slot_start = now.replace(minute=(now.minute // 15) * 15, second=0,
       microsecond=0) %}
 
       {% if today is not none and tomorrow is not none %}
-        {% set combined_forecast = today + tomorrow %}
-        {% set future_forecast_watts = namespace(data=[]) %}
-        {% for item in combined_forecast %}
-          {% if as_datetime(item.period_start) >= current_slot_start %}
-            {% set pv_estimate_wh = (item.pv_estimate | float(0) * 1000) | round(2) %}
-            {% set pv_power_w = (pv_estimate_wh / 0.5) | round(0) %}
-            {% set future_forecast_watts.data = future_forecast_watts.data + [pv_power_w, pv_power_w] %}
+        {% set ns = namespace(data=[]) %}
+        {% for item in today + tomorrow %}
+          {% set period_start = as_datetime(item.period_start) %}
+          {# Solcast pv_estimate is the mean power (kW) of a 30-min period -> W, split into two 15-min slots #}
+          {% set pv_power_w = (item.pv_estimate | float(0) * 1000) | round(0) %}
+          {% if period_start >= slot_start %}
+            {% set ns.data = ns.data + [pv_power_w, pv_power_w] %}
+          {% elif period_start + timedelta(minutes=15) >= slot_start %}
+            {% set ns.data = ns.data + [pv_power_w] %}
           {% endif %}
         {% endfor %}
-        {{ future_forecast_watts.data[:100] }}
+        {{ ns.data[:100] }}
       {% else %}
         {{ ([0] * 100) }}
       {% endif %}

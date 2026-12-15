@@ -299,6 +299,35 @@ def test_emhass_basic_dst_horizon_and_lags(now_iso, expected_steps, expected_num
     assert forecast_payload["num_lags"] == expected_num_lags
 
 
+@pytest.mark.parametrize("now_iso, expected_head", [
+    ("2026-03-14T10:00:00+01:00", [1200, 1200, 1500, 1500, 1000, 1000]),
+    # Current 15-min slot 10:15-10:30 still belongs to the 10:00 Solcast period
+    ("2026-03-14T10:15:00+01:00", [1200, 1500, 1500, 1000, 1000]),
+    ("2026-03-14T10:40:00+01:00", [1500, 1500, 1000, 1000]),
+])
+def test_emhass_basic_example_pv_forecast_scaling_and_alignment(now_iso, expected_head):
+    """
+    Solcast pv_estimate is the mean power in kW of a 30-min period. The example input must
+    pass it as W (x1000, no further doubling), split into two 15-min slots, and start at the
+    current 15-min slot.
+    """
+    mock_data = setup_basic_mock()
+    mock_data["now"] = now_iso
+    variables = load_blueprint_and_render_variables('blueprints/automation/emhass_basic.yaml', mock_data)
+    context_raw = variables["context"]
+    context_json = json.loads(context_raw) if isinstance(context_raw, str) else context_raw
+
+    pv_list = context_json["result"]["optim"]["p_pv_forecast"]
+    if isinstance(pv_list, str):
+        pv_list = json.loads(pv_list)
+    pv_list = [float(v) for v in pv_list]
+
+    assert pv_list[:len(expected_head)] == [float(v) for v in expected_head]
+    # Remainder is zero-padded to the full horizon
+    assert all(v == 0.0 for v in pv_list[len(expected_head):])
+    assert len(pv_list) in (92, 96, 100)
+
+
 @pytest.mark.parametrize(
     "set_use_battery, sensor_power_battery, sensor_battery_soc, trust_tier, expected_auto_enable, expected_trust_tier, expected_power_sensor, expected_soc_sensor",
     [
