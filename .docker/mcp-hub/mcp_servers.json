@@ -10,17 +10,6 @@
         "MEMORY_FILE_PATH": "/data/memory/memory.json"
       }
     },
-    "google_workspace": {
-      "command": "python3",
-      "args": [
-        "-m",
-        "google_workspace.mcp_server"
-      ],
-      "env": {
-        "PYTHONPATH": "/app/google_workspace/src",
-        "GOOGLE_APPLICATION_CREDENTIALS": "/credentials/service_account.json"
-      }
-    },
     "home_assistant": {
       "command": "sh",
       "args": [

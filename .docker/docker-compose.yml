@@ -80,7 +80,6 @@ services:
     volumes:
       - ./mcp-hub/mcp_servers.json:/app/mcp_servers.json:ro
       - ./data/memory:/data/memory
-      - ./credentials:/credentials:ro
       - ./logs/mcp-hub:/app/logs/mcp-hub
     depends_on:
       searxng:
@@ -130,7 +129,7 @@ services:
       OPENAI_API_KEY: ${LITELLM_MASTER_KEY}
       WEBUI_NAME: "AI Stack Tasks & Chat"
       DEFAULT_MODELS: "cheap-tasks"
-      TOOL_SERVER_CONNECTIONS: '[{"type":"mcp","url":"http://mcp-hub:8080/servers/memory/mcp","spec_type":"url","spec":"","path":"","auth_type":"none","key":"","config":{"enable":true,"access_grants":[{"principal_type":"user","principal_id":"*","permission":"read"}]},"info":{"id":"memory","name":"Memory","description":"Knowledge Graph Memory MCP Server"}},{"type":"mcp","url":"http://mcp-hub:8080/servers/google_workspace/mcp","spec_type":"url","spec":"","path":"","auth_type":"none","key":"","config":{"enable":true,"access_grants":[{"principal_type":"user","principal_id":"*","permission":"read"}]},"info":{"id":"google_workspace","name":"Google Workspace","description":"Google Workspace MCP Server"}},{"type":"mcp","url":"http://mcp-hub:8080/servers/home_assistant/mcp","spec_type":"url","spec":"","path":"","auth_type":"none","key":"","config":{"enable":true,"access_grants":[{"principal_type":"user","principal_id":"*","permission":"read"}]},"info":{"id":"home_assistant","name":"Home Assistant","description":"Home Assistant MCP Server"}},{"type":"mcp","url":"http://mcp-hub:8080/servers/web_search/mcp","spec_type":"url","spec":"","path":"","auth_type":"none","key":"","config":{"enable":true,"access_grants":[{"principal_type":"user","principal_id":"*","permission":"read"}]},"info":{"id":"web_search","name":"Web Search","description":"SearXNG Web Search MCP Server"}}]'
+      TOOL_SERVER_CONNECTIONS: '[{"type":"mcp","url":"http://mcp-hub:8080/servers/memory/mcp","spec_type":"url","spec":"","path":"","auth_type":"none","key":"","config":{"enable":true,"access_grants":[{"principal_type":"user","principal_id":"*","permission":"read"}]},"info":{"id":"memory","name":"Memory","description":"Knowledge Graph Memory MCP Server"}},{"type":"mcp","url":"http://mcp-hub:8080/servers/home_assistant/mcp","spec_type":"url","spec":"","path":"","auth_type":"none","key":"","config":{"enable":true,"access_grants":[{"principal_type":"user","principal_id":"*","permission":"read"}]},"info":{"id":"home_assistant","name":"Home Assistant","description":"Home Assistant MCP Server"}},{"type":"mcp","url":"http://mcp-hub:8080/servers/web_search/mcp","spec_type":"url","spec":"","path":"","auth_type":"none","key":"","config":{"enable":true,"access_grants":[{"principal_type":"user","principal_id":"*","permission":"read"}]},"info":{"id":"web_search","name":"Web Search","description":"SearXNG Web Search MCP Server"}}]'
     volumes:
       - ./data/open-webui:/app/backend/data
     depends_on:

@@ -18,14 +18,6 @@ RUN npm install -g @modelcontextprotocol/server-memory mcp-searxng
 # Set work directory
 WORKDIR /app
 
-# Copy Google Workspace MCP package requirements and source
-COPY google_workspace_requirements.txt /app/google_workspace_requirements.txt
-RUN uv pip install --no-cache -r /app/google_workspace_requirements.txt --python /app/.venv/bin/python3
-
-COPY google_workspace /app/google_workspace
-
-ENV PYTHONPATH=/app/google_workspace/src
-
 # Expose SSE / HTTP proxy port
 EXPOSE 8080
 

@@ -40,7 +40,6 @@ Before performing domain-specific tasks, read and apply the matching skill:
 - [`ha-dashboard-update`](./.agents/skills/ha-dashboard-update/SKILL.md): Kiosk dashboard validation, diffing, AST-safe transform generation (`tools/dashboard_cli.py`), and the Immediate Stop Directive.
 - [`ha-system-health`](./.agents/skills/ha-system-health/SKILL.md): Deep health, dead entity, SQLite database bloat (60-day EMHASS retention), and post-update compatibility check.
 - [`publish-release`](./.agents/skills/publish-release/SKILL.md): Interactive 8-phase release workflow (`develop` → `main`).
-- [`solcast-update`](./.agents/skills/solcast-update/SKILL.md): Solcast forecast sync to Google Sheets and AI-assisted damp factor optimization.
 
 ---
 

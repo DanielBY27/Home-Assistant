@@ -12,7 +12,7 @@ It combines a **Free-Tier-First LiteLLM Proxy**, a unified **MCP SSE Hub** (`mcp
 | :--- | :--- | :--- | :--- |
 | **PostgreSQL** | `ai-postgres` | *(internal `5432`)* | PostgreSQL 16 (`alpine`) hosting `litellm` and `agentsview` databases |
 | **LiteLLM Proxy** | `ai-litellm` | `4000` | LLM Proxy with Free-to-Paid routing, fallbacks & Admin UI (`/ui`) |
-| **MCP-Hub** | `ai-mcp-hub` | `8080` | `mcp-proxy` exposing `memory`, `google_workspace`, `home_assistant` & `web_search` via SSE |
+| **MCP-Hub** | `ai-mcp-hub` | `8080` | `mcp-proxy` exposing `memory`, `home_assistant` & `web_search` via SSE |
 | **SearXNG** | `ai-searxng` | `8081` | Local privacy-respecting meta-search engine with JSON API enabled |
 | **Open WebUI** | `ai-open-webui` | `3000` | Local web chat pre-configured with LiteLLM (`cheap-tasks`) |
 | **AgentsView** | `ai-agentsview` | `3001` | Session analytics dashboard (`pg-serve` mode with `--push-watch`) |
@@ -32,11 +32,10 @@ It combines a **Free-Tier-First LiteLLM Proxy**, a unified **MCP SSE Hub** (`mcp
 ├── litellm/
 │   └── litellm_config.yaml  # Model aliases, Free->Paid router & DB logging
 ├── mcp-hub/
-│   ├── Dockerfile           # mcp-proxy + nodejs/npm + python3/uv + google_workspace
+│   ├── Dockerfile           # mcp-proxy + nodejs/npm + python3/uv
 │   └── mcp_servers.json     # MCP server definitions exposed at /servers/<name>/sse
 ├── searxng/
 │   └── settings.yml         # JSON output enabled, internal limiter disabled
-├── credentials/             # Service Account / OAuth JSONs (gitignored, see credentials/README.md)
 ├── data/                    # Persistent volumes (memory, open-webui, postgres)
 └── logs/                    # Service logs (litellm, mcp-hub)
 ```
@@ -50,7 +49,6 @@ It combines a **Free-Tier-First LiteLLM Proxy**, a unified **MCP SSE Hub** (`mcp
    ```powershell
    Copy-Item .\.docker\.env.example .\.docker\.env
    ```
-   *(Ensure `.docker/credentials/service_account.json` is in place for Google Workspace — see [`credentials/README.md`](./credentials/README.md)).*
 
 2. **Start the Stack:**
    ```powershell
@@ -75,7 +73,6 @@ Add the following `mcpServers` block to your `~/.claude.json` configuration to c
 {
   "mcpServers": {
     "memory": { "type": "sse", "url": "http://localhost:8080/servers/memory/sse" },
-    "google_workspace": { "type": "sse", "url": "http://localhost:8080/servers/google_workspace/sse" },
     "home_assistant": { "type": "sse", "url": "http://localhost:8080/servers/home_assistant/sse" },
     "web_search": { "type": "sse", "url": "http://localhost:8080/servers/web_search/sse" }
   }
@@ -133,7 +130,6 @@ Configure Antigravity (AGY) to use the central MCP SSE endpoints by adding the f
 {
   "mcpServers": {
     "memory": { "serverUrl": "http://localhost:8080/servers/memory/sse" },
-    "google_workspace": { "serverUrl": "http://localhost:8080/servers/google_workspace/sse" },
     "home_assistant": { "serverUrl": "http://localhost:8080/servers/home_assistant/sse" },
     "web_search": { "serverUrl": "http://localhost:8080/servers/web_search/sse" }
   }
@@ -147,7 +143,7 @@ Configure Antigravity (AGY) to use the central MCP SSE endpoints by adding the f
 #### Open WebUI (`http://localhost:3000`)
 * **URL:** `http://localhost:3000`
 * **Pre-configured Backend:** Connected internally to `http://litellm:4000/v1` using `LITELLM_MASTER_KEY`.
-* **Pre-configured MCP Tool Servers:** Automatically connected via `TOOL_SERVER_CONNECTIONS` to all four StreamableHTTP endpoints on `http://mcp-hub:8080/servers/<name>/mcp` (`memory`, `google_workspace`, `home_assistant`, `web_search`).
+* **Pre-configured MCP Tool Servers:** Automatically connected via `TOOL_SERVER_CONNECTIONS` to all three StreamableHTTP endpoints on `http://mcp-hub:8080/servers/<name>/mcp` (`memory`, `home_assistant`, `web_search`).
 * **Default Model:** `cheap-tasks` (strictly routed to the free-tier `gemini/gemini-3.8-flash` key).
 * **Use Case:** Ideal for drafting prompts, pre-analyzing logs, or preparing task specifications in the browser without consuming paid agent tokens.
 

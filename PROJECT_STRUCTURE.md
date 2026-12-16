@@ -32,20 +32,18 @@ Home-Assistant/
 │   └── sensors/           # Template helpers and virtual sensors (incl. pv_forecast_next_24h_emhass, pv_forecast_remaining_today_emhass)
 │
 ├── .docker/               # Central AI & MCP Docker stack (see .docker/README.md)
-│   ├── mcp-hub/           # MCP SSE hub (incl. google_workspace server source)
+│   ├── mcp-hub/           # MCP SSE hub
 │   └── data/memory/       # Canonical Knowledge Graph storage (memory.json)
 │
 ├── .agents/               # AI Agent skills and read-only skill submodules
 │   ├── skills.json        # Skill discovery path config for nested submodules
-│   ├── skills/            # Workspace skills (emhass-*, ha-*, publish-release, solcast-update, ha-bubble-card submodule)
+│   ├── skills/            # Workspace skills (emhass-*, ha-*, publish-release, ha-bubble-card submodule)
 │   └── submodules/        # External skill repositories (homeassistant-ai-skills submodule)
 │
 ├── tools/                 # Operational and maintenance scripts
 │   ├── dashboard_cli.py       # Dashboard validation, diff, and transform CLI
 │   ├── ha_system_health.py    # Health & SQLite bloat audit script
-│   ├── run_google.ps1         # Runner for Google Workspace tools
-│   ├── run_python.ps1         # Universal Python runner (local Docker or remote HA SSH)
-│   └── sync_solcast_from_ha.ps1 # Solcast forecast sync script
+│   └── run_python.ps1         # Universal Python runner (local Docker or remote HA SSH)
 │
 └── tests/                 # Local test infrastructure (python-based)
     ├── Dockerfile         # Python environment for running tests

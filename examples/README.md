@@ -6,7 +6,7 @@ This directory contains concrete configuration examples, virtual sensors, and he
 
 * **[examples/blueprints/](./blueprints)**: Instantiations of the YAML blueprints for our active appliances (e.g. Dishwasher, Tumble Dryer, Wallbox, and Room Controls).
 * **[examples/sensors/](./sensors)**: Template sensors configured as HA helpers (e.g. battery grid import, EV charger triggers).
-* **[examples/automation/](./automation)**: Independent automations, such as the Kostal min SoC controller and Solcast dampening adjustments.
+* **[examples/automation/](./automation)**: Independent automations, such as the Kostal min SoC controller.
 
 ---
 

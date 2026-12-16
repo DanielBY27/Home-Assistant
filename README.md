@@ -151,7 +151,7 @@ AI coding assistants (Gemini / Antigravity, Claude, Cline) querying this reposit
 
 ## Central AI & MCP Docker Stack
 
-All MCP servers (`memory`, `google_workspace`, `home_assistant`, `web_search`) run centrally in one Docker Compose stack in [`.docker/`](./.docker/). Clients (Claude Code, Antigravity) connect via SSE endpoints (`http://localhost:8080/servers/<name>/sse`) and never start their own MCP containers. Full setup and client configuration: [`.docker/README.md`](./.docker/README.md).
+All MCP servers (`memory`, `home_assistant`, `web_search`) run centrally in one Docker Compose stack in [`.docker/`](./.docker/). Clients (Claude Code, Antigravity) connect via SSE endpoints (`http://localhost:8080/servers/<name>/sse`) and never start their own MCP containers. Full setup and client configuration: [`.docker/README.md`](./.docker/README.md).
 
 **Daily workflow:**
 ```powershell
