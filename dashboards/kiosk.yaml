@@ -4033,13 +4033,24 @@ views:
               card_background_color: transparent
               state_layout: horizontal
               entities:
-              - entity: sensor.scb_sum_power_of_all_pv_dc_inputs
-                name: DC Gesamt
+              - entity: sensor.p_pv_forecast
+                name: PV Prognose (W)
                 color: '#ffc107'
                 show_fill: true
                 fill_opacity: 0.2
                 smooth: true
+                line_width: 1.5
+                decimals: 1
+                aggregate_func: avg
+                align_state: right
+              - entity: sensor.scb_sum_power_of_all_pv_dc_inputs
+                name: PV Ist (W)
+                color: '#4caf50'
+                show_fill: true
+                fill_opacity: 0.22
+                smooth: true
                 line_width: 2
+                decimals: 1
                 aggregate_func: avg
                 align_state: right
           - type: custom:bubble-card
