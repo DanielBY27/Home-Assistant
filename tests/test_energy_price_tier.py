@@ -31,7 +31,9 @@ def _generate_slots(start_iso, count, price_fn):
     return slots
 
 
-def _render_tier(now_iso, tibber_state, price_data, tibber_attrs=None):
+def _render_tier(now_iso, tibber_state, price_data, tibber_attrs=None, prev_tier=None):
+    """Render the tier template. prev_tier=None means no `this` (startup);
+    otherwise `this.state` is the previous tier (as HA provides it)."""
     mock_data = {
         "now": now_iso,
         "states": {
@@ -47,7 +49,9 @@ def _render_tier(now_iso, tibber_state, price_data, tibber_attrs=None):
     }
     env = HomeAssistantMockEnv(mock_data).env
     template = env.from_string(_load_sensor_state_template())
-    return template.render().strip()
+    if prev_tier is None:
+        return template.render().strip()
+    return template.render(this={"state": prev_tier}).strip()
 
 
 def test_ha_mock_is_number_global_and_filter():
@@ -180,3 +184,110 @@ def test_current_tibber_price_included_in_min_max():
     slots = _generate_slots("2026-12-03T00:00:00+01:00", 192, lambda dt, _: 0.80)
     tier = _render_tier("2026-12-03T02:00:00+01:00", "0.40", slots)
     assert tier == "MODERATE"
+
+
+# --- Hysteresis and minimum spread -------------------------------------------------
+# Reference window: min 0.33, max 0.43 -> spread 0.10 (= min_moderate_spread), nominal limit 0.355,
+# half band 0.005 -> enter MODERATE <= 0.350, leave MODERATE > 0.360.
+NOW_ISO = "2026-12-03T02:00:00+01:00"
+
+
+def _band_slots(price_min, price_max):
+    """192 slots at price_max with a single price_min slot inside the rolling window."""
+    return _generate_slots(
+        "2026-12-03T00:00:00+01:00",
+        192,
+        lambda dt, idx: price_min if idx == 20 else price_max,
+    )
+
+
+@pytest.mark.parametrize(
+    "prev_tier, price, expected",
+    [
+        # T1/T2: entering MODERATE needs nominal limit - half band
+        ("HIGH_COST", "0.353", "HIGH_COST"),
+        ("HIGH_COST", "0.349", "MODERATE"),
+        # T3/T4: leaving MODERATE needs nominal limit + half band
+        ("MODERATE", "0.358", "MODERATE"),
+        ("MODERATE", "0.361", "HIGH_COST"),
+        ("LOW_COST", "0.358", "MODERATE"),
+        # T7: unknown predecessor falls back to the nominal limit
+        (None, "0.353", "MODERATE"),
+        (None, "0.357", "HIGH_COST"),
+        ("unknown", "0.353", "MODERATE"),
+        ("unavailable", "0.357", "HIGH_COST"),
+        ("", "0.353", "MODERATE"),
+    ],
+)
+def test_hysteresis_band_around_nominal_limit(prev_tier, price, expected):
+    slots = _band_slots(0.33, 0.43)
+    assert _render_tier(NOW_ISO, price, slots, prev_tier=prev_tier) == expected
+
+
+@pytest.mark.parametrize("start_tier", ["MODERATE", "HIGH_COST"])
+def test_price_jitter_inside_band_causes_no_tier_change(start_tier):
+    # T5/T6: replay of the 2026-12-20 10:15-10:45 pattern (+-0.3 ct jitter at the limit)
+    slots = _band_slots(0.33, 0.43)
+    tier = start_tier
+    seen = []
+    for price in ["0.353", "0.357", "0.352", "0.356", "0.354", "0.358", "0.352"]:
+        tier = _render_tier(NOW_ISO, price, slots, prev_tier=tier)
+        seen.append(tier)
+    assert set(seen) == {start_tier}
+
+
+def test_hard_limits_ignore_previous_tier():
+    slots = _band_slots(0.29, 0.43)
+    # T8: fixed cheap threshold always wins
+    assert _render_tier(NOW_ISO, "0.30", slots, prev_tier="HIGH_COST") == "LOW_COST"
+    assert _render_tier(NOW_ISO, "0.29", slots, prev_tier="HIGH_COST") == "LOW_COST"
+    # T9: hard price ceiling always wins
+    slots_high = _band_slots(0.55, 0.90)
+    assert _render_tier(NOW_ISO, "0.61", slots_high, prev_tier="MODERATE") == "HIGH_COST"
+
+
+@pytest.mark.parametrize("invalid_state", ["unavailable", "unknown", "not_a_number"])
+def test_invalid_price_is_high_cost_even_after_moderate(invalid_state):
+    # T10
+    slots = _band_slots(0.33, 0.43)
+    assert _render_tier(NOW_ISO, invalid_state, slots, prev_tier="MODERATE") == "HIGH_COST"
+
+
+@pytest.mark.parametrize(
+    "prev_tier, price, expected",
+    [
+        # T11: wide spread 0.60 -> half band 5% = 0.03 (min 0.005 does not apply)
+        # nominal limit 0.46, enter <= 0.43, leave > 0.49
+        ("MODERATE", "0.485", "MODERATE"),
+        ("MODERATE", "0.495", "HIGH_COST"),
+        ("HIGH_COST", "0.44", "HIGH_COST"),
+        ("HIGH_COST", "0.425", "MODERATE"),
+    ],
+)
+def test_half_band_scales_with_spread(prev_tier, price, expected):
+    slots = _band_slots(0.31, 0.91)
+    assert _render_tier(NOW_ISO, price, slots, prev_tier=prev_tier) == expected
+
+
+def test_minimum_spread_disables_moderate():
+    # T12: spread 0.07 < 0.10 -> a grid charge would not cover round-trip losses
+    assert _render_tier(NOW_ISO, "0.331", _band_slots(0.33, 0.40)) == "HIGH_COST"
+    assert (
+        _render_tier(NOW_ISO, "0.331", _band_slots(0.33, 0.40), prev_tier="MODERATE")
+        == "HIGH_COST"
+    )
+    # T13: spread exactly 0.10 is allowed (inclusive)
+    assert _render_tier(NOW_ISO, "0.331", _band_slots(0.33, 0.43)) == "MODERATE"
+    # just below: 0.0999
+    assert _render_tier(NOW_ISO, "0.331", _band_slots(0.33, 0.4299)) == "HIGH_COST"
+
+
+def test_minimum_spread_does_not_affect_fixed_cheap_threshold():
+    # LOW_COST is an absolute criterion, independent of the spread
+    assert _render_tier(NOW_ISO, "0.25", _band_slots(0.25, 0.30)) == "LOW_COST"
+
+
+def test_zero_spread_after_moderate_is_high_cost():
+    # T14
+    slots = _generate_slots("2026-12-03T00:00:00+01:00", 192, lambda dt, _: 0.45)
+    assert _render_tier(NOW_ISO, "0.45", slots, prev_tier="MODERATE") == "HIGH_COST"

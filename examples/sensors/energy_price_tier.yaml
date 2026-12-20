@@ -15,6 +15,15 @@
       {% set max_price_limit = 0.60 %}
       {# Relative price band threshold (0.0..1.0): <= 25% of spread qualifies as MODERATE #}
       {% set max_position_ratio = 0.25 %}
+      {# Hysteresis around the 25% limit (prevents MODERATE/HIGH_COST flapping on 0.2-0.3 ct price jitter):
+         half band = max(5% of spread, 0.5 ct). A previously cheap tier (LOW_COST/MODERATE) stays MODERATE up to
+         limit + half band; a previous HIGH_COST becomes MODERATE only at limit - half band.
+         Unknown previous state (startup) uses the plain limit. #}
+      {% set hysteresis_ratio = 0.05 %}
+      {% set hysteresis_min_eur = 0.005 %}
+      {# Minimum price spread (EUR/kWh) for MODERATE: below ~10 ct a grid charge does not cover the
+         ~11% round-trip losses (efficiency 0.886). LOW_COST (<= fix_cheap_price) is not affected. #}
+      {% set min_moderate_spread = 0.10 %}
       {# Minimum rolling-window coverage: 48 x 15-min slots = 12 hours #}
       {% set min_window_slots = 48 %}
 
@@ -63,15 +72,28 @@
         {% set ref_prices = selected_prices + [tibber_price] %}
         {% set tibber_min = ref_prices | min %}
         {% set tibber_max = ref_prices | max %}
-        {% set spread = tibber_max - tibber_min %}
-        {# spread == 0 conservatively maps to price_position = 1.0 (HIGH_COST) to avoid ~10% charging losses without price benefit #}
-        {% set price_position = ((tibber_price - tibber_min) / spread) if spread > 0 else 1.0 %}
+        {% set spread = (tibber_max - tibber_min) | round(4) %}
 
+        {# Previous tier (`this.state`) selects the side of the hysteresis band #}
+        {% set prev_tier = this.state if this is defined else '' %}
+        {% set was_cheap = prev_tier in ['LOW_COST', 'MODERATE'] %}
+        {% set was_known = was_cheap or prev_tier == 'HIGH_COST' %}
+        {% set half_band = [hysteresis_ratio * spread, hysteresis_min_eur] | max %}
+        {% set nominal_limit = tibber_min + max_position_ratio * spread %}
+        {% if was_cheap %}
+          {% set moderate_limit = nominal_limit + half_band %}
+        {% elif was_known %}
+          {% set moderate_limit = nominal_limit - half_band %}
+        {% else %}
+          {% set moderate_limit = nominal_limit %}
+        {% endif %}
+
+        {# spread == 0 conservatively stays HIGH_COST to avoid ~10% charging losses without price benefit #}
         {% if tibber_price > max_price_limit %}
           {{ "HIGH_COST" }}
         {% elif tibber_price <= fix_cheap_price %}
           {{ "LOW_COST" }}
-        {% elif price_position <= max_position_ratio %}
+        {% elif spread > 0 and spread >= min_moderate_spread and tibber_price <= moderate_limit %}
           {{ "MODERATE" }}
         {% else %}
           {{ "HIGH_COST" }}
