@@ -4,96 +4,103 @@
     unit_of_measurement:
     device_class:
     state: >
-      {# Sensor entities (both use gross EUR/kWh pricing) #}
+      {# Source entities (Tibber prices are gross EUR/kWh, EMHASS powers are W per 15-min slot) #}
       {% set input_tibber_price_sensor = "sensor.tibber27a_strompreis" %}
       {% set input_tibber_cache_sensor = "sensor.tibber_rohdaten_cache" %}
+      {% set input_emhass_batt_sensor = "sensor.p_batt_forecast" %}
+      {% set input_emhass_pv_sensor = "sensor.p_pv_forecast" %}
 
-      {# Tariff classification constants #}
-      {# Fixed low-price threshold (EUR/kWh): always LOW_COST when <= this value #}
+      {# Rules, evaluated in this order:
+         1. invalid price or price > max_price_limit -> HIGH_COST
+         2. smoothed price <= fix_cheap_price -> LOW_COST
+         3. EMHASS plans a grid charge in the current or next slot -> MODERATE
+         4. EMHASS plans a battery discharge in the current slot -> HIGH_COST
+         5. hold case: smoothed price <= daily average * (1 + above_avg_ratio) -> MODERATE
+         6. otherwise HIGH_COST #}
       {% set fix_cheap_price = 0.30 %}
-      {# Hard upper price ceiling (EUR/kWh): always HIGH_COST when > this value #}
       {% set max_price_limit = 0.60 %}
-      {# Relative price band threshold (0.0..1.0): <= 25% of spread qualifies as MODERATE #}
-      {% set max_position_ratio = 0.25 %}
-      {# Hysteresis around the 25% limit (prevents MODERATE/HIGH_COST flapping on 0.2-0.3 ct price jitter):
-         half band = max(5% of spread, 0.5 ct). A previously cheap tier (LOW_COST/MODERATE) stays MODERATE up to
-         limit + half band; a previous HIGH_COST becomes MODERATE only at limit - half band.
-         Unknown previous state (startup) uses the plain limit. #}
-      {% set hysteresis_ratio = 0.05 %}
-      {% set hysteresis_min_eur = 0.005 %}
-      {# Minimum price spread (EUR/kWh) for MODERATE: below ~10 ct a grid charge does not cover the
-         ~11% round-trip losses (efficiency 0.886). LOW_COST (<= fix_cheap_price) is not affected. #}
-      {% set min_moderate_spread = 0.10 %}
-      {# Minimum rolling-window coverage: 48 x 15-min slots = 12 hours #}
-      {% set min_window_slots = 48 %}
+      {# Hold-case limit above the daily average (tuned on 2026-12-21: 2 tier changes per day) #}
+      {% set above_avg_ratio = 0.03 %}
+      {# Smoothing: mean of the current slot +- window_slots cache slots (dampens 0.2-0.3 ct jitter) #}
+      {% set window_slots = 2 %}
+      {# Same threshold as emhass_grid_to_batt_w in the Kostal min SoC controller #}
+      {% set grid_charge_min_w = 500 %}
+      {% set slot = timedelta(minutes=15) %}
 
       {% set raw_price = states(input_tibber_price_sensor) %}
       {% if not (has_value(input_tibber_price_sensor) and is_number(raw_price)) %}
-        {# Guard against unknown/unavailable/non-numeric states (never misclassify as LOW_COST) #}
         {{ "HIGH_COST" }}
       {% else %}
         {% set tibber_price = raw_price | float(0.0) %}
-        {% set ns = namespace(window_prices=[], all_prices=[]) %}
-        {% set window_start = now() - timedelta(minutes=15) %}
-        {% set window_end = now() + timedelta(hours=24) %}
+        {% set now_local = now() | as_local %}
 
+        {# Tibber cache: only today (00:03 until ~13:03) or today + tomorrow, never past days.
+           Window and current slot are matched by timestamp; the average uses today's slots only,
+           so tomorrow's prices arriving at ~13:03 do not shift it. #}
+        {% set ns = namespace(window=[], today=[]) %}
         {% for item in state_attr(input_tibber_cache_sensor, 'price_data') | default([], true) %}
-          {% if item is mapping %}
-            {% set raw_t = as_datetime(item.get('start_time') | default('', true)) %}
-            {% set t = (raw_t | as_local) if raw_t is not none else none %}
-            {% if t is not none and is_number(item.get('price')) %}
-              {% set slot_price = item.get('price') | float(0.0) %}
-              {% set ns.all_prices = ns.all_prices + [slot_price] %}
-              {% if window_start <= t <= window_end %}
-                {% set ns.window_prices = ns.window_prices + [slot_price] %}
+          {% if item is mapping and is_number(item.get('price')) %}
+            {% set raw_t = as_datetime(item.get('start_time') | default('', true) | string, none) %}
+            {% if raw_t is not none %}
+              {% set t = raw_t | as_local %}
+              {% set p = item.get('price') | float(0.0) %}
+              {% if now_local - slot * (window_slots + 1) < t <= now_local + slot * window_slots %}
+                {% set ns.window = ns.window + [p] %}
+              {% endif %}
+              {% if t.date() == now_local.date() %}
+                {% set ns.today = ns.today + [p] %}
               {% endif %}
             {% endif %}
           {% endif %}
         {% endfor %}
 
-        {# Use rolling 24h window when at least min_window_slots (12h) are present;
-           otherwise fall back to all valid slots in price_data (full day).
-           Only when price_data is empty, fall back to Tibber sensor min_price/max_price attributes. #}
-        {% if ns.window_prices | count >= min_window_slots %}
-          {% set selected_prices = ns.window_prices %}
-        {% elif ns.all_prices | count > 0 %}
-          {% set selected_prices = ns.all_prices %}
+        {# Stale or empty cache: fall back to the current price and the Tibber daily average #}
+        {% set smoothed_price = ((ns.window | sum) / (ns.window | count)) if (ns.window | count) > 0 else tibber_price %}
+        {% set attr_avg = state_attr(input_tibber_price_sensor, 'avg_price') %}
+        {% if (ns.today | count) > 0 %}
+          {% set avg_price = (ns.today | sum) / (ns.today | count) %}
+        {% elif is_number(attr_avg) %}
+          {% set avg_price = attr_avg | float(0.0) %}
         {% else %}
-          {% set attr_min = state_attr(input_tibber_price_sensor, 'min_price') %}
-          {% set attr_max = state_attr(input_tibber_price_sensor, 'max_price') %}
-          {% if is_number(attr_min) and is_number(attr_max) %}
-            {% set selected_prices = [attr_min | float(0.0), attr_max | float(0.0)] %}
-          {% else %}
-            {% set selected_prices = [] %}
-          {% endif %}
+          {% set avg_price = none %}
         {% endif %}
 
-        {# Always include current tibber_price in min/max bounds #}
-        {% set ref_prices = selected_prices + [tibber_price] %}
-        {% set tibber_min = ref_prices | min %}
-        {% set tibber_max = ref_prices | max %}
-        {% set spread = (tibber_max - tibber_min) | round(4) %}
-
-        {# Previous tier (`this.state`) selects the side of the hysteresis band #}
-        {% set prev_tier = this.state if this is defined else '' %}
-        {% set was_cheap = prev_tier in ['LOW_COST', 'MODERATE'] %}
-        {% set was_known = was_cheap or prev_tier == 'HIGH_COST' %}
-        {% set half_band = [hysteresis_ratio * spread, hysteresis_min_eur] | max %}
-        {% set nominal_limit = tibber_min + max_position_ratio * spread %}
-        {% if was_cheap %}
-          {% set moderate_limit = nominal_limit + half_band %}
-        {% elif was_known %}
-          {% set moderate_limit = nominal_limit - half_band %}
-        {% else %}
-          {% set moderate_limit = nominal_limit %}
+        {# EMHASS plan: grid charge in [current, next] slot bridges one-slot gaps; discharge only in the current slot #}
+        {% set ns_e = namespace(charge=false, discharge=false) %}
+        {% if has_value(input_emhass_batt_sensor) and has_value(input_emhass_pv_sensor) %}
+          {% set pv_list = state_attr(input_emhass_pv_sensor, 'forecasts') | default([], true) %}
+          {% for item in state_attr(input_emhass_batt_sensor, 'battery_scheduled_power') | default([], true) %}
+            {% if item is mapping and is_number(item.get('p_batt_forecast')) %}
+              {% set raw_t = as_datetime(item.get('date') | default('', true) | string, none) %}
+              {% set t = (raw_t | as_local) if raw_t is not none else none %}
+              {% if t is not none and now_local - slot < t <= now_local + slot %}
+                {% set p_batt = item.get('p_batt_forecast') | float(0.0) %}
+                {% set ns_pv = namespace(value=0.0) %}
+                {% for pv in pv_list %}
+                  {% if pv is mapping and pv.get('date') == item.get('date') and is_number(pv.get('p_pv_forecast')) %}
+                    {% set ns_pv.value = pv.get('p_pv_forecast') | float(0.0) %}
+                  {% endif %}
+                {% endfor %}
+                {% if (-p_batt - ns_pv.value) >= grid_charge_min_w %}
+                  {% set ns_e.charge = true %}
+                {% endif %}
+                {% if t <= now_local and p_batt >= grid_charge_min_w %}
+                  {% set ns_e.discharge = true %}
+                {% endif %}
+              {% endif %}
+            {% endif %}
+          {% endfor %}
         {% endif %}
 
-        {# spread == 0 conservatively stays HIGH_COST to avoid ~10% charging losses without price benefit #}
         {% if tibber_price > max_price_limit %}
           {{ "HIGH_COST" }}
-        {% elif tibber_price <= fix_cheap_price %}
+        {% elif smoothed_price <= fix_cheap_price %}
           {{ "LOW_COST" }}
-        {% elif spread > 0 and spread >= min_moderate_spread and tibber_price <= moderate_limit %}
+        {% elif ns_e.charge %}
+          {{ "MODERATE" }}
+        {% elif ns_e.discharge %}
+          {{ "HIGH_COST" }}
+        {% elif avg_price is not none and smoothed_price <= avg_price * (1 + above_avg_ratio) %}
           {{ "MODERATE" }}
         {% else %}
           {{ "HIGH_COST" }}

@@ -215,7 +215,11 @@ class HomeAssistantMockEnv:
         except TypeError as e:
             raise TypeError(f"Serialization failed for: {value}. Original error: {e}") from e
 
-    def filter_as_datetime(self, value):
+    def filter_as_datetime(self, value, default=None):
+        parsed = self._parse_datetime(value)
+        return parsed if parsed is not None else default
+
+    def _parse_datetime(self, value):
         if value is None or isinstance(value, jinja2.Undefined):
             return None
         if isinstance(value, datetime.datetime):
