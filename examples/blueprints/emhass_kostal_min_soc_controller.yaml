@@ -8,11 +8,12 @@ use_blueprint:
   input:
     abundance_min_forecast_soc: 80
     abundance_min_pv_power: 2500
+    abundance_min_soc: 60
     allowed_charge_price_tiers:
       - LOW_COST
       - MODERATE
     automation_logger_level: INFO
-    automation_trace_count: 10
+    automation_trace_count: 25
     battery_min_soc_number: number.scb_battery_min_soc
     battery_soc_sensor: sensor.scb_battery_soc
     battery_status_helper: input_select.pv_battery_emhass_status

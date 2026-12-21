@@ -1,5 +1,5 @@
 blueprint:
-  name: EMHASS Kostal min SoC Controller (v202612-5)
+  name: EMHASS Kostal min SoC Controller (v202612-6)
   description: |
     Controls the minimum SoC of the Kostal Plenticore inverter based on EMHASS targets, household load peaks, and energy price tiers.
     Protects battery capacity during cheap tariff hours for upcoming peaks and prevents unplanned battery drain during high household load peaks while allowing natural self-consumption in solar abundance.
@@ -417,7 +417,7 @@ blueprint:
 # --------------------------------
 
 variables:
-  blueprint_version: v202612-5
+  blueprint_version: v202612-6
   automation_logger_name: "homeassistant.components.automation.{{ this.entity_id.split('.')[1] | default('emhass_kostal_min_soc_controller') }}"
   input_automation_logger_level: !input automation_logger_level
   input_automation_trace_count: !input automation_trace_count
@@ -844,3 +844,5 @@ actions:
 
 mode: restart
 max_exceeded: silent
+trace:
+  stored_traces: !input automation_trace_count
