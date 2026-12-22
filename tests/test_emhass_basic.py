@@ -426,7 +426,7 @@ def test_emhass_basic_battery_identification_auto_enable(
 def test_emhass_basic_save_payload_parameters():
     """
     Verifies that the save payload includes var_model and the optimized instance parameters
-    (inverter_efficiency_dc_ac=0.95, inverter_efficiency_ac_dc=0.95, weight_battery_discharge=0.05,
+    (inverter_efficiency_dc_ac=0.965, inverter_efficiency_ac_dc=0.965, weight_battery_discharge=0.02,
     set_use_adjusted_pv=False).
     """
     mock_data = setup_basic_mock()
@@ -446,9 +446,9 @@ def test_emhass_basic_save_payload_parameters():
         "sensor.emhass_config_home_power_no_var_loads",
     ]
     assert save_payload["cost_forecast_per_deferrable_load"] == [None] * 5
-    assert float(save_payload["inverter_efficiency_dc_ac"]) == pytest.approx(0.95, 0.001)
-    assert float(save_payload["inverter_efficiency_ac_dc"]) == pytest.approx(0.95, 0.001)
-    assert float(save_payload["weight_battery_discharge"]) == pytest.approx(0.05, 0.001)
+    assert float(save_payload["inverter_efficiency_dc_ac"]) == pytest.approx(0.965, 0.001)
+    assert float(save_payload["inverter_efficiency_ac_dc"]) == pytest.approx(0.965, 0.001)
+    assert float(save_payload["weight_battery_discharge"]) == pytest.approx(0.02, 0.001)
     assert save_payload["set_use_adjusted_pv"] is True  # example inputs enable adjusted PV (since 4b7da5a)
 
 
@@ -505,3 +505,29 @@ def test_emhass_basic_compute_curtailment_in_payload():
 
 
 
+
+
+@pytest.mark.parametrize("now_iso, battery_soc, expected_soc_final", [
+    ("2026-12-15T12:00:00+01:00", "45", 0.35),  # Winter, low SoC
+    ("2026-12-15T12:00:00+01:00", "90", 0.35),  # Winter: no coupling to the current SoC
+    ("2027-02-28T22:00:00+01:00", "20", 0.35),  # Winter (February)
+    ("2026-10-23T22:00:00+02:00", "30", 0.35),  # Winter profile starts in October
+    ("2026-03-14T12:00:00+01:00", "45", 0.35),  # Winter profile ends after March
+    ("2026-04-14T12:00:00+02:00", "45", 0.3),   # Summer
+    ("2026-07-14T12:00:00+02:00", "90", 0.3),   # Summer: no coupling to the current SoC
+])
+def test_emhass_basic_example_soc_final_seasonal_profile(now_iso, battery_soc, expected_soc_final):
+    """
+    The example instance uses a fixed seasonal end-of-horizon target (winter Oct-Mar 0.35, summer 0.3)
+    that is independent of the current SoC, so the plan is free to net-discharge.
+    """
+    mock_data = setup_basic_mock(overrides={"sensor.scb_battery_soc": battery_soc})
+    mock_data["now"] = now_iso
+    variables = load_blueprint_and_render_variables('blueprints/automation/emhass_basic.yaml', mock_data)
+    context_raw = variables["context"]
+    context_json = json.loads(context_raw) if isinstance(context_raw, str) else context_raw
+    optim_payload = context_json["result"]["optim"]
+    save_payload = context_json["result"]["save"]
+
+    assert float(optim_payload["soc_final"]) == pytest.approx(expected_soc_final, 0.001)
+    assert float(save_payload["battery_target_state_of_charge"]) == pytest.approx(expected_soc_final, 0.001)

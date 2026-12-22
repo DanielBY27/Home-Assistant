@@ -1,0 +1,81 @@
+# Energy Price Tier (custom template sensor, NOT a UI template helper)
+# Why a YAML sensor: it exposes several attributes (break-even price, spread, efficiency), which the
+# UI template helper cannot provide. Include this file in configuration.yaml, e.g.:
+#   template energy_price_tier: !include custom_template_energy_price_tier.yaml
+# (the suffix after "template" is free; it avoids a duplicate "template:" key next to the existing include)
+# The attributes are for dashboards/diagnostics only. Consumers (Kostal min SoC controller, Modbus
+# writer, kiosk dashboard) read just the state: LOW_COST / MODERATE / HIGH_COST.
+#
+# Rules (in this order):
+#   1. current price < low_cost_threshold_eur                       -> LOW_COST
+#   2. current price > min_forecast_price / eta_total + weight      -> HIGH_COST (discharge break-even)
+#   3. otherwise                                                    -> MODERATE
+# Why LOW_COST first: a price below the fixed threshold must always allow grid charging, even when a
+# very low forecast minimum pushes the break-even below that threshold.
+#
+# `variables` are rendered once when the configuration is loaded or reloaded (state-based template),
+# so they only hold constants. Keep the efficiencies and the weight in sync with the EMHASS inputs in
+# examples/blueprints/emhass_basic_blueprint.yaml (battery 0.944, inverter 0.965, weight 0.02).
+# Changing a constant needs `template.reload`.
+- variables:
+    battery_charge_efficiency: 0.944
+    battery_discharge_efficiency: 0.944
+    inverter_efficiency_ac_dc: 0.965
+    inverter_efficiency_dc_ac: 0.965
+    weight_battery_discharge: 0.02  # EUR/kWh
+    low_cost_threshold_eur: 0.30  # EUR/kWh
+  sensor:
+    - name: "Energy Price Tier"
+      unique_id: energy_price_tier
+      icon: mdi:currency-eur
+      # Available only with a numeric current price and at least one numeric forecast price
+      availability: >
+        {% set prices = state_attr('sensor.unit_load_cost', 'unit_load_cost_forecasts')
+           | default([], true) | map(attribute='unit_load_cost') | map('float', none) | reject('none') | list %}
+        {{ is_number(states('sensor.unit_load_cost')) and (prices | count) > 0 }}
+      state: >
+        {% set min_price_eur = state_attr('sensor.unit_load_cost', 'unit_load_cost_forecasts')
+           | default([], true) | map(attribute='unit_load_cost') | map('float', none) | reject('none') | list | min %}
+        {% set current_price_eur = states('sensor.unit_load_cost') | float(0.0) %}
+        {% set eta_total = battery_charge_efficiency * battery_discharge_efficiency
+           * inverter_efficiency_ac_dc * inverter_efficiency_dc_ac %}
+        {% set break_even_eur = (min_price_eur / eta_total) + weight_battery_discharge %}
+        {% if current_price_eur < low_cost_threshold_eur %}
+          {{ "LOW_COST" }}
+        {% elif current_price_eur > break_even_eur %}
+          {{ "HIGH_COST" }}
+        {% else %}
+          {{ "MODERATE" }}
+        {% endif %}
+      attributes:
+        # Current grid electricity price (ct/kWh)
+        current_price_ct: >
+          {{ (states('sensor.unit_load_cost') | float(0.0) * 100) | round(2) }}
+        # Lowest electricity price in the current EMHASS forecast horizon (ct/kWh)
+        min_forecast_price_ct: >
+          {% set prices = state_attr('sensor.unit_load_cost', 'unit_load_cost_forecasts')
+             | default([], true) | map(attribute='unit_load_cost') | map('float', none) | reject('none') | list %}
+          {{ ((prices | min) * 100) | round(2) if prices else none }}
+        # Price above which discharging the battery pays off (ct/kWh)
+        break_even_price_ct: >
+          {% set prices = state_attr('sensor.unit_load_cost', 'unit_load_cost_forecasts')
+             | default([], true) | map(attribute='unit_load_cost') | map('float', none) | reject('none') | list %}
+          {% set eta_total = battery_charge_efficiency * battery_discharge_efficiency
+             * inverter_efficiency_ac_dc * inverter_efficiency_dc_ac %}
+          {{ (((prices | min / eta_total) + weight_battery_discharge) * 100) | round(2) if prices else none }}
+        # Current price minus break-even (positive = discharge profitable) (ct/kWh)
+        distance_to_break_even_ct: >
+          {% set prices = state_attr('sensor.unit_load_cost', 'unit_load_cost_forecasts')
+             | default([], true) | map(attribute='unit_load_cost') | map('float', none) | reject('none') | list %}
+          {% set eta_total = battery_charge_efficiency * battery_discharge_efficiency
+             * inverter_efficiency_ac_dc * inverter_efficiency_dc_ac %}
+          {% set break_even_eur = (prices | min / eta_total) + weight_battery_discharge if prices else none %}
+          {{ ((states('sensor.unit_load_cost') | float(0.0) - break_even_eur) * 100) | round(2) if prices else none }}
+        # Combined round-trip efficiency including battery and inverter losses (%)
+        total_efficiency_pct: >
+          {{ (battery_charge_efficiency * battery_discharge_efficiency
+              * inverter_efficiency_ac_dc * inverter_efficiency_dc_ac * 100) | round(1) }}
+        # Configured EMHASS discharge penalty cost (EUR/kWh)
+        weight_battery_discharge: "{{ weight_battery_discharge }}"
+        # Fixed threshold below which the price is LOW_COST (EUR/kWh)
+        low_cost_threshold_eur: "{{ low_cost_threshold_eur }}"

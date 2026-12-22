@@ -596,7 +596,7 @@ blueprint:
             number:
               min: 0.8
               max: 1
-              step: 0.01
+              step: 0.001
               mode: box
         emhass_config_inverter_efficiency_ac_dc:
           name: inverter_efficiency_ac_dc
@@ -607,7 +607,7 @@ blueprint:
             number:
               min: 0.8
               max: 1
-              step: 0.01
+              step: 0.001
               mode: box
         emhass_config_compute_curtailment:
           name: compute_curtailment
@@ -929,7 +929,7 @@ blueprint:
             number:
               min: 0.0
               max: 10.0
-              step: 0.01
+              step: 0.001
               mode: box
         emhass_config_battery_charge_efficiency:
           name: battery_charge_efficiency
@@ -940,7 +940,7 @@ blueprint:
             number:
               min: 0.0
               max: 10.0
-              step: 0.01
+              step: 0.001
               mode: box
         emhass_config_battery_nominal_energy_capacity:
           name: battery_nominal_energy_capacity
