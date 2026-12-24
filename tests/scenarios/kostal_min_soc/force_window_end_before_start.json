@@ -1,5 +1,5 @@
 {
-  "_comment": "Force Window: Invalid range where end is before start -> safely evaluates to inactive",
+  "_comment": "Force Window: invalid range where end is before start -> safely evaluates to inactive, FORCE_HOLD applies (LOW_COST, December)",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
@@ -22,7 +22,7 @@
   "now": "2026-12-03T02:00:00+01:00",
   "expected": {
     "context": {
-      "state": "TARIFF_PEAK_PROTECT",
+      "state": "FORCE_HOLD",
       "target_soc": 35,
       "target_battery_status": "done",
       "need_soc_update": false,

@@ -1,5 +1,5 @@
 {
-  "_comment": "Battery ceiling 85%: Battery is at 85%, forecast wants 95% -> Ceiling locks target_soc to max_protect_soc (85%), no overcharging",
+  "_comment": "Battery ceiling 85%: battery is at 85%, forecast wants 95% -> FORCE_HOLD (November) clamps to max_protect_soc (85%), no overcharging",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
@@ -28,8 +28,8 @@
     "context": {
       "has_solar_abundance": true,
       "is_opportunity_charge": false,
-      "state": "NORMAL_SELF_CONSUMPTION",
-      "target_soc": 10
+      "state": "FORCE_HOLD",
+      "target_soc": 85
     }
   }
 }

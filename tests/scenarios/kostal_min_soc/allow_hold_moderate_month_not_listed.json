@@ -1,0 +1,45 @@
+{
+  "_comment": "MODERATE in December, but only June is listed in moderate_hold_months -> NORMAL_SELF_CONSUMPTION",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "sensor.energy_price_tier": "MODERATE",
+    "sensor.scb_battery_soc": "50",
+    "number.scb_battery_min_soc": "10",
+    "input_select.pv_battery_emhass_status": "done",
+    "sensor.scb_energy_manager_state": "Idle",
+    "sensor.scb_home_power": "500",
+    "sensor.scb_dc1_power": "0",
+    "sensor.scb_dc2_power": "0",
+    "sensor.pv_forecast_remaining_today_emhass": "2.0",
+    "sensor.soc_batt_forecast": {
+      "state": "50",
+      "attributes": {
+        "battery_scheduled_soc": [
+          {
+            "soc_batt_forecast": 50
+          }
+        ]
+      }
+    },
+    "sensor.p_batt_forecast": "0",
+    "sensor.p_pv_forecast": "0",
+    "sensor.p_load_forecast": "500",
+    "sensor.p_grid_forecast": "500",
+    "moderate_hold_months": [
+      "6"
+    ]
+  },
+  "trigger": {
+    "id": "time_pattern_cycle"
+  },
+  "now": "2026-12-05T02:00:00+01:00",
+  "expected": {
+    "context": {
+      "state": "NORMAL_SELF_CONSUMPTION",
+      "target_soc": 10,
+      "target_battery_status": "done",
+      "is_hold_month": false
+    }
+  }
+}

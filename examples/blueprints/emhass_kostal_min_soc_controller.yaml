@@ -8,10 +8,6 @@ use_blueprint:
   input:
     abundance_min_forecast_soc: 80
     abundance_min_pv_power: 2500
-    abundance_min_soc: 60
-    allowed_charge_price_tiers:
-      - LOW_COST
-      - MODERATE
     automation_logger_level: INFO
     automation_trace_count: 25
     battery_min_soc_number: number.scb_battery_min_soc
@@ -31,15 +27,61 @@ use_blueprint:
     load_peak_protect_enabled: true
     load_peak_threshold_w: 3000
     max_protect_soc: 85
+    min_hold_minutes: 10
     opportunity_charge_enabled: true
     opportunity_min_deficit_soc: 5
     opportunity_min_pv_deficit_w: 500
-    pv_dc1_power_sensor: sensor.scb_dc1_power
-    pv_dc2_power_sensor: sensor.scb_dc2_power
+    pv_power_sensors:
+      - sensor.scb_dc1_power
+      - sensor.scb_dc2_power
     emhass_p_grid_forecast_sensor: sensor.p_grid_forecast
     energy_manager_state_sensor: sensor.scb_energy_manager_state
     winter_recovery_soc: 25
     abundance_min_pv_forecast_kwh: 12
     opportunity_max_pv_forecast_kwh: 8
     pv_forecast_remaining_today_sensor: sensor.pv_forecast_remaining_today_emhass
+    low_cost_allow_grid_charge: true
+    low_cost_hold_months:
+      - "1"
+      - "2"
+      - "3"
+      - "4"
+      - "5"
+      - "6"
+      - "7"
+      - "8"
+      - "9"
+      - "10"
+      - "11"
+      - "12"
+    low_cost_allow_force_window: true
+    low_cost_force_hold_months:
+      - "11"
+      - "12"
+      - "1"
+      - "2"
+    moderate_allow_grid_charge: true
+    moderate_hold_months:
+      - "1"
+      - "2"
+      - "3"
+      - "4"
+      - "5"
+      - "6"
+      - "7"
+      - "8"
+      - "9"
+      - "10"
+      - "11"
+      - "12"
+    moderate_allow_force_window: true
+    moderate_force_hold_months: []
+    high_cost_allow_grid_charge: false
+    high_cost_hold_months:
+      - "11"
+      - "12"
+      - "1"
+      - "2"
+    high_cost_allow_force_window: false
+    high_cost_force_hold_months: []
   path: emhass_kostal_min_soc_controller.yaml

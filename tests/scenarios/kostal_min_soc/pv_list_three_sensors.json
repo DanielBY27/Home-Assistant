@@ -1,0 +1,53 @@
+{
+  "_comment": "Three PV string sensors are summed up -> only the third one lifts PV above the abundance threshold",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "sensor.energy_price_tier": "MODERATE",
+    "sensor.scb_battery_soc": "50",
+    "number.scb_battery_min_soc": "10",
+    "input_select.pv_battery_emhass_status": "done",
+    "sensor.scb_energy_manager_state": "Idle",
+    "sensor.scb_home_power": "500",
+    "sensor.scb_dc1_power": "1000",
+    "sensor.scb_dc2_power": "1000",
+    "sensor.pv_forecast_remaining_today_emhass": "2.0",
+    "sensor.soc_batt_forecast": {
+      "state": "50",
+      "attributes": {
+        "battery_scheduled_soc": [
+          {
+            "soc_batt_forecast": 50
+          }
+        ]
+      }
+    },
+    "sensor.p_batt_forecast": "0",
+    "sensor.p_pv_forecast": "0",
+    "sensor.p_load_forecast": "500",
+    "sensor.p_grid_forecast": "500",
+    "sensor.scb_dc3_power": "1000",
+    "pv_power_sensors": [
+      "sensor.scb_dc1_power",
+      "sensor.scb_dc2_power",
+      "sensor.scb_dc3_power"
+    ]
+  },
+  "trigger": {
+    "id": "time_pattern_cycle"
+  },
+  "now": "2026-12-05T12:00:00+01:00",
+  "expected": {
+    "variables": {
+      "snapshot": {
+        "pv_power": 3000.0
+      }
+    },
+    "context": {
+      "state": "NORMAL_SELF_CONSUMPTION",
+      "target_soc": 10,
+      "target_battery_status": "done",
+      "has_pv_abundance": true
+    }
+  }
+}

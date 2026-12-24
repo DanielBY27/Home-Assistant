@@ -50,6 +50,8 @@ class HomeAssistantMockEnv:
         self.env.filters['as_local'] = self.filter_as_local
         self.env.filters['as_timestamp'] = self.filter_as_timestamp
         self.env.filters['combine'] = self.filter_combine
+        # HA also offers states() as a filter, e.g. for entity_list | map('states')
+        self.env.filters['states'] = lambda entity_id: self.env.globals['states'](entity_id)
 
         # Also map HA functions that can be called globally
         self.env.globals['as_timestamp'] = self.filter_as_timestamp
@@ -250,15 +252,15 @@ class HomeAssistantMockEnv:
             return value.replace(tzinfo=local_tz)
         return value.astimezone(local_tz)
 
-    def filter_as_timestamp(self, value):
+    def filter_as_timestamp(self, value, default=0):
         if value is None or isinstance(value, jinja2.Undefined):
-            return 0
+            return default
         if isinstance(value, (int, float)):
             return float(value)
         dt = self.filter_as_datetime(value)
         if dt:
             return dt.timestamp()
-        return 0
+        return default
 
     def filter_combine(self, dict1, dict2):
         if not isinstance(dict1, dict): dict1 = {}

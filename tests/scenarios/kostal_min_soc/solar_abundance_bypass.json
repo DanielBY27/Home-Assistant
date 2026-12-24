@@ -1,5 +1,5 @@
 {
-  "_comment": "Scenario 5: Cheap Tariff but Solar Abundance -> Bypass peak hold and allow self-consumption down to 10%",
+  "_comment": "Scenario 5: LOW_COST in November with solar abundance -> FORCE_HOLD applies even during solar abundance",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
@@ -16,11 +16,11 @@
   "now": "2026-11-14T11:00:00+01:00",
   "expected": {
     "context": {
-      "state": "NORMAL_SELF_CONSUMPTION",
+      "state": "FORCE_HOLD",
       "has_solar_abundance": true,
       "protect_battery_for_peak": false,
-      "target_soc": 10,
-      "need_soc_update": false
+      "target_soc": 65,
+      "need_soc_update": true
     }
   }
 }

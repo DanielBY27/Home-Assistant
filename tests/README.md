@@ -9,6 +9,7 @@ This directory contains the testing infrastructure for Home Assistant blueprints
 - `scenarios/`: Data-driven test scenarios.
     - `dishwasher/`: Scenarios for the dishwasher blueprint.
     - `go_echarger/`: Scenarios for the go-eCharger blueprint.
+    - `kostal_min_soc/`: Scenarios for the Kostal min SoC controller blueprint (`test_kostal_min_soc.py` also checks its sections, inputs and defaults).
 - `test_*.py`: Pytest scripts that load and execute scenarios.
 - `run_tests.ps1`: PowerShell script to run tests inside a Docker container.
 

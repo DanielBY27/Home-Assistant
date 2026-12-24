@@ -1,5 +1,5 @@
 {
-  "_comment": "Force Window: Right at force_window_end (half-open interval) while status is still running -> cleanly resets status to done",
+  "_comment": "Force Window: right at force_window_end (half-open interval) while status is still running -> cleanly resets status to done, FORCE_HOLD at the current SoC",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
@@ -22,7 +22,7 @@
   "now": "2026-12-03T04:30:00+01:00",
   "expected": {
     "context": {
-      "state": "TARIFF_PEAK_PROTECT",
+      "state": "FORCE_HOLD",
       "target_soc": 55,
       "target_battery_status": "done",
       "need_soc_update": true,

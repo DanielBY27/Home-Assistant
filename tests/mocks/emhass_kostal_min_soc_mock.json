@@ -9,8 +9,10 @@
     "winter_recovery_soc": 25,
     "hardware_floor_soc": 10,
     "max_protect_soc": 85,
-    "pv_dc1_power_sensor": "sensor.scb_dc1_power",
-    "pv_dc2_power_sensor": "sensor.scb_dc2_power",
+    "pv_power_sensors": [
+      "sensor.scb_dc1_power",
+      "sensor.scb_dc2_power"
+    ],
     "pv_forecast_remaining_today_sensor": "sensor.pv_forecast_remaining_today_emhass",
     "emhass_p_batt_forecast_sensor": "sensor.p_batt_forecast",
     "emhass_soc_batt_forecast_sensor": "sensor.soc_batt_forecast",
@@ -23,11 +25,56 @@
     "home_power_base_sensor": "sensor.emhass_config_home_power_no_var_loads",
     "load_peak_threshold_w": 3000,
     "load_peak_protect_enabled": true,
+    "min_hold_minutes": 10,
     "energy_price_tier_sensor": "sensor.energy_price_tier",
-    "allowed_charge_price_tiers": [
-      "LOW_COST",
-      "MODERATE"
+    "low_cost_allow_grid_charge": true,
+    "low_cost_hold_months": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12"
     ],
+    "low_cost_allow_force_window": true,
+    "low_cost_force_hold_months": [
+      "11",
+      "12",
+      "1",
+      "2"
+    ],
+    "moderate_allow_grid_charge": true,
+    "moderate_hold_months": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12"
+    ],
+    "moderate_allow_force_window": true,
+    "moderate_force_hold_months": [],
+    "high_cost_allow_grid_charge": false,
+    "high_cost_hold_months": [
+      "11",
+      "12",
+      "1",
+      "2"
+    ],
+    "high_cost_allow_force_window": false,
+    "high_cost_force_hold_months": [],
     "force_window_enabled": false,
     "force_window_start": "2026-01-01 00:00:00",
     "force_window_end": "2026-01-01 00:00:00",

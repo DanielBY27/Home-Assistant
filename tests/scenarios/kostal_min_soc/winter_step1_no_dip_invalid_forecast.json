@@ -1,5 +1,5 @@
 {
-  "_comment": "Winter Mode Step 1 without dip: LOW_COST, SoC 38%, EMHASS forecast unavailable -> Case B skipped, fallback tariff_protect_soc = 40% (current min SoC), no dip to 35%",
+  "_comment": "Winter Mode Step 1 without dip: LOW_COST, SoC 38%, EMHASS forecast unavailable -> Case B skipped, FORCE_HOLD at base_protect_soc 40%, no dip to 35%",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
@@ -20,7 +20,7 @@
   "now": "2026-12-05T04:05:10+01:00",
   "expected": {
     "context": {
-      "state": "TARIFF_PEAK_PROTECT",
+      "state": "FORCE_HOLD",
       "target_soc": 40,
       "target_battery_status": "done",
       "need_soc_update": false,

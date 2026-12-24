@@ -1,5 +1,5 @@
 {
-  "_comment": "Winter Mode Step 1 without dip: LOW_COST, SoC 40%, EMHASS 35% -> TARIFF_PEAK_PROTECT min(ceil5(35)=35, 40) = 35% (EMHASS level, no extra -5% dip), status done",
+  "_comment": "Winter Mode Step 1 without dip: LOW_COST in December, SoC 40%, EMHASS 35% -> FORCE_HOLD keeps 40%, status done",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
@@ -20,10 +20,10 @@
   "now": "2026-12-05T04:00:10+01:00",
   "expected": {
     "context": {
-      "state": "TARIFF_PEAK_PROTECT",
-      "target_soc": 35,
+      "state": "FORCE_HOLD",
+      "target_soc": 40,
       "target_battery_status": "done",
-      "need_soc_update": true,
+      "need_soc_update": false,
       "need_status_update": false,
       "recovery_active": true,
       "winter_recovery_charge": "none"

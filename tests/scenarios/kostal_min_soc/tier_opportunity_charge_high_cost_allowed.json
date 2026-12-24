@@ -1,0 +1,43 @@
+{
+  "_comment": "high_cost_allow_grid_charge also enables OPPORTUNITY_GRID_CHARGE: SoC deficit 20%, PV deficit 1500 W",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "sensor.energy_price_tier": "HIGH_COST",
+    "sensor.scb_battery_soc": "30",
+    "number.scb_battery_min_soc": "10",
+    "input_select.pv_battery_emhass_status": "done",
+    "sensor.scb_energy_manager_state": "Idle",
+    "sensor.scb_home_power": "500",
+    "sensor.scb_dc1_power": "0",
+    "sensor.scb_dc2_power": "0",
+    "sensor.pv_forecast_remaining_today_emhass": "2.0",
+    "sensor.soc_batt_forecast": {
+      "state": "50",
+      "attributes": {
+        "battery_scheduled_soc": [
+          {
+            "soc_batt_forecast": 50
+          }
+        ]
+      }
+    },
+    "sensor.p_batt_forecast": "-1000",
+    "sensor.p_pv_forecast": "1500",
+    "sensor.p_load_forecast": "500",
+    "sensor.p_grid_forecast": "500",
+    "high_cost_allow_grid_charge": true
+  },
+  "trigger": {
+    "id": "time_pattern_cycle"
+  },
+  "now": "2026-12-05T02:00:00+01:00",
+  "expected": {
+    "context": {
+      "state": "OPPORTUNITY_GRID_CHARGE",
+      "target_soc": 50,
+      "target_battery_status": "running",
+      "is_opportunity_charge": true
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "_comment": "Active charging lowers min SoC immediately (85% -> EMHASS target 50%) without hold time",
+  "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
+  "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
+  "overrides": {
+    "sensor.energy_price_tier": "LOW_COST",
+    "sensor.scb_battery_soc": "30",
+    "number.scb_battery_min_soc": {
+      "state": "85",
+      "last_changed": "2026-12-05T00:58:00+00:00"
+    },
+    "input_select.pv_battery_emhass_status": "running",
+    "sensor.scb_energy_manager_state": "Idle",
+    "sensor.scb_home_power": "500",
+    "sensor.scb_dc1_power": "0",
+    "sensor.scb_dc2_power": "0",
+    "sensor.pv_forecast_remaining_today_emhass": "2.0",
+    "sensor.soc_batt_forecast": {
+      "state": "50",
+      "attributes": {
+        "battery_scheduled_soc": [
+          {
+            "soc_batt_forecast": 50
+          }
+        ]
+      }
+    },
+    "sensor.p_batt_forecast": "-4500",
+    "sensor.p_pv_forecast": "0",
+    "sensor.p_load_forecast": "500",
+    "sensor.p_grid_forecast": "5000"
+  },
+  "trigger": {
+    "id": "time_pattern_cycle"
+  },
+  "now": "2026-12-05T02:00:00+01:00",
+  "expected": {
+    "context": {
+      "state": "GRID_CHARGE",
+      "target_soc": 50,
+      "target_battery_status": "running",
+      "requested_soc": 50,
+      "release_deferred": false,
+      "need_soc_update": true
+    }
+  }
+}

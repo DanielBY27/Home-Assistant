@@ -1,5 +1,5 @@
 {
-  "_comment": "Force Window: Inside configured time range, but force_window_enabled is false -> inactive",
+  "_comment": "Force Window: inside configured time range, but force_window_enabled is false -> inactive; LOW_COST in December falls through to FORCE_HOLD",
   "base_mock": "tests/mocks/emhass_kostal_min_soc_mock.json",
   "example_inputs": "examples/blueprints/emhass_kostal_min_soc_controller.yaml",
   "overrides": {
@@ -22,7 +22,7 @@
   "now": "2026-12-03T02:00:00+01:00",
   "expected": {
     "context": {
-      "state": "TARIFF_PEAK_PROTECT",
+      "state": "FORCE_HOLD",
       "target_soc": 35,
       "target_battery_status": "done",
       "need_soc_update": false,
