@@ -10,8 +10,15 @@ Authoritative guidelines for all AI coding assistants (**Claude**, **Cline**, **
 - **Zero Secret Read / Write Access**: **NEVER** read, inspect, extract, print, or modify passwords, API tokens, credentials, or sensitive configuration files on Home Assistant (`/config/secrets.yaml`, `.storage/*` auth tokens, environment variables) — neither via **SSH**, **SFTP/SCP**, nor **`home_assistant`**.
 - **Mandatory User Handoff**: Whenever a task requires adding, reading, updating, or verifying a secret or credential, **stop immediately and instruct the user to perform those steps manually** with a concise step-by-step guide in German (e.g., which key to add to `secrets.yaml` and how to reference it via `!secret <key_name>`).
 
+### Task Workflow (MANDATORY)
+- **No implementation without a task document in `.agents/tasks/`** (short form for small changes). Read and apply [`task-workflow`](./.agents/skills/task-workflow/SKILL.md) before changing anything in this repository or on Home Assistant.
+- **Exempt**: procedure skills listed there (e.g. `publish-release`, `emhass-update`), questions, and analyses without changes.
+- After writing the document, stop and ask the user to start the implementation in a fresh session (`/clear`).
+- Role agents (`developer`, `tester`, `documentation`, `deployment`) follow their own instructions and do not start this workflow again.
+
 ### Communication & Documentation
 - **Code & Commits**: All configuration labels, entity aliases, descriptions, comments, and commit messages in YAML, Python, and JSON files **must be in English**.
+- **Documents & Reports**: New task documents, agent reports, log files, and Markdown files **must be in English** (only exception: `task-template.de.md`).
 - **Chat Responses**: All conversational responses, explanations, and questions to the user **must be in German (Deutsch)**.
 - **Markdown Links**: Always use relative markdown links (`./` or `../`), never absolute local paths (`file:///...` or `C:/...`).
 - **README & Skill Maintenance**: Keep `README.md`, subfolder READMEs, and editable `.agents/skills/*/SKILL.md` files in sync whenever blueprints, inputs, sensors, or architectures change.
@@ -40,6 +47,7 @@ Before performing domain-specific tasks, read and apply the matching skill:
 - [`ha-dashboard-update`](./.agents/skills/ha-dashboard-update/SKILL.md): Kiosk dashboard validation, diffing, AST-safe transform generation (`tools/dashboard_cli.py`), and the Immediate Stop Directive.
 - [`ha-system-health`](./.agents/skills/ha-system-health/SKILL.md): Deep health, dead entity, SQLite database bloat (60-day EMHASS retention), and post-update compatibility check.
 - [`publish-release`](./.agents/skills/publish-release/SKILL.md): Interactive 8-phase release workflow (`develop` → `main`).
+- [`task-workflow`](./.agents/skills/task-workflow/SKILL.md): Mandatory task document, role agents ([`.claude/agents/`](./.claude/agents/)), delegation, loop, approval and cost rules.
 
 ---
 

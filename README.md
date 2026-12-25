@@ -147,6 +147,8 @@ This repository utilizes a containerized persistent **Knowledge Graph** via the 
 
 AI coding assistants (Gemini / Antigravity, Claude, Cline) querying this repository are instructed to consult the Knowledge Graph (`search_nodes`, `open_nodes`) for fine-grained entity IDs, Modbus register mappings, and component relationships rather than scanning raw configuration files. Detailed instructions are maintained in [AGENTS.md](./AGENTS.md) and `.agents/skills/`.
 
+Every change follows the [`task-workflow`](./.agents/skills/task-workflow/SKILL.md) skill: a task document first, then an orchestrator session that delegates to role agents ([`.claude/agents/`](./.claude/agents/)) with limited tools and paths. [`tools/session_cost.ps1`](./tools/session_cost.ps1) shows the token usage per agent.
+
 ---
 
 ## Central AI & MCP Docker Stack

@@ -37,13 +37,19 @@ Home-Assistant/
 │
 ├── .agents/               # AI Agent skills and read-only skill submodules
 │   ├── skills.json        # Skill discovery path config for nested submodules
-│   ├── skills/            # Workspace skills (emhass-*, ha-*, publish-release, ha-bubble-card submodule)
+│   ├── skills/            # Workspace skills (task-workflow, emhass-*, ha-*, publish-release, ha-bubble-card submodule)
 │   └── submodules/        # External skill repositories (homeassistant-ai-skills submodule)
+│
+├── .claude/               # Claude Code project configuration
+│   ├── agents/            # Role agents of the task-workflow skill (developer, tester, documentation, deployment)
+│   ├── hooks/             # Path restriction for file edits of the role agents
+│   └── settings.json      # Blocks generic sub-agents
 │
 ├── tools/                 # Operational and maintenance scripts
 │   ├── dashboard_cli.py       # Dashboard validation, diff, and transform CLI
 │   ├── ha_system_health.py    # Health & SQLite bloat audit script
-│   └── run_python.ps1         # Universal Python runner (local Docker or remote HA SSH)
+│   ├── run_python.ps1         # Universal Python runner (local Docker or remote HA SSH)
+│   └── session_cost.ps1       # Token usage per agent of a Claude Code session
 │
 └── tests/                 # Local test infrastructure (python-based)
     ├── Dockerfile         # Python environment for running tests
