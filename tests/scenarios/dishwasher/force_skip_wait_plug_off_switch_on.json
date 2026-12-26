@@ -1,0 +1,42 @@
+{
+    "_comment": "Case 10: force via skipp_wait_to_force, plug still off. Branch 1100 must switch the plug on.",
+    "base_mock": "tests/mocks/emhass_basic_trigger_mock.json",
+    "example_inputs": "examples/blueprints/emhass_basic_trigger_dishwasher.yaml",
+    "overrides": {
+        "skipp_wait_to_force": true,
+        "input_select.dishwasher_emhass_status": {
+            "state": "force",
+            "last_changed": "2026-12-26T08:43:32+01:00"
+        },
+        "input_text.dishwasher_emhass_json": "{\"po\":1000,\"ho\":1.5,\"st\":0,\"et\":12,\"se\":false,\"si\":true,\"mp\":200,\"pe\":0,\"us\":\"force\",\"ss\":1798271012,\"needs_optim\":false}",
+        "sensor.geschirrspuler_leistung": "0",
+        "sensor.geschirrspulerstatistik10": "637",
+        "switch.geschirrspuler": "off",
+        "sensor.p_deferrable0": {
+            "state": "0",
+            "attributes": {
+                "deferrables_schedule": [
+                    { "p_deferrable0": 0, "date": "2026-12-26T08:45:00+01:00" },
+                    { "p_deferrable0": 1000, "date": "2026-12-26T11:45:00+01:00" }
+                ]
+            }
+        }
+    },
+    "trigger": {
+        "id": "input_sensor_value_changed",
+        "entity_id": "sensor.p_deferrable0"
+    },
+    "now": "2026-12-26T08:45:50+01:00",
+    "expected": {
+        "context": {
+            "action_needed": true,
+            "target_status": "force",
+            "sensor": {
+                "value_switch": "on"
+            },
+            "target_json": {
+                "us": "force"
+            }
+        }
+    }
+}

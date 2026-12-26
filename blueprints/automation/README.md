@@ -54,7 +54,7 @@ All files in this module are located in [blueprints/automation/](./).
 Each load controller enforces state transitions using the `input_select` entity:
 * **`done`**: Device is off and idle. The scheduler parameters are reset to 0 in EMHASS v0.17 payload to prevent phantom power scheduling.
 * **`wait`**: Arming phase. Active power is requested from EMHASS.
-* **`running`**: Started by EMHASS when optimization schedule assigns power (`sensor.p_deferrableX > 0`).
+* **`running`**: Started from `wait` when the EMHASS schedule assigns power (`sensor.p_deferrableX > 0`), or when the stop sensor is at or above its threshold. For a `switch` or `input_boolean` control entity, the stop sensor only counts while that entity is `on`, because it can still hold the consumption from before the switch-off. While a single constant load (`si: true`) runs, a published plan exists and the current plan slot is 0 W, only its remaining runtime is requested, starting now.
 * **`force`**: Manual override to start the device immediately.
 
 ### 2. Jinja2 State Caching (The Snapshot Pattern)

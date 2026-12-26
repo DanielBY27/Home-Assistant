@@ -1,0 +1,44 @@
+{
+    "_comment": "Case 2: wait, plug switched off, stop sensor (10 min maximum) still holds the old value, no planned power. Must stay in wait (1030).",
+    "base_mock": "tests/mocks/emhass_basic_trigger_mock.json",
+    "example_inputs": "examples/blueprints/emhass_basic_trigger_washing_machine.yaml",
+    "overrides": {
+        "input_select.washing_machine_emhass_status": {
+            "state": "wait",
+            "last_changed": "2026-12-26T08:44:31+01:00"
+        },
+        "input_text.washing_machine_emhass_json": "{\"po\":600,\"ho\":2.0,\"st\":0,\"et\":20,\"se\":false,\"si\":true,\"mp\":100,\"pe\":0,\"us\":\"wait\",\"ss\":1798271071,\"needs_optim\":false}",
+        "sensor.waschmaschine_leistung_2": "0",
+        "sensor.waschmaschinestatistik10": "32",
+        "switch.waschmaschine_2": "off",
+        "sensor.p_deferrable2": {
+            "state": "0",
+            "attributes": {
+                "deferrables_schedule": [
+                    { "p_deferrable2": 0, "date": "2026-12-26T08:45:00+01:00" },
+                    { "p_deferrable2": 0, "date": "2026-12-26T09:00:00+01:00" },
+                    { "p_deferrable2": 600, "date": "2026-12-26T11:45:00+01:00" },
+                    { "p_deferrable2": 600, "date": "2026-12-26T12:00:00+01:00" }
+                ]
+            }
+        }
+    },
+    "trigger": {
+        "id": "input_sensor_value_changed",
+        "entity_id": "sensor.p_deferrable2"
+    },
+    "now": "2026-12-26T08:45:50+01:00",
+    "expected": {
+        "log": "Automation stays in state wait (1030)",
+        "context": {
+            "target_status": "wait",
+            "sensor": {
+                "name": "switch.waschmaschine_2",
+                "value_switch": "off"
+            },
+            "target_json": {
+                "us": "wait"
+            }
+        }
+    }
+}

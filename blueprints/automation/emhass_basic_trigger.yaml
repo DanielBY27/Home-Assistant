@@ -881,6 +881,22 @@ actions:
             {% set res.et = (res.ho / step_hour) | int %}
           {% endif %}
         {% endif %}
+        {# A single constant load that already runs while the current plan slot is 0 W only needs its remaining runtime, starting now #}
+        {# The helper must still show 'running', otherwise its last change is not the start of the run (e.g. user selected 'wait') #}
+        {% if
+            config.emhass_us == 'running' and
+            config.status_sensor_value == 'running' and
+            config.automation_si == true and
+            config.trigger_sensor_value == 0 and
+            config.emhass_deferrable_count > 0
+        %}
+          {% set running_minutes = [(as_timestamp(config.current_time) - as_timestamp(config.status_sensor_changed)) / 60, 0] | max %}
+          {% set remaining_steps_exact = (config.automation_ho * 60 - running_minutes) / step_min %}
+          {% set remaining_steps = [remaining_steps_exact | round(4) | round(0, 'ceil') | int, 1] | max %}
+          {% set res.ho = remaining_steps * step_hour %}
+          {% set res.st = 0 %}
+          {% set res.et = remaining_steps %}
+        {% endif %}
 
         {# 2.4 Final Feasibility Check (ho must never be smaller than et-st window) #}
         {# In 'wait' state we prioritize keeping the full ho runtime #}
@@ -969,13 +985,15 @@ actions:
           %}
             {% set res.log_msg = res.log_msg + ['Automation switched to state force running by emhass sensor (1100)'] %}
             {% set res.automation_action = 'running' %}
+          {# The stop sensor can still hold the consumption from before the switch-off, so it only counts while the control entity is on #}
           {% elif
             config.emhass_us == 'wait' and
             (config.device_type != 'go-e' or config.goe_pluged_binary_sensor_value == true) and
             (
               (
                 config.stop_sensor_value >= config.stop_sensor_threshold and
-                config.status_sensor_value == 'wait'
+                config.status_sensor_value == 'wait' and
+                (config.update_sensor_type not in ['switch', 'input_boolean'] or config.update_sensor_value == 'on')
               ) or (
                 config.trigger_sensor_value > 0
               )

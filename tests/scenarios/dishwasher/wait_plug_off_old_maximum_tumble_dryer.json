@@ -1,0 +1,44 @@
+{
+    "_comment": "Case 1: wait, plug switched off, stop sensor (10 min maximum) still holds the old value, no planned power. Must stay in wait (1030).",
+    "base_mock": "tests/mocks/emhass_basic_trigger_mock.json",
+    "example_inputs": "examples/blueprints/emhass_basic_trigger_tumble_dryer.yaml",
+    "overrides": {
+        "input_select.tumble_dryer_emhass_status": {
+            "state": "wait",
+            "last_changed": "2026-12-26T08:43:32+01:00"
+        },
+        "input_text.tumble_dryer_emhass_json": "{\"po\":1600,\"ho\":2.0,\"st\":0,\"et\":20,\"se\":false,\"si\":true,\"mp\":400,\"pe\":0,\"us\":\"wait\",\"ss\":1798271012,\"needs_optim\":false}",
+        "sensor.tz3000_2putqrmw_ts011f_leistung": "0",
+        "sensor.waschetrocknerstatistik10": "637",
+        "switch.tz3000_2putqrmw_ts011f": "off",
+        "sensor.p_deferrable1": {
+            "state": "0",
+            "attributes": {
+                "deferrables_schedule": [
+                    { "p_deferrable1": 0, "date": "2026-12-26T08:45:00+01:00" },
+                    { "p_deferrable1": 0, "date": "2026-12-26T09:00:00+01:00" },
+                    { "p_deferrable1": 1600, "date": "2026-12-26T11:45:00+01:00" },
+                    { "p_deferrable1": 1600, "date": "2026-12-26T12:00:00+01:00" }
+                ]
+            }
+        }
+    },
+    "trigger": {
+        "id": "input_sensor_value_changed",
+        "entity_id": "sensor.p_deferrable1"
+    },
+    "now": "2026-12-26T08:45:50+01:00",
+    "expected": {
+        "log": "Automation stays in state wait (1030)",
+        "context": {
+            "target_status": "wait",
+            "sensor": {
+                "name": "switch.tz3000_2putqrmw_ts011f",
+                "value_switch": "off"
+            },
+            "target_json": {
+                "us": "wait"
+            }
+        }
+    }
+}

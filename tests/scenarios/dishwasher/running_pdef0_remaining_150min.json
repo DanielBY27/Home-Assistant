@@ -1,0 +1,61 @@
+{
+    "_comment": "Case 8: running for 150 min (longer than ho), current slot 0 W, later slots planned. At least one time step remains.",
+    "base_mock": "tests/mocks/emhass_basic_trigger_mock.json",
+    "example_inputs": "examples/blueprints/emhass_basic_trigger_washing_machine.yaml",
+    "overrides": {
+        "input_select.washing_machine_emhass_status": {
+            "state": "running",
+            "last_changed": "2026-12-26T06:30:00+01:00"
+        },
+        "input_text.washing_machine_emhass_json": "{\"po\":600,\"ho\":2.0,\"st\":0,\"et\":20,\"se\":false,\"si\":true,\"mp\":100,\"pe\":0,\"us\":\"running\",\"ss\":1798261200,\"needs_optim\":false}",
+        "sensor.waschmaschine_leistung_2": "400",
+        "sensor.waschmaschinestatistik10": "450",
+        "switch.waschmaschine_2": "on",
+        "sensor.p_deferrable2": {
+            "state": "0",
+            "attributes": {
+                "deferrables_schedule": [
+                    { "p_deferrable2": 0, "date": "2026-12-26T09:00:00+01:00" },
+                    { "p_deferrable2": 0, "date": "2026-12-26T09:15:00+01:00" },
+                    { "p_deferrable2": 0, "date": "2026-12-26T09:30:00+01:00" },
+                    { "p_deferrable2": 0, "date": "2026-12-26T09:45:00+01:00" },
+                    { "p_deferrable2": 0, "date": "2026-12-26T10:00:00+01:00" },
+                    { "p_deferrable2": 0, "date": "2026-12-26T10:15:00+01:00" },
+                    { "p_deferrable2": 0, "date": "2026-12-26T10:30:00+01:00" },
+                    { "p_deferrable2": 0, "date": "2026-12-26T10:45:00+01:00" },
+                    { "p_deferrable2": 0, "date": "2026-12-26T11:00:00+01:00" },
+                    { "p_deferrable2": 0, "date": "2026-12-26T11:15:00+01:00" },
+                    { "p_deferrable2": 0, "date": "2026-12-26T11:30:00+01:00" },
+                    { "p_deferrable2": 600, "date": "2026-12-26T11:45:00+01:00" },
+                    { "p_deferrable2": 600, "date": "2026-12-26T12:00:00+01:00" },
+                    { "p_deferrable2": 600, "date": "2026-12-26T12:15:00+01:00" },
+                    { "p_deferrable2": 600, "date": "2026-12-26T12:30:00+01:00" },
+                    { "p_deferrable2": 600, "date": "2026-12-26T12:45:00+01:00" },
+                    { "p_deferrable2": 600, "date": "2026-12-26T13:00:00+01:00" },
+                    { "p_deferrable2": 600, "date": "2026-12-26T13:15:00+01:00" },
+                    { "p_deferrable2": 600, "date": "2026-12-26T13:30:00+01:00" },
+                    { "p_deferrable2": 0, "date": "2026-12-26T13:45:00+01:00" }
+                ]
+            }
+        }
+    },
+    "trigger": {
+        "id": "input_sensor_value_changed",
+        "entity_id": "sensor.p_deferrable2"
+    },
+    "now": "2026-12-26T09:00:00+01:00",
+    "expected": {
+        "context": {
+            "target_status": "running",
+            "sensor": {
+                "value_switch": "on"
+            },
+            "target_json": {
+                "us": "running",
+                "st": 0,
+                "ho": 0.25,
+                "et": 1
+            }
+        }
+    }
+}
