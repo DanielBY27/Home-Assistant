@@ -423,13 +423,42 @@ button_card_templates:
         box-sizing: border-box !important;
         text-align: right !important;
       }
+  ventilation_config:
+    variables:
+      vent_humidity_limit: 55
+      vent_rooms:
+      - hum: sensor.wohnzimmer_thermostat_luftfeuchtigkeit
+        advice: sensor.wohnzimmer_wohnzimmer_thermal_comfort_ventilation_advice
+      - hum: sensor.kuche_thermostat_luftfeuchtigkeit
+        advice: sensor.kuche_kuche_thermal_comfort_ventilation_advice
+      - hum: sensor.stefan_thermostat_luftfeuchtigkeit
+        advice: sensor.stefan_stefan_thermal_comfort_ventilation_advice
+      - hum: sensor.simon_thermostat_luftfeuchtigkeit
+        advice: sensor.simon_simon_thermal_comfort_ventilation_advice
+      - hum: sensor.lukas_thermostat_luftfeuchtigkeit
+        advice: sensor.lukas_lukas_thermal_comfort_ventilation_advice
+      - hum: sensor.buro_thermostat_luftfeuchtigkeit
+        advice: sensor.buro_buro_thermal_comfort_ventilation_advice
   weather_footer_bar:
+    template: ventilation_config
     triggers_update:
     - weather.forecast_home_2
     - sensor.thermometer_garden_temperatur
     - sensor.thermometer_garden_luftfeuchtigkeit
     - sensor.sun_next_rising
     - sensor.sun_next_setting
+    - sensor.wohnzimmer_thermostat_luftfeuchtigkeit
+    - sensor.wohnzimmer_wohnzimmer_thermal_comfort_ventilation_advice
+    - sensor.kuche_thermostat_luftfeuchtigkeit
+    - sensor.kuche_kuche_thermal_comfort_ventilation_advice
+    - sensor.stefan_thermostat_luftfeuchtigkeit
+    - sensor.stefan_stefan_thermal_comfort_ventilation_advice
+    - sensor.simon_thermostat_luftfeuchtigkeit
+    - sensor.simon_simon_thermal_comfort_ventilation_advice
+    - sensor.lukas_thermostat_luftfeuchtigkeit
+    - sensor.lukas_lukas_thermal_comfort_ventilation_advice
+    - sensor.buro_thermostat_luftfeuchtigkeit
+    - sensor.buro_buro_thermal_comfort_ventilation_advice
     show_icon: false
     show_name: false
     styles:
@@ -522,6 +551,32 @@ button_card_templates:
 
           const pillStyle = 'display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:12px;background:var(--secondary-background-color, rgba(128,128,128,0.1));border:1px solid var(--divider-color, rgba(128,128,128,0.18));font-size:12px;font-weight:600;color:var(--primary-text-color);';
 
+          const ventGreen = '#4caf50';
+          const ventRed = '#f44336';
+          const ventGrey = 'var(--secondary-text-color)';
+          const knownAdvice = ['drier_outside', 'similar', 'more_humid_outside', 'condensation_risk'];
+          let validHumCount = 0;
+          let validAdviceCount = 0;
+          let needCount = 0;
+          let drierCount = 0;
+          let benefitCount = 0;
+          variables.vent_rooms.forEach((room) => {
+            const roomHum = states[room.hum] ? parseFloat(states[room.hum].state) : NaN;
+            const roomAdvice = states[room.advice] ? states[room.advice].state : null;
+            const hasNeed = !isNaN(roomHum) && roomHum > variables.vent_humidity_limit;
+            const isDrier = roomAdvice === 'drier_outside';
+            if (!isNaN(roomHum)) validHumCount++;
+            if (knownAdvice.includes(roomAdvice)) validAdviceCount++;
+            if (hasNeed) needCount++;
+            if (isDrier) drierCount++;
+            if (hasNeed && isDrier) benefitCount++;
+          });
+          const needText = validHumCount > 0 ? needCount : '–';
+          const needColor = validHumCount === 0 ? ventGrey : (needCount > 0 ? ventRed : ventGreen);
+          const benefitText = validAdviceCount > 0 ? benefitCount : '–';
+          const benefitOk = needCount > 0 ? benefitCount > 0 : drierCount > 0;
+          const benefitColor = validAdviceCount === 0 ? ventGrey : (benefitOk ? ventGreen : ventRed);
+
           return `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
               <div style="display:flex;align-items:center;gap:12px;">
@@ -556,6 +611,15 @@ button_card_templates:
                   <span>${fmtTime(sunRiseSt)}</span>
                   <ha-icon icon="mdi:weather-sunset-down" style="--mdc-icon-size:16px;color:#ff9800;margin-left:4px;"></ha-icon>
                   <span>${fmtTime(sunSetSt)}</span>
+                </div>
+                <div style="${pillStyle}" title="Räume mit Lüftungsbedarf">
+                  <ha-icon icon="mdi:window-open" style="--mdc-icon-size:16px;color:${needColor};"></ha-icon>
+                  <span style="color:${needColor};">${needText}</span>
+                </div>
+                <div style="${pillStyle}" title="Davon jetzt sinnvoll zu lüften">
+                  <ha-icon icon="mdi:window-open" style="--mdc-icon-size:16px;color:${benefitColor};"></ha-icon>
+                  <ha-icon icon="mdi:weather-windy" style="--mdc-icon-size:16px;color:${benefitColor};"></ha-icon>
+                  <span style="color:${benefitColor};">${benefitText}</span>
                 </div>
                 <div style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--secondary-background-color, rgba(128,128,128,0.12));color:var(--secondary-text-color);">
                   <ha-icon icon="mdi:arrow-expand" style="--mdc-icon-size:16px;"></ha-icon>
@@ -1117,6 +1181,7 @@ button_card_templates:
       - font-weight: 700
       - color: var(--primary-text-color)
   room_header_card:
+    template: ventilation_config
     triggers_update: all
     show_icon: false
     show_name: false
@@ -1190,6 +1255,40 @@ button_card_templates:
               <div style="${chipBase}">
                 <ha-icon icon="mdi:water-percent" style="--mdc-icon-size:18px;color:#29b6f6;"></ha-icon>
                 <span>${Math.round(parseFloat(humVal))} %</span>
+              </div>
+            `;
+          }
+          if (variables && variables.vent_advice_sensor) {
+            const ventGreen = '#4caf50';
+            const ventRed = '#f44336';
+            const ventGrey = 'var(--secondary-text-color)';
+            const ventHum = parseFloat(humVal);
+            const ventAdvice = getVal(variables.vent_advice_sensor);
+            let needColor = ventGrey;
+            let needText = '–';
+            if (!isNaN(ventHum)) {
+              const hasNeed = ventHum > variables.vent_humidity_limit;
+              needColor = hasNeed ? ventRed : ventGreen;
+              needText = hasNeed ? 'Lüften notwendig' : 'Kein Bedarf';
+            }
+            let benefitColor = ventGrey;
+            let benefitText = '–';
+            if (ventAdvice === 'drier_outside') {
+              benefitColor = ventGreen;
+              benefitText = 'Lüften sinnvoll';
+            } else if (['similar', 'more_humid_outside', 'condensation_risk'].includes(ventAdvice)) {
+              benefitColor = ventRed;
+              benefitText = 'Nicht lüften';
+            }
+            chips += `
+              <div style="${chipBase}" title="Lüftungsbedarf">
+                <ha-icon icon="mdi:window-open" style="--mdc-icon-size:18px;color:${needColor};"></ha-icon>
+                <span style="color:${needColor};">${needText}</span>
+              </div>
+              <div style="${chipBase}" title="Lüften sinnvoll?">
+                <ha-icon icon="mdi:window-open" style="--mdc-icon-size:18px;color:${benefitColor};"></ha-icon>
+                <ha-icon icon="mdi:weather-windy" style="--mdc-icon-size:18px;color:${benefitColor};"></ha-icon>
+                <span style="color:${benefitColor};">${benefitText}</span>
               </div>
             `;
           }
@@ -4834,6 +4933,7 @@ views:
               room_icon: mdi:sofa-outline
               temp_sensor: sensor.wohnzimmer_thermostat_temperatur
               hum_sensor: sensor.wohnzimmer_thermostat_luftfeuchtigkeit
+              vent_advice_sensor: sensor.wohnzimmer_wohnzimmer_thermal_comfort_ventilation_advice
               win_sensor: binary_sensor.terrassentur_2
               win2_sensor: binary_sensor.fenster_6
               smoke_sensor: binary_sensor.wohnzimmer_rauchmelder_garten_rauchalarm
@@ -5662,6 +5762,7 @@ views:
               room_icon: mdi:fridge-outline
               temp_sensor: sensor.kuche_thermostat_temperatur
               hum_sensor: sensor.kuche_thermostat_luftfeuchtigkeit
+              vent_advice_sensor: sensor.kuche_kuche_thermal_comfort_ventilation_advice
               win_sensor: binary_sensor.terrassentur
           - type: custom:button-card
             template: room_grid_wrapper
@@ -7239,6 +7340,7 @@ views:
               person_entity: person.stefan
               temp_sensor: sensor.stefan_thermostat_temperatur
               hum_sensor: sensor.stefan_thermostat_luftfeuchtigkeit
+              vent_advice_sensor: sensor.stefan_stefan_thermal_comfort_ventilation_advice
               win_sensor: binary_sensor.fenster_4
               smoke_sensor: binary_sensor.stefan_rauchmelder
           - type: custom:button-card
@@ -8014,6 +8116,7 @@ views:
               person_entity: person.simon
               temp_sensor: sensor.simon_thermostat_temperatur
               hum_sensor: sensor.simon_thermostat_luftfeuchtigkeit
+              vent_advice_sensor: sensor.simon_simon_thermal_comfort_ventilation_advice
               win_sensor: binary_sensor.fenster_3
               smoke_sensor: binary_sensor.simon_rauchmelder
           - type: custom:button-card
@@ -8796,6 +8899,7 @@ views:
               person_entity: person.lukas
               temp_sensor: sensor.lukas_thermostat_temperatur
               hum_sensor: sensor.lukas_thermostat_luftfeuchtigkeit
+              vent_advice_sensor: sensor.lukas_lukas_thermal_comfort_ventilation_advice
               win_sensor: binary_sensor.fenster_2
               smoke_sensor: binary_sensor.lukas_rauchmelder
           - type: custom:button-card
@@ -9591,6 +9695,7 @@ views:
               room_icon: mdi:desk
               temp_sensor: sensor.buro_thermostat_temperatur
               hum_sensor: sensor.buro_thermostat_luftfeuchtigkeit
+              vent_advice_sensor: sensor.buro_buro_thermal_comfort_ventilation_advice
               win_sensor: binary_sensor.fenster
               smoke_sensor: binary_sensor.buro_rauchmelder
           - type: custom:button-card
