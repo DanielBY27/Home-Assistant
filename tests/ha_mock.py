@@ -67,6 +67,19 @@ class HomeAssistantMockEnv:
         self.env.filters['is_number'] = self.filter_is_number
         self.env.globals['expand'] = self.mock_expand
 
+        # HA offers average() as filter and global
+        self.env.filters['average'] = self.filter_average
+        self.env.globals['average'] = self.filter_average
+
+    def filter_average(self, *args, default=None):
+        values = args[0] if len(args) == 1 and not isinstance(args[0], (int, float)) else args
+        values = list(values)
+        if not values:
+            if default is None:
+                raise ValueError("average of an empty list without default")
+            return default
+        return sum(float(v) for v in values) / len(values)
+
     def mock_now(self):
         return datetime.datetime.fromisoformat(self.mock_data["now"])
 

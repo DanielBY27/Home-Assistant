@@ -5,77 +5,116 @@
 # (the suffix after "template" is free; it avoids a duplicate "template:" key next to the existing include)
 # The attributes are for dashboards/diagnostics only. Consumers (Kostal min SoC controller, Modbus
 # writer, kiosk dashboard) read just the state: LOW_COST / MODERATE / HIGH_COST.
+# Only the block condition below reads an attribute of this sensor (hour_start).
 #
-# Rules (in this order):
-#   1. current price < low_cost_threshold_eur                       -> LOW_COST
-#   2. current price > min_forecast_price / eta_total + weight      -> HIGH_COST (discharge break-even)
+# Rules (in this order), hour price = mean of the forecast slots of the current clock hour:
+#   1. hour price < low_cost_threshold_eur                          -> LOW_COST
+#   2. hour price > min_forecast_price / eta_total + weight         -> HIGH_COST (discharge break-even)
 #   3. otherwise                                                    -> MODERATE
 # Why LOW_COST first: a price below the fixed threshold must always allow grid charging, even when a
 # very low forecast minimum pushes the break-even below that threshold.
 #
-# `variables` are rendered once when the configuration is loaded or reloaded (state-based template),
-# so they only hold constants. Keep the efficiencies and the weight in sync with the EMHASS inputs in
-# examples/blueprints/emhass_basic_blueprint.yaml (battery 0.944, inverter 0.965, weight 0.02).
-# Changing a constant needs `template.reload`.
-- variables:
+# Evaluation: once per hour at hh:00:05, or directly after a template reload if the hour has no result
+# yet. Why trigger-based: later in the hour its past slots are no longer in the forecast, so the mean
+# would drift. If the evaluation fails or Home Assistant was restarting, the sensor retries every
+# 5 minutes until the hour has a result.
+#
+# `variables` are rendered on every trigger that passes the condition (trigger-based template). They
+# hold the constants and all values shared by state and attributes. Keep the efficiencies and the
+# weight in sync with the EMHASS inputs in examples/blueprints/emhass_basic_blueprint.yaml
+# (battery 0.944, inverter 0.965, weight 0.02).
+# Changing a constant needs `template.reload` and takes effect at the next full hour at the latest.
+- triggers:
+    # Second 5: the Kostal min SoC controller runs at second 10 and must already see the new tier
+    - trigger: time_pattern
+      minutes: "/5"
+      seconds: 5
+    # Gives the sensor a value right after a template reload instead of at the next 5-minute mark
+    - trigger: event
+      event_type: event_template_reloaded
+  conditions:
+    # Skip when the current hour already has a result. Block `variables` are not available here.
+    # An unavailable sensor has no attributes, so a failed evaluation is retried.
+    - condition: template
+      value_template: >
+        {{ state_attr('sensor.energy_price_tier', 'hour_start')
+           != now().replace(minute=0, second=0, microsecond=0).isoformat() }}
+  variables:
     battery_charge_efficiency: 0.944
     battery_discharge_efficiency: 0.944
     inverter_efficiency_ac_dc: 0.965
     inverter_efficiency_dc_ac: 0.965
     weight_battery_discharge: 0.02  # EUR/kWh
-    low_cost_threshold_eur: 0.30  # EUR/kWh
+    low_cost_threshold_eur: 0.275  # EUR/kWh
+    eta_total: >
+      {{ battery_charge_efficiency * battery_discharge_efficiency
+         * inverter_efficiency_ac_dc * inverter_efficiency_dc_ac }}
+    hour_start: "{{ now().replace(minute=0, second=0, microsecond=0).isoformat() }}"
+    # Mean price of the current clock hour (EUR/kWh), none without a numeric price.
+    # Timestamps instead of local datetimes keep the hour exactly 1 h long when DST ends.
+    hour_price_eur: >
+      {% set start = as_timestamp(hour_start) %}
+      {% set ns = namespace(prices=[]) %}
+      {% for slot in state_attr('sensor.unit_load_cost', 'unit_load_cost_forecasts') | default([], true)
+         if start <= as_timestamp(slot['date'], 0) < start + 3600 %}
+        {% set ns.prices = ns.prices + [slot['unit_load_cost'] | float(none)] %}
+      {% endfor %}
+      {% set prices = ns.prices | reject('none') | list %}
+      {{ prices | average if prices else none }}
+    # Lowest price of the whole forecast (EUR/kWh), none without a numeric price
+    min_price_eur: >
+      {% set prices = state_attr('sensor.unit_load_cost', 'unit_load_cost_forecasts')
+         | default([], true) | map(attribute='unit_load_cost') | map('float', none) | reject('none') | list %}
+      {{ prices | min if prices else none }}
+    break_even_eur: >
+      {{ min_price_eur / eta_total + weight_battery_discharge if min_price_eur is not none else none }}
+    tier: >
+      {% if hour_price_eur is none %}
+        {{ none }}
+      {% elif hour_price_eur < low_cost_threshold_eur %}
+        {{ "LOW_COST" }}
+      {% elif hour_price_eur > break_even_eur %}
+        {{ "HIGH_COST" }}
+      {% else %}
+        {{ "MODERATE" }}
+      {% endif %}
   sensor:
     - name: "Energy Price Tier"
       unique_id: energy_price_tier
       icon: mdi:currency-eur
-      # Available only with a numeric current price and at least one numeric forecast price
-      availability: >
-        {% set prices = state_attr('sensor.unit_load_cost', 'unit_load_cost_forecasts')
-           | default([], true) | map(attribute='unit_load_cost') | map('float', none) | reject('none') | list %}
-        {{ is_number(states('sensor.unit_load_cost')) and (prices | count) > 0 }}
-      state: >
-        {% set min_price_eur = state_attr('sensor.unit_load_cost', 'unit_load_cost_forecasts')
-           | default([], true) | map(attribute='unit_load_cost') | map('float', none) | reject('none') | list | min %}
-        {% set current_price_eur = states('sensor.unit_load_cost') | float(0.0) %}
-        {% set eta_total = battery_charge_efficiency * battery_discharge_efficiency
-           * inverter_efficiency_ac_dc * inverter_efficiency_dc_ac %}
-        {% set break_even_eur = (min_price_eur / eta_total) + weight_battery_discharge %}
-        {% if current_price_eur < low_cost_threshold_eur %}
-          {{ "LOW_COST" }}
-        {% elif current_price_eur > break_even_eur %}
-          {{ "HIGH_COST" }}
-        {% else %}
-          {{ "MODERATE" }}
-        {% endif %}
+      # Available only with at least one numeric price in the current hour (implies a forecast minimum)
+      availability: "{{ hour_price_eur is not none }}"
+      state: "{{ tier }}"
       attributes:
-        # Current grid electricity price (ct/kWh)
-        current_price_ct: >
-          {{ (states('sensor.unit_load_cost') | float(0.0) * 100) | round(2) }}
+        # Mean grid electricity price of the evaluated hour (ct/kWh)
+        current_price_ct: "{{ (hour_price_eur * 100) | round(2) if hour_price_eur is not none else none }}"
         # Lowest electricity price in the current EMHASS forecast horizon (ct/kWh)
-        min_forecast_price_ct: >
-          {% set prices = state_attr('sensor.unit_load_cost', 'unit_load_cost_forecasts')
-             | default([], true) | map(attribute='unit_load_cost') | map('float', none) | reject('none') | list %}
-          {{ ((prices | min) * 100) | round(2) if prices else none }}
+        min_forecast_price_ct: "{{ (min_price_eur * 100) | round(2) if min_price_eur is not none else none }}"
         # Price above which discharging the battery pays off (ct/kWh)
-        break_even_price_ct: >
-          {% set prices = state_attr('sensor.unit_load_cost', 'unit_load_cost_forecasts')
-             | default([], true) | map(attribute='unit_load_cost') | map('float', none) | reject('none') | list %}
-          {% set eta_total = battery_charge_efficiency * battery_discharge_efficiency
-             * inverter_efficiency_ac_dc * inverter_efficiency_dc_ac %}
-          {{ (((prices | min / eta_total) + weight_battery_discharge) * 100) | round(2) if prices else none }}
-        # Current price minus break-even (positive = discharge profitable) (ct/kWh)
+        break_even_price_ct: "{{ (break_even_eur * 100) | round(2) if break_even_eur is not none else none }}"
+        # Hour price minus break-even (positive = discharge profitable) (ct/kWh)
         distance_to_break_even_ct: >
-          {% set prices = state_attr('sensor.unit_load_cost', 'unit_load_cost_forecasts')
-             | default([], true) | map(attribute='unit_load_cost') | map('float', none) | reject('none') | list %}
-          {% set eta_total = battery_charge_efficiency * battery_discharge_efficiency
-             * inverter_efficiency_ac_dc * inverter_efficiency_dc_ac %}
-          {% set break_even_eur = (prices | min / eta_total) + weight_battery_discharge if prices else none %}
-          {{ ((states('sensor.unit_load_cost') | float(0.0) - break_even_eur) * 100) | round(2) if prices else none }}
+          {{ ((hour_price_eur - break_even_eur) * 100) | round(2) if hour_price_eur is not none else none }}
         # Combined round-trip efficiency including battery and inverter losses (%)
-        total_efficiency_pct: >
-          {{ (battery_charge_efficiency * battery_discharge_efficiency
-              * inverter_efficiency_ac_dc * inverter_efficiency_dc_ac * 100) | round(1) }}
+        total_efficiency_pct: "{{ (eta_total * 100) | round(1) }}"
         # Configured EMHASS discharge penalty cost (EUR/kWh)
         weight_battery_discharge: "{{ weight_battery_discharge }}"
         # Fixed threshold below which the price is LOW_COST (EUR/kWh)
         low_cost_threshold_eur: "{{ low_cost_threshold_eur }}"
+        # Start of the evaluated hour (ISO timestamp), also read by the block condition
+        hour_start: "{{ hour_start }}"
+        # Comparison that led to the tier; only the printed prices are rounded
+        reason: >
+          {% if tier is not none %}
+            {% set price = '%.2f' | format(hour_price_eur * 100) %}
+            {% set limit = '%.2f' | format(low_cost_threshold_eur * 100) %}
+            {% set break_even = '%.2f' | format(break_even_eur * 100) %}
+            {% if tier == 'LOW_COST' %}
+              {{ 'LOW_COST: %s ct < %s ct (fixed limit)' | format(price, limit) }}
+            {% elif tier == 'HIGH_COST' %}
+              {{ 'HIGH_COST: %s ct > %s ct (%.2f ct / %.2f + %.2f ct)' | format(price, break_even,
+                 min_price_eur * 100, eta_total, weight_battery_discharge * 100) }}
+            {% else %}
+              {{ 'MODERATE: %s ct <= %s ct <= %s ct (fixed limit to break-even)' | format(limit, price, break_even) }}
+            {% endif %}
+          {% endif %}
