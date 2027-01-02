@@ -46,9 +46,9 @@ Record installed vs target version from `update.emhass_update` or:
 Inspect release notes via `ha_manage_updates(action="get", entity_ids=["update.emhass_update"], include_release_notes=True)` or GitHub tags (`davidusb-geek/emhass`).
 - **HTTP Status Codes:** EMHASS ≥v0.18 returns `200` instead of `201`. Ensure `blueprints/automation/emhass_basic.yaml` checks `response.status not in [200, 201]`.
 - **API Token Authentication (EMHASS ≥v0.18.10):** Every request except `/healthz`, `/login` and `/logout` requires `Authorization: Bearer <token>`. `rest_command.emhass_rest_command` must include `headers: Authorization: !secret emhass_api_token` with `emhass_api_token: "Bearer <token>"` in `secrets.yaml`. Fallback: `EMHASS_API_AUTH_DISABLED=true` (not recommended).
-- **Parameter Additions:** Verify `DEF_LOAD_ARRAY_PARAMS` in `emhass/utils.py` and `config_defaults.json`. Pad new deferrable load arrays with `([default] * (trigger_objs | length))` in `result_data.save`.
+- **Parameter Additions:** Verify `DEF_LOAD_ARRAY_PARAMS` in `emhass/utils.py` and `config_defaults.json`. The blueprint does not write the configuration: set new options in the EMHASS UI and update [examples/emhass.json](../../../examples/emhass.json). Only per-load arrays that need a runtime value belong in `result_data.optim`.
 - **Private Data Folder (EMHASS ≥v0.20.0):** Generated files (`opt_res_latest.csv`, `plan_latest.json`, `last_run.json`, `action_logs.txt`, `battery_identification.json`, `.pkl` models) are written only to the private `/data` folder; `data_path` (`/share`) is input-only (CSV). Leftover copies in `/share` can be deleted. ML models are re-fitted automatically because the blueprint runs `forecast-model-fit` on every run; the battery identification starts from scratch (a stored estimate from `/share` is not read, and a first fit may be rejected by the sanity check, keeping the configured battery values).
-- **`continual_publish` (EMHASS ≥v0.20.0):** The publish loop starts only if `continual_publish: true` is saved in `config.json`; the blueprint passes it as a runtime parameter only (`emhass_config_continual_publish`), which no longer starts it.
+- **`continual_publish` (EMHASS ≥v0.20.0):** The publish loop starts only if `continual_publish: true` is saved in `config.json` (set in the EMHASS UI, currently `false`); the blueprint does not send it and publishes by its own timer.
 - **Frame & Host Guards (EMHASS ≥v0.20.0):** Embedding EMHASS from another origin/port (iframe/webpage card on `:8123` → `:5000`) is blocked unless `emhass_frame_ancestors` is set (e.g., `http://homeassistant.local:8123`). Access via non-local hostnames (Tailscale, Cloudflared, reverse proxy) may need `emhass_allowed_hosts`. Both add-on options are currently empty (unchanged behavior). Parameter limits (`PARAM_BOUNDS`) return `400` when exceeded.
 - **ML Daily Lags (EMHASS ≥v0.22.0):** With 30 days of training data or more, `forecast-model-fit` automatically adds the same time of day of the 7 previous days to the lags (no option to disable it). Compare `Prediction R2 score` before and after the update; the first v0.22.0 fit here dropped from -0.14 to -3.96.
 - **Load Names (EMHASS ≥v0.22.0):** New per-load array `deferrable_load_names` needs no blueprint padding, EMHASS pads it itself. The built-in scheduler (`scheduler_enabled`) is off by default and must stay off, the blueprint is the only scheduler.
@@ -76,7 +76,7 @@ Inspect release notes via `ha_manage_updates(action="get", entity_ids=["update.e
    // Tool: ha_call_service
    { "domain": "automation", "service": "trigger", "entity_id": "automation.emhass_basic_automation" }
    ```
-3. Verify trace via `ha_get_automation_traces(automation_id="automation.emhass_basic_automation", limit=1)`. All actions (`Save`, `Forecast`, `Optimization`, `Publish`) must succeed (`execution: finished`).
+3. Verify trace via `ha_get_automation_traces(automation_id="automation.emhass_basic_automation", limit=1)`. All actions (`Forecast`, `Optimization`, `Publish`) must succeed (`execution: finished`).
 
 ### 9. Temporarily Disable Failure Notifications
 Suppress failure notifications before the update:
@@ -137,7 +137,7 @@ Suppress failure notifications before the update:
 ### 12. Error Diagnostics & Remediation (If Needed)
 - **Dry-Run API (EMHASS ≥v0.18.7):** `POST /api/v1/dry-run/<action>` (e.g., `/api/v1/dry-run/dayahead-optim`) solves and returns the plan directly in the HTTP response without writing any files or updating Home Assistant entities (`feat: dry run: POST /api/v1/dry-run/<action> solves and returns the plan, writing nothing`). Ideal for isolated root-cause analysis and testing runtime payloads without side effects.
 - View container logs directly: `ssh homeassistant "docker logs addon_5b918bf2_emhass --tail 100"`
-- Check stored JSON: `ssh homeassistant "cat /config/config.json"` (EMHASS ≥v0.19 resolves `/config/config.json` first, legacy `/share/config.json` second; verify in the add-on startup log line `The config path is`)
+- Check stored JSON: `ssh homeassistant "cat /addon_configs/5b918bf2_emhass/config.json"` and compare with [examples/emhass.json](../../../examples/emhass.json). Inside the add-on the path is `/config/config.json` (EMHASS ≥v0.19 resolves it first, legacy `/share/config.json` second; verify in the add-on startup log line `The config path is`)
 - Rollback if critical failure cannot be solved:
   ```json
   // Tool: ha_manage_backup

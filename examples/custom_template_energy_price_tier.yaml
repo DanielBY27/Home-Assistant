@@ -21,7 +21,7 @@
 #
 # `variables` are rendered on every trigger that passes the condition (trigger-based template). They
 # hold the constants and all values shared by state and attributes. Keep the efficiencies and the
-# weight in sync with the EMHASS inputs in examples/blueprints/emhass_basic_blueprint.yaml
+# weight in sync with the EMHASS configuration, reference copy in examples/emhass.json
 # (battery 0.944, inverter 0.965, weight 0.02).
 # Changing a constant needs `template.reload` and takes effect at the next full hour at the latest.
 - triggers:

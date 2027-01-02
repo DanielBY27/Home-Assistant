@@ -62,53 +62,15 @@ use_blueprint:
       - input_text.washing_machine_emhass_json
       - input_text.water_bioler_emhass_json
       - input_text.wallbox_emhass_json
-    emhass_config_battery_discharge_power_max: 6000
-    emhass_config_battery_charge_power_max: 10000
-    emhass_config_battery_nominal_energy_capacity: 20400
-    emhass_config_sensor_power_photovoltaics: sensor.scb_sum_power_of_all_pv_dc_inputs
-    emhass_config_sensor_power_load_no_var_loads: sensor.emhass_config_home_power_no_var_loads
-    emhass_config_load_forecast_method: mlforecaster
-    save_timer_hours: '5'
-    save_timer_minutes: '28'
-    enable_save_timer: true
     enable_forecast_timer: true
     forecast_timer_hours: '5'
     forecast_timer_minutes: '38'
     enable_publish_timer: true
-    emhass_config_optimization_time_step: '15'
-    emhass_config_historic_days_to_retrieve: 60
     emhass_config_mlforecaster_payload_overwrite: '{"split_date_delta": "60h", "sklearn_model": "GradientBoostingRegressor"}'
     automation_logger_level: INFO
     automation_trace_count: 30
     automation_started_manually: log
-    emhass_config_inverter_ac_output_max: 10000
-    emhass_config_inverter_ac_input_max: 10000
-    emhass_config_set_nocharge_from_grid: false
-    emhass_config_battery_minimum_state_of_charge: 0.1
     notify_group_name: parents_mobile_phones
     enable_optim_failure_notification: true
-    emhass_config_set_nodischarge_to_grid: true
-    emhass_config_compute_curtailment: true
-    emhass_config_costfun: cost
-    emhass_config_photovoltaic_production_sell_price: 0.082
     emhass_host: 127.0.0.1
-    emhass_config_weight_battery_discharge: 0.02
-    emhass_config_inverter_efficiency_dc_ac: 0.965
-    emhass_config_inverter_efficiency_ac_dc: 0.965
-    emhass_config_set_use_adjusted_pv: true
-    emhass_config_sensor_power_battery: sensor.scb_battery_power
     emhass_config_sensor_battery_state_of_charge: sensor.scb_battery_soc
-    emhass_config_battery_identification_trust_tier: suggest
-    emhass_config_battery_target_state_of_charge: >-
-      {%- set current_month = now().month -%}
-      {%- set winter_months = [10, 11, 12, 1, 2, 3] -%}
-      {%- set winter_target_soc = 0.35 -%}
-      {%- set summer_target_soc = 0.3 -%}
-      {%- if current_month in winter_months -%}
-        {{ winter_target_soc }}
-      {%- else -%}
-        {{ summer_target_soc }}
-      {%- endif -%}
-    emhass_config_weather_forecast_method: list
-    emhass_config_battery_discharge_efficiency: 0.944
-    emhass_config_battery_charge_efficiency: 0.944

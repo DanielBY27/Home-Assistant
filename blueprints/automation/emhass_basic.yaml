@@ -5,10 +5,14 @@ blueprint:
     It is the **only** automation that should communicate directly with the EMHASS add-on.
 
     **Core Functions:**
-    * **Manages Timers:** Controls the scheduled execution of EMHASS actions (Publish, Optimization, ML Forecast, Config Save).
-    * **Central Configuration:** Provides a UI to configure all core EMHASS parameters.
+    * **Manages Timers:** Controls the scheduled execution of EMHASS actions (Publish, Optimization, ML Forecast).
     * **Dynamic Deferrable Loads:** Collects and aggregates data from one or more `EMHASS Deferrable Load Controller` blueprints.
+    * **Runtime Data:** Sends the current battery SoC and the price and PV forecasts with every optimization.
     * **REST API Calls:** Executes the `rest_command` calls to the EMHASS API for all actions.
+
+    **EMHASS Configuration:**
+    The EMHASS configuration (battery, inverter, PV, tariff, sensors, time step) is maintained in the EMHASS web UI.
+    This blueprint never writes it. A reference copy is available in [examples/emhass.json](https://github.com/DanielBY27/Home-Assistant/blob/main/examples/emhass.json).
 
     **Requirements:**
     * The [EMHASS: Energy Management Optimization for Home Assistant](https://github.com/davidusb-geek/emhass) add-on.
@@ -77,29 +81,6 @@ blueprint:
           selector:
             text:
               multiline: false
-        enable_save_timer:
-          name: Enable Save-Config Timer (daily)
-          description: >
-            Controls whether the daily save-config trigger is enabled. This persists the settings below to your EMHASS config file.
-          default: false
-          selector:
-            boolean:
-        save_timer_hours:
-          name: Save-Config Timer - CRON Hours Pattern
-          description: >
-            Hour pattern for the EMHASS save action (e.g., 5).
-          default: "5"
-          selector:
-            text:
-              multiline: false
-        save_timer_minutes:
-          name: Save-Config Timer - CRON Minutes Pattern
-          description: >
-            Minute pattern for the EMHASS save action (e.g., 37).
-          default: "37"
-          selector:
-            text:
-              multiline: false
         automation_trace_count:
           name: Number of traces
           description: >
@@ -121,8 +102,6 @@ blueprint:
               options:
                 - label: log
                   value: log
-                - label: save
-                  value: save
                 - label: forecast
                   value: forecast
                 - label: optim
@@ -185,58 +164,69 @@ blueprint:
     grid_emhass_overwrite_config:
       name: EMHASS Runtime Overwrites
       description: >
-        These settings are injected into the EMHASS API calls, primarily for optimization.
-        They allow dynamic updates (e.g., SOC, forecasts) without saving to the main config file.
+        These settings are injected into the EMHASS API calls for optimization and ML forecast.
+        They allow dynamic updates (e.g., SOC, forecasts) without changing the EMHASS configuration.
       collapsed: true
       input:
-        emhass_config_get_data_from_home_assistant:
-          name: get_data_from_home_assistant
-          description: >
-            (Runtime) Force EMHASS to fetch fresh data from Home Assistant before acting.
-          default: true
-          selector:
-            boolean:
-        emhass_config_force_update_data:
-          name: force_update_data
-          description: >
-            (Runtime) Force EMHASS to update its internal data tables.
-          default: true
-          selector:
-            boolean:
-        emhass_config_set_forecast_to_hass:
-          name: set_forecast_to_hass
-          description: >
-            (Runtime) Controls if EMHASS writes its forecast results back to Home Assistant sensors.
-          default: true
-          selector:
-            boolean:
         emhass_config_load_cost_forecast:
           name: load_cost_forecast (Array or Template)
           description: >
-            (Runtime) Overwrites the load cost forecast. Expects a template or a JSON array (e.g., [0.3] * 48 for 48 steps).
+            (Runtime) Overwrites the load cost forecast. Expects a template, a JSON array or a single number.
+            The first entry belongs to the current time step, and the step width must match `optimization_time_step`
+            in the EMHASS configuration. Lists shorter than 300 entries are filled with the last value,
+            EMHASS ignores surplus entries.
           default:
           selector:
             text:
               multiline: true
         emhass_config_p_pv_forecast:
-          name: p_pv_forecast (Array or Template)
+          name: pv_power_forecast (Array or Template)
           description: >
-            (Runtime) Overwrites the PV production forecast. Expects a template or a JSON array (e.g., [0] * 48 for 48 steps).
+            (Runtime) Overwrites the PV production forecast in W. Expects a template, a JSON array or a single number.
+            The first entry belongs to the current time step, and the step width must match `optimization_time_step`
+            in the EMHASS configuration. Lists shorter than 300 entries are filled with 0,
+            EMHASS ignores surplus entries.
           default:
           selector:
             text:
               multiline: true
-        emhass_config_solar_forecast_kwp:
-          name: solar_forecast_kwp (Peak Power)
+        emhass_config_sensor_battery_state_of_charge:
+          name: sensor_battery_state_of_charge
           description: >
-            The peak power of your solar installation in kWp, used for Solcast/similar forecast methods.
-          default: 10
+            Your sensor entity for battery state of charge (in %). Only used to compute the runtime value
+            `soc_init` (1:1 physical SoC, limited to 10-100 %).
+          default:
           selector:
-            number:
-              min: 1
-              max: 100
-              step: 1
-              mode: box
+            entity:
+              multiple: false
+              filter:
+                domain: sensor
+        emhass_config_mlforecaster_payload_overwrite:
+          name: mlforecaster_payload_overwrite (JSON)
+          description: |
+            JSON definition to extend or overwrite the mlforecaster api (forecast-model-fit) payload. Default Payload:
+            ```
+            {
+              "num_lags": 100,
+              "perform_backtest": true on Mondays, otherwise false
+            }
+            ```
+            All other values (e.g. `var_model`, `historic_days_to_retrieve`) come from the EMHASS configuration.
+            Set `sklearn_model`, `split_date_delta` and `num_lags` here: they have no field in the EMHASS UI form,
+            and saving the form resets them to their defaults.
+
+            Hints:
+            - `num_lags` must cover one day. 100 covers the 25-hour day at 15-minute steps.
+            - To check the ML R2 value, it is best to switch to the "share" folder and run the command:
+              `awk '/Performing a machine learning forecast model fit/,/Obtaining params/' actionLogs.txt`
+            - To find out the best parameters you can use this:
+              `curl -i -H "Content-Type:application/json" -X POST -d '{"var_model": "sensor.emhass_config_home_power_no_var_loads", "historic_days_to_retrieve": 9}' http://localhost:5000/action/forecast-model-tune`
+              More details [here](https://emhass.readthedocs.io/en/latest/mlforecaster.html#the-tuning-method-with-bayesian-hyperparameter-optimization)
+          default: ""
+          selector:
+            text:
+              type: text
+              multiline: true
 
     # --- EMHASS Connection Configuration
     grid_emhass_connection_config:
@@ -297,14 +287,6 @@ blueprint:
           selector:
             text:
               type: text
-        emhass_api_save:
-          name: EMHASS Save-Config API
-          description: >
-            The EMHASS Save-Config (set-config) API Endpoint.
-          default: set-config
-          selector:
-            text:
-              type: text
         emhass_api_ml:
           name: EMHASS Forecast API
           description: >
@@ -313,715 +295,6 @@ blueprint:
           selector:
             text:
               type: text
-
-    # --- EMHASS Global Configuration
-    grid_emhass_global_config:
-      name: EMHASS Global Configuration
-      description: >
-        High-level settings for optimization cost function and core sensors.
-      collapsed: true
-      input:
-        emhass_config_costfun:
-          name: costfun (Cost Function)
-          description: >
-            The optimization goal (e.g., 'self-consumption', 'cost', 'profit').
-          default: self-consumption
-          selector:
-            select:
-              options:
-                - self-consumption
-                - cost
-                - profit
-        emhass_config_sensor_power_photovoltaics:
-          name: sensor_power_photovoltaics
-          description: >
-            Your main sensor entity for PV production power (in W). On Kostal Plenticore hybrid inverters,
-            use `sensor.scb_sum_power_of_all_pv_dc_inputs` (true PV power DC1 + DC2) rather than
-            `sensor.scb_solar_power` (which includes DC3 battery discharge).
-          default:
-          selector:
-            entity:
-              multiple: false
-              filter:
-                domain: sensor
-        emhass_config_sensor_power_load_no_var_loads:
-          name: sensor_power_load_no_var_loads
-          description: >
-            Your main sensor entity for house consumption (in W), *excluding* deferrable loads.
-          default:
-          selector:
-            entity:
-              multiple: false
-              filter:
-                domain: sensor
-        emhass_config_continual_publish:
-          name: continual_publish
-          description: >
-            If true, EMHASS will keep publishing data even if optimization fails.
-          default: false
-          selector:
-            boolean:
-        emhass_config_logging_level:
-          name: logging_level
-          description: >
-            The logging level for the EMHASS add-on.
-          default: INFO
-          selector:
-            select:
-              options:
-                - label: DEBUG
-                  value: DEBUG
-                - label: INFO
-                  value: INFO
-                - label: WARNING
-                  value: WARNING
-
-    # --- EMHASS System Configuration
-    grid_emhass_system_config:
-      name: EMHASS System Configuration
-      description: >
-        Core technical parameters for the EMHASS optimization model.
-      collapsed: true
-      input:
-        emhass_config_optimization_time_step:
-          name: optimization_time_step
-          description: >
-            The time step in minutes for optimization (e.g., 30). This MUST match the setting in your 'Deferrable Load' blueprints.
-            **Important**: If this is changed, the `start` and `end timestamps` in the load controllers must be adjusted (30 minutes = 2 units, 15 minutes = 4 units per hour).
-            In the automation controller, `load_cost_forecast` and `p_pv_forecast` must be adjusted (30 minutes = 48 entries, 15 minutes = 96 entries in the array).
-          default: "30"
-          selector:
-            select:
-              options:
-                - "60"
-                - "30"
-                - "15"
-        emhass_config_historic_days_to_retrieve:
-          name: historic_days_to_retrieve
-          description: |
-            Number of past days of data to retrieve from Home Assistant. However, it is advised to provide more data for better accuracy by modifying your Home Assistant recorder settings.
-            Home-Assistant recorder setting example for your configuration.yaml:
-            ```
-            recorder:
-              purge_keep_days: 60
-            ```
-            If you use this setting, you should closely monitor your Home Assistant database. To further control its size, you can use [automation](https://github.com/DanielBY27/Home-Assistant/blob/main/examples/automation/ha_database_purge.yaml).
-          default: 9
-          selector:
-            number:
-              min: 9
-              max: 60
-              step: 1
-              mode: box
-        emhass_config_load_negative:
-          name: load_negative
-          description: >
-            Allow negative load values (e.g., if your load sensor includes PV).
-          default: false
-          selector:
-            boolean:
-        emhass_config_set_zero_min:
-          name: set_zero_min
-          description: >
-            If true, clamps negative values in forecasts to zero.
-          default: true
-          selector:
-            boolean:
-        emhass_config_method_ts_round:
-          name: method_ts_round
-          description: >
-            Method for timestamp rounding. 'nearest' is recommended.
-          default: nearest
-          selector:
-            select:
-              options:
-                - nearest
-        emhass_config_delta_forecast_daily:
-          name: delta_forecast_daily
-          description: >
-            Number of days to forecast (1 = today, 2 = today and tomorrow).
-          default: 1
-          selector:
-            number:
-              min: 1
-              max: 10
-              step: 1
-              mode: box
-        emhass_config_load_forecast_method:
-          name: load_forecast_method
-          description: >
-            Method to use for load forecasting (e.g., 'mlforecaster', 'naive', 'typical').
-          default: naive
-          selector:
-            select:
-              options:
-                - mlforecaster
-                - typical
-                - naive
-        emhass_config_mlforecaster_payload_overwrite:
-          name: mlforecaster_payload_overwrite (JSON)
-          description: |
-            JSON definition to overwrite the mlforecaster api (forecast-model-fit) payload. Default Payload:
-            ```
-            {% set step = (emhass_config_optimization_time_step | int(30)) %}
-            {% set num_lags = ((1440 * (emhass_config_delta_forecast_daily | default(1) | int(1)) + 60) / step) | int %}
-            {% set is_monday = (now().isoweekday() == 1) %}
-            {
-              "historic_days_to_retrieve": historic_days_to_retrieve,
-              "var_model": sensor_power_load_no_var_loads,
-              "sklearn_model": "KNeighborsRegressor",
-              "num_lags": num_lags,
-              "split_date_delta": "48h",
-              "perform_backtest": is_monday | bool
-            }
-            ```
-            Hints:
-            - To check the ML R2 value, it is best to switch to the "share" folder and run the command:
-              `awk '/Performing a machine learning forecast model fit/,/Obtaining params/' actionLogs.txt`
-            - To find out the best parameters you can use this:
-              `curl -i -H "Content-Type:application/json" -X POST -d '{"var_model": "sensor.emhass_config_home_power_no_var_loads", "historic_days_to_retrieve": 9}' http://localhost:5000/action/forecast-model-tune`
-              More details [here](https://emhass.readthedocs.io/en/latest/mlforecaster.html#the-tuning-method-with-bayesian-hyperparameter-optimization)
-          default: ""
-          selector:
-            text:
-              type: text
-              multiline: true
-        emhass_config_set_total_pv_sell:
-          name: set_total_pv_sell
-          description: >
-            If true, sets PV power sold to grid = total PV power - inverter self-consumption.
-          default: false
-          selector:
-            boolean:
-        emhass_config_num_threads:
-          name: num_threads
-          description: >
-            Number of threads for the solver (0 = system default).
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 100
-              step: 1
-              mode: box
-        emhass_config_lp_solver_timeout:
-          name: lp_solver_timeout
-          description: >
-            Maximum time (in seconds) allowed for the optimization solver.
-          default: 45
-          selector:
-            number:
-              min: 30
-              max: 90
-              step: 1
-              mode: box
-        emhass_config_weather_forecast_method:
-          name: weather_forecast_method
-          description: >
-            Source for weather forecast data. Use 'list' when the PV forecast is passed as a runtime list via p_pv_forecast (e.g., Solcast); EMHASS then does not use Open-Meteo for PV. Otherwise 'open-meteo'.
-          default: open-meteo
-          selector:
-            select:
-              options:
-                - open-meteo
-                - list
-        emhass_config_open_meteo_cache_max_age:
-          name: open_meteo_cache_max_age
-          description: >
-            Cache time (in minutes) for Open-Meteo weather data.
-          default: 30
-          selector:
-            number:
-              min: 10
-              max: 50
-              step: 1
-              mode: box
-        emhass_config_maximum_power_from_grid:
-          name: maximum_power_from_grid
-          description: >
-            The maximum power (in W) that can be drawn from the grid at any time.
-          default: 15000
-          selector:
-            number:
-              min: 5000
-              max: 100000
-              step: 1000
-              mode: box
-        emhass_config_maximum_power_to_grid:
-          name: maximum_power_to_grid
-          description: >
-            The maximum power (in W) that can be fed into the grid at any time.
-          default: 9000
-          selector:
-            number:
-              min: 5000
-              max: 100000
-              step: 1000
-              mode: box
-        emhass_config_inverter_is_hybrid:
-          name: inverter_is_hybrid
-          description: >
-            Set to true if you have a hybrid inverter.
-          default: true
-          selector:
-            boolean:
-        emhass_config_inverter_ac_output_max:
-          name: inverter_ac_output_max
-          description: >
-            Maximum AC output power (in W) of your inverter.
-          default: 1000
-          selector:
-            number:
-              min: 100
-              max: 20000
-              step: 100
-              mode: box
-        emhass_config_inverter_ac_input_max:
-          name: inverter_ac_input_max
-          description: >
-            Maximum AC input power (in W) of your inverter.
-          default: 1000
-          selector:
-            number:
-              min: 100
-              max: 20000
-              step: 100
-              mode: box
-        emhass_config_inverter_efficiency_dc_ac:
-          name: inverter_efficiency_dc_ac
-          description: >
-            Inverter efficiency for DC to AC conversion (e.g., 0.95).
-          default: 0.95
-          selector:
-            number:
-              min: 0.8
-              max: 1
-              step: 0.001
-              mode: box
-        emhass_config_inverter_efficiency_ac_dc:
-          name: inverter_efficiency_ac_dc
-          description: >
-            Inverter efficiency for AC to DC conversion (e.g., 0.95).
-          default: 0.95
-          selector:
-            number:
-              min: 0.8
-              max: 1
-              step: 0.001
-              mode: box
-        emhass_config_compute_curtailment:
-          name: compute_curtailment
-          description: >
-            Enable computation of PV curtailment.
-          default: false
-          selector:
-            boolean:
-
-    # --- EMHASS Tariff Configuration
-    grid_emhass_tariff_config:
-      name: EMHASS Tariff Configuration
-      description: >
-        Settings related to energy costs and feed-in tariffs.
-      collapsed: true
-      input:
-        emhass_config_load_cost_forecast_method:
-          name: load_cost_forecast_method
-          description: >
-            Method for retrieving load cost forecasts (e.g., 'hp_hc_periods' for peak/off-peak).
-          default: hp_hc_periods
-          selector:
-            select:
-              options:
-                - hp_hc_periods
-        emhass_config_load_peak_hour_periods:
-          name: load_peak_hour_periods (JSON)
-          description: >
-            JSON definition of peak hour periods.
-          default: '{"period_hp_1": [{"start": "03:00"}, {"end": "04:00"}]}'
-          selector:
-            text:
-              type: text
-              multiline: true
-        emhass_config_load_peak_hours_cost:
-          name: load_peak_hours_cost
-          description: >
-            Cost per kWh during peak hours.
-          default: 0.28
-          selector:
-            number:
-              min: 0
-              max: 5
-              step: 0.01
-              mode: box
-        emhass_config_load_offpeak_hours_cost:
-          name: load_offpeak_hours_cost
-          description: >
-            Cost per kWh during off-peak hours.
-          default: 0.28
-          selector:
-            number:
-              min: 0
-              max: 5
-              step: 0.01
-              mode: box
-        emhass_config_production_price_forecast_method:
-          name: production_price_forecast_method
-          description: >
-            Method for retrieving production (feed-in) price forecasts.
-          default: constant
-          selector:
-            select:
-              options:
-                - constant
-        emhass_config_photovoltaic_production_sell_price:
-          name: photovoltaic_production_sell_price
-          description: >
-            The price per kWh you receive for selling PV energy to the grid.
-          default: 0.1
-          selector:
-            number:
-              min: 0.0
-              max: 10.0
-              step: 0.1
-              mode: box
-
-    # --- EMHASS Solar System Configuration
-    grid_emhass_solar_system_config:
-      name: EMHASS Solar System Configuration
-      description: >
-        Detailed settings for PVLib-based solar forecasting.
-      collapsed: true
-      input:
-        emhass_config_set_use_pv:
-          name: set_use_pv
-          description: >
-            Enable or disable the use of PV forecasts in optimization.
-          default: true
-          selector:
-            boolean:
-        emhass_config_set_use_adjusted_pv:
-          name: set_use_adjusted_pv
-          description: >
-            Enable PV forecast adjustment based on historical data.
-            EMHASS trains a regression model on the history of sensor.p_pv_forecast
-            (its own published PV forecast) versus the measured PV power, and
-            corrects the forecast with it. Do NOT combine with an additional
-            external dampening (e.g. Solcast damp factors), otherwise the forecast
-            is dampened twice. Curtailed time steps are only excluded from
-            training if compute_curtailment is enabled.
-          default: false
-          selector:
-            boolean:
-        emhass_config_adjusted_pv_regression_model:
-          name: adjusted_pv_regression_model
-          description: >
-            Regression model used to learn the PV forecast correction
-            (trained on sensor.p_pv_forecast vs. measured PV power).
-          default: LassoRegression
-          selector:
-            select:
-              options:
-                - LinearRegression
-                - RidgeRegression
-                - LassoRegression
-                - ElasticNet
-                - KNeighborsRegressor
-                - DecisionTreeRegressor
-                - SVR
-                - RandomForestRegressor
-                - ExtraTreesRegressor
-                - GradientBoostingRegressor
-                - AdaBoostRegressor
-                - MLPRegressor
-        emhass_config_adjusted_pv_solar_elevation_threshold:
-          name: adjusted_pv_solar_elevation_threshold
-          description: >
-            Solar elevation threshold (degrees) for PV adjustment. Below this
-            sun elevation the correction is not applied, which avoids negative
-            or unrealistic values.
-          default: 10
-          selector:
-            number:
-              min: 0
-              max: 100
-              step: 1
-              mode: box
-        emhass_config_adjusted_pv_model_max_age:
-          name: adjusted_pv_model_max_age
-          description: >
-            Maximum age in hours of the cached PV adjustment model before it is
-            retrained.
-          default: 24
-          selector:
-            number:
-              min: 1
-              max: 168
-              step: 1
-              unit_of_measurement: h
-              mode: box
-        emhass_config_pv_module_model:
-          name: pv_module_model (JSON List)
-          description: >
-            JSON list (as a string) of PV module models (from PVLib).
-            Must be an array, e.g., ["My_Module_Model"] or ["Module_East", "Module_West"].
-          default: '["CSUN_Eurasia_Energy_Systems_Industry_and_Trade_CSUN295_60M"]'
-          selector:
-            text:
-              type: text
-              multiline: true
-        emhass_config_pv_inverter_model:
-          name: pv_inverter_model (JSON List)
-          description: >
-            JSON list (as a string) of PV inverter models (from PVLib).
-            Must be an array, e.g., ["My_Inverter_Model"] or ["Inverter_East", "Inverter_West"].
-          default: '["Fronius_International_GmbH__Fronius_Primo_5_0_1_208_240__240V_"]'
-          selector:
-            text:
-              type: text
-              multiline: true
-        emhass_config_surface_tilt:
-          name: surface_tilt (JSON List)
-          description: >
-            JSON list (as a string) of panel tilt angles. Must be an array of numbers, e.g., [30] or [30, 45].
-          default: "[27]"
-          selector:
-            text:
-              type: text
-              multiline: true
-        emhass_config_surface_azimuth:
-          name: surface_azimuth (JSON List)
-          description: >
-            JSON list (as a string) of panel azimuth angles (180 = South).
-            Must be an array of numbers, e.g., [180] or [180, 205].
-          default: "[205]"
-          selector:
-            text:
-              type: text
-              multiline: true
-        emhass_config_modules_per_string:
-          name: modules_per_string (JSON List)
-          description: >
-            JSON list (as a string) of the number of modules per string.
-            Must be an array of numbers, e.g., [9] or [9, 18].
-          default: "[9]"
-          selector:
-            text:
-              type: text
-              multiline: true
-        emhass_config_strings_per_inverter:
-          name: strings_per_inverter (JSON List)
-          description: >
-            JSON list (as a string) of the number of strings per inverter.
-            Must be an array of numbers, e.g., [3] or [3, 6].
-          default: "[3]"
-          selector:
-            text:
-              type: text
-              multiline: true
-
-    # --- EMHASS Battery Configuration
-    grid_emhass_battery_config:
-      name: EMHASS Battery Configuration
-      description: >
-        Settings related to your battery storage system.
-      collapsed: true
-      input:
-        emhass_config_set_use_battery:
-          name: set_use_battery
-          description: >
-            Enable or disable the use of the battery in optimization.
-          default: true
-          selector:
-            boolean:
-        emhass_config_set_nocharge_from_grid:
-          name: set_nocharge_from_grid
-          description: >
-            If true, battery charging from the grid is forbidden.
-          default: true
-          selector:
-            boolean:
-        emhass_config_set_nodischarge_to_grid:
-          name: set_nodischarge_to_grid
-          description: >
-            If true, battery discharging to the grid (selling) is forbidden.
-          default: true
-          selector:
-            boolean:
-        emhass_config_set_battery_dynamic:
-          name: set_battery_dynamic
-          description: >
-            Enable dynamic battery constraints.
-          default: false
-          selector:
-            boolean:
-        emhass_config_battery_dynamic_max:
-          name: battery_dynamic_max
-          description: >
-            Dynamic maximum for battery (if enabled).
-          default: 0.9
-          selector:
-            number:
-              min: 0.0
-              max: 10.0
-              step: 0.1
-              mode: box
-        emhass_config_battery_dynamic_min:
-          name: battery_dynamic_min
-          description: >
-            Dynamic minimum for battery (if enabled).
-          default: -0.9
-          selector:
-            number:
-              min: -10.0
-              max: 0.0
-              step: 0.1
-              mode: box
-        emhass_config_weight_battery_discharge:
-          name: weight_battery_discharge
-          description: >
-            Cost weight for battery discharging.
-          default: 0.05
-          selector:
-            number:
-              min: 0
-              max: 10
-              step: 0.01
-              mode: box
-        emhass_config_weight_battery_charge:
-          name: weight_battery_charge
-          description: >
-            Cost weight for battery charging.
-          default: 0
-          selector:
-            number:
-              min: 0
-              max: 10
-              step: 1
-              mode: box
-        emhass_config_battery_discharge_power_max:
-          name: battery_discharge_power_max
-          description: >
-            Maximum battery discharge power (in W).
-          default: 6000
-          selector:
-            number:
-              min: 0
-              max: 22000
-              step: 100
-              mode: box
-        emhass_config_battery_charge_power_max:
-          name: battery_charge_power_max
-          description: >
-            Maximum battery charge power (in W).
-          default: 6000
-          selector:
-            number:
-              min: 0
-              max: 22000
-              step: 100
-              mode: box
-        emhass_config_battery_discharge_efficiency:
-          name: battery_discharge_efficiency
-          description: >
-            Battery discharge efficiency (e.g., 0.95 for 95%).
-          default: 0.95
-          selector:
-            number:
-              min: 0.0
-              max: 10.0
-              step: 0.001
-              mode: box
-        emhass_config_battery_charge_efficiency:
-          name: battery_charge_efficiency
-          description: >
-            Battery charge efficiency (e.g., 0.95 for 95%).
-          default: 0.95
-          selector:
-            number:
-              min: 0.0
-              max: 10.0
-              step: 0.001
-              mode: box
-        emhass_config_battery_nominal_energy_capacity:
-          name: battery_nominal_energy_capacity
-          description: >
-            The nominal energy capacity of your battery (in Wh).
-          default: 1000
-          selector:
-            number:
-              min: 100
-              max: 30000
-              step: 100
-              mode: box
-        emhass_config_battery_minimum_state_of_charge:
-          name: battery_minimum_state_of_charge
-          description: >
-            The minimum allowed state of charge (e.g., 0.3 for 30%).
-          default: 0.3
-          selector:
-            number:
-              min: 0.0
-              max: 10.0
-              step: 0.05
-              mode: box
-        emhass_config_battery_maximum_state_of_charge:
-          name: battery_maximum_state_of_charge
-          description: >
-            The maximum allowed state of charge (e.g., 0.9 for 90%).
-          default: 0.9
-          selector:
-            number:
-              min: 0.0
-              max: 10.0
-              step: 0.05
-              mode: box
-        emhass_config_battery_target_state_of_charge:
-          name: battery_target_state_of_charge (Value or Template)
-          description: >
-            Target battery state of charge at the end of the optimization period (0.0 - 1.0).
-            Accepts a static value (e.g., 0.6) or a Jinja2 template. Controls both runtime
-            `soc_final` and persisted `battery_target_state_of_charge`.
-          default: "0.6"
-          selector:
-            text:
-              multiline: true
-        emhass_config_sensor_power_battery:
-          name: sensor_power_battery
-          description: >
-            Your sensor entity for battery power (in W). When both this sensor and
-            sensor_battery_state_of_charge are configured while set_use_battery is enabled,
-            set_use_battery_identification is automatically enabled.
-          default:
-          selector:
-            entity:
-              multiple: false
-              filter:
-                domain: sensor
-        emhass_config_sensor_battery_state_of_charge:
-          name: sensor_battery_state_of_charge
-          description: >
-            Your sensor entity for battery state of charge (in %). Used both to automatically
-            compute runtime `soc_init` (1:1 physical SoC clamped to [min_soc, 1.0]) and, when
-            paired with `sensor_power_battery` while `set_use_battery` is enabled, to automatically
-            enable EMHASS battery self-identification (`set_use_battery_identification`).
-          default:
-          selector:
-            entity:
-              multiple: false
-              filter:
-                domain: sensor
-        emhass_config_battery_identification_trust_tier:
-          name: battery_identification_trust_tier
-          description: >
-            Trust tier for battery self-identification ('observe' logs and writes to file only;
-            'suggest' also publishes advisory sensors to Home Assistant).
-          default: observe
-          selector:
-            select:
-              options:
-                - observe
-                - suggest
-        # ignore_pv_feedback_during_curtailment
 
 # --------------------
 # --- EMHASS Variables
@@ -1043,225 +316,82 @@ variables:
   emhass_port: !input emhass_port
   emhass_api_publish: !input emhass_api_publish
   emhass_api_optim: !input emhass_api_optim
-  emhass_api_save: !input emhass_api_save
   emhass_api_ml: !input emhass_api_ml
 
+  # --- EMHASS Constants
+  # Target SoC at the end of the horizon. Must always be sent: without it EMHASS uses soc_init as the final value
+  emhass_soc_final: 0.35
+  # Battery hardware floor, a lower soc_init makes the optimization infeasible
+  emhass_soc_min: 0.1
+  # Covers 25 h at 5-minute steps, so the lists never depend on the time step or daylight saving changes
+  emhass_forecast_min_length: 300
+
   # --- EMHASS Variables
-  emhass_publish_minutes_timer_raw: !input publish_minutes_timer
-  emhass_publish_minutes_timer_int: >
-    {% set raw_value = emhass_publish_minutes_timer_raw | default("/5") %}
-    {% set clean_string = raw_value | replace('/', '') %}
-    {{ clean_string | int(default=5) }}
-  emhass_config_battery_charge_efficiency: !input emhass_config_battery_charge_efficiency
-  emhass_config_battery_charge_power_max: !input emhass_config_battery_charge_power_max
-  emhass_config_battery_discharge_efficiency: !input emhass_config_battery_discharge_efficiency
-  emhass_config_battery_discharge_power_max: !input emhass_config_battery_discharge_power_max
-  emhass_config_battery_dynamic_max: !input emhass_config_battery_dynamic_max
-  emhass_config_battery_dynamic_min: !input emhass_config_battery_dynamic_min
-  emhass_config_battery_maximum_state_of_charge: !input emhass_config_battery_maximum_state_of_charge
-  emhass_config_battery_minimum_state_of_charge: !input emhass_config_battery_minimum_state_of_charge
-  emhass_config_battery_nominal_energy_capacity: !input emhass_config_battery_nominal_energy_capacity
-  emhass_config_battery_target_state_of_charge: !input emhass_config_battery_target_state_of_charge
-  emhass_config_sensor_power_battery: !input emhass_config_sensor_power_battery
   emhass_config_sensor_battery_state_of_charge: !input emhass_config_sensor_battery_state_of_charge
   emhass_config_soc_init_calc: >
-    {% set min_soc = emhass_config_battery_minimum_state_of_charge | default(0.1, true) | float(0.1) %}
     {% set soc_sensor = emhass_config_sensor_battery_state_of_charge | default('', true) | string | trim %}
-    {% if soc_sensor | length > 0 %}
-      {% set raw_soc = states(soc_sensor) | float(-1) %}
-      {% if raw_soc >= 0 %}
-        {% set soc_frac = (raw_soc / 100.0) | round(2) %}
-        {{ [[soc_frac, min_soc] | max, 1.0] | min | round(2) }}
-      {% else %}
-        {{ [[min_soc, 0.0] | max, 1.0] | min | round(2) }}
-      {% endif %}
+    {% set raw_soc = states(soc_sensor) | float(-1) if soc_sensor | length > 0 else -1 %}
+    {% if raw_soc >= 0 %}
+      {{ [[(raw_soc / 100.0) | round(2), emhass_soc_min] | max, 1.0] | min }}
     {% else %}
-      {{ [[min_soc, 0.0] | max, 1.0] | min | round(2) }}
+      {{ emhass_soc_min }}
     {% endif %}
-  emhass_config_soc_final_calc: >
-    {% set raw_value = emhass_config_battery_target_state_of_charge | default('0.6', true) | string | trim %}
-    {% if '{{' in raw_value and '}}' in raw_value %}
-      {{ raw_value }}
-    {% else %}
-      {% set parsed_val = raw_value | float(0.6) %}
-      {{ [[parsed_val, 0.0] | max, 1.0] | min | round(2) }}
-    {% endif %}
-  emhass_config_battery_identification_trust_tier: !input emhass_config_battery_identification_trust_tier
-  emhass_config_battery_identification_model_max_age: 24
-  emhass_config_adjusted_pv_regression_model: !input emhass_config_adjusted_pv_regression_model
-  emhass_config_adjusted_pv_solar_elevation_threshold: !input emhass_config_adjusted_pv_solar_elevation_threshold
-  emhass_config_compute_curtailment: !input emhass_config_compute_curtailment
-  emhass_config_continual_publish: !input emhass_config_continual_publish
-  emhass_config_costfun: !input emhass_config_costfun
-  emhass_config_delta_forecast_daily: !input emhass_config_delta_forecast_daily
-  emhass_config_historic_days_to_retrieve: !input emhass_config_historic_days_to_retrieve
-  emhass_config_inverter_ac_input_max: !input emhass_config_inverter_ac_input_max
-  emhass_config_inverter_ac_output_max: !input emhass_config_inverter_ac_output_max
-  emhass_config_inverter_efficiency_ac_dc: !input emhass_config_inverter_efficiency_ac_dc
-  emhass_config_inverter_efficiency_dc_ac: !input emhass_config_inverter_efficiency_dc_ac
-  emhass_config_inverter_is_hybrid: !input emhass_config_inverter_is_hybrid
-  emhass_config_logging_level: !input emhass_config_logging_level
-  emhass_config_lp_solver_timeout: !input emhass_config_lp_solver_timeout
-  emhass_config_maximum_power_from_grid: !input emhass_config_maximum_power_from_grid
-  emhass_config_maximum_power_to_grid: !input emhass_config_maximum_power_to_grid
-  emhass_config_method_ts_round: !input emhass_config_method_ts_round
-  emhass_config_modules_per_string: !input emhass_config_modules_per_string
-  emhass_config_num_threads: !input emhass_config_num_threads
-  emhass_config_open_meteo_cache_max_age: !input emhass_config_open_meteo_cache_max_age
-  emhass_config_optimization_time_step: !input emhass_config_optimization_time_step
-  emhass_config_production_price_forecast_method: !input emhass_config_production_price_forecast_method
-  emhass_config_pv_inverter_model: !input emhass_config_pv_inverter_model
-  emhass_config_pv_module_model: !input emhass_config_pv_module_model
-  emhass_config_set_battery_dynamic: !input emhass_config_set_battery_dynamic
-  emhass_config_set_nocharge_from_grid: !input emhass_config_set_nocharge_from_grid
-  emhass_config_set_nodischarge_to_grid: !input emhass_config_set_nodischarge_to_grid
-  emhass_config_set_total_pv_sell: !input emhass_config_set_total_pv_sell
-  emhass_config_set_use_adjusted_pv: !input emhass_config_set_use_adjusted_pv
-  emhass_config_set_use_battery: !input emhass_config_set_use_battery
-  emhass_config_set_use_battery_identification: >
-    {{ (emhass_config_set_use_battery | default(false) | bool(false))
-       and (emhass_config_sensor_power_battery | default('', true) | string | trim | length > 0)
-       and (emhass_config_sensor_battery_state_of_charge | default('', true) | string | trim | length > 0) }}
-  emhass_config_set_use_pv: !input emhass_config_set_use_pv
-  emhass_config_set_zero_min: !input emhass_config_set_zero_min
-  emhass_config_solar_forecast_kwp: !input emhass_config_solar_forecast_kwp
-  emhass_config_photovoltaic_production_sell_price: !input emhass_config_photovoltaic_production_sell_price
-  emhass_config_sensor_power_load_no_var_loads: !input emhass_config_sensor_power_load_no_var_loads
-  emhass_config_sensor_power_photovoltaics: !input emhass_config_sensor_power_photovoltaics
-  emhass_config_strings_per_inverter: !input emhass_config_strings_per_inverter
-  emhass_config_surface_azimuth: !input emhass_config_surface_azimuth
-  emhass_config_surface_tilt: !input emhass_config_surface_tilt
-  emhass_config_weather_forecast_method: !input emhass_config_weather_forecast_method
-  emhass_config_weight_battery_charge: !input emhass_config_weight_battery_charge
-  emhass_config_weight_battery_discharge: !input emhass_config_weight_battery_discharge
-  emhass_config_get_data_from_home_assistant: !input emhass_config_get_data_from_home_assistant
-  emhass_config_force_update_data: !input emhass_config_force_update_data
-  emhass_config_set_forecast_to_hass: !input emhass_config_set_forecast_to_hass
-  emhass_config_load_offpeak_hours_cost: !input emhass_config_load_offpeak_hours_cost
-  emhass_config_load_peak_hour_periods: !input emhass_config_load_peak_hour_periods
-  emhass_config_load_peak_hours_cost: !input emhass_config_load_peak_hours_cost
   emhass_config_load_cost_forecast_raw: !input emhass_config_load_cost_forecast
-  emhass_config_horizon_steps: >
-    {% set step_minutes = emhass_config_optimization_time_step | int(30) %}
-    {% set delta_days = emhass_config_delta_forecast_daily | int(1) %}
-    {% set dt = now() | as_datetime | as_local %}
-    {% set start_dt = dt.replace(minute=(dt.minute // step_minutes) * step_minutes, second=0, microsecond=0) %}
-    {% set next_day_naive = (start_dt.replace(tzinfo=none) + timedelta(days=delta_days)) | string %}
-    {% set end_dt_raw = (next_day_naive | as_datetime | as_local).replace(fold=1) %}
-    {% set end_dt_utc = end_dt_raw | as_timestamp | as_datetime | as_local %}
-    {% if end_dt_utc.hour != end_dt_raw.hour %}
-      {% set end_dt = (end_dt_raw | as_timestamp + 3600) | as_datetime | as_local %}
-    {% else %}
-      {% set end_dt = end_dt_raw %}
-    {% endif %}
-    {{ ((end_dt | as_timestamp - start_dt | as_timestamp) / (step_minutes * 60)) | round(0) | int((1440 * delta_days / step_minutes) | int(48)) }}
   emhass_config_load_cost_forecast_calc: >
     {% set raw_value = emhass_config_load_cost_forecast_raw | string | trim %}
-    {% set step_minutes = emhass_config_optimization_time_step | int(30) %}
-    {% set count = emhass_config_horizon_steps | int((1440 / step_minutes) | int(48)) %}
     {% set potential_list = raw_value | from_json(default=None) %}
     {% if '{{' in raw_value and '}}' in raw_value %}
       {{ raw_value }}
-    {% elif potential_list is iterable and potential_list is not string and potential_list is not mapping and potential_list | length >= count %}
-      {{ (potential_list | list)[:count] | to_json }}
     {% elif potential_list is iterable and potential_list is not string and potential_list is not mapping and potential_list | length > 0 %}
       {% set lst = potential_list | list %}
-      {{ (lst + [lst[-1]] * (count - (lst | length)))[:count] | to_json }}
+      {{ (lst + [lst[-1]] * (emhass_forecast_min_length - (lst | length))) | to_json }}
     {% else %}
       {% set single_value = raw_value | float(0) | round(2) %}
-      {{ [single_value] * count }}
+      {{ [single_value] * emhass_forecast_min_length }}
     {% endif %}
-  emhass_config_load_cost_forecast_method: !input emhass_config_load_cost_forecast_method
-  emhass_config_load_forecast_method: !input emhass_config_load_forecast_method
-  emhass_config_mlforecaster_payload_overwrite: !input emhass_config_mlforecaster_payload_overwrite
-  emhass_config_load_negative: !input emhass_config_load_negative
   emhass_config_p_pv_forecast_raw: !input emhass_config_p_pv_forecast
   emhass_config_p_pv_forecast_calc: >
     {% set raw_value = emhass_config_p_pv_forecast_raw | string | trim %}
-    {% set step_minutes = emhass_config_optimization_time_step | int(30) %}
-    {% set count = emhass_config_horizon_steps | int((1440 / step_minutes) | int(48)) %}
     {% set potential_list = raw_value | from_json(default=None) %}
     {% if '{{' in raw_value and '}}' in raw_value %}
       {{ raw_value }}
-    {% elif potential_list is iterable and potential_list is not string and potential_list is not mapping and potential_list | length >= count %}
-      {{ (potential_list | list)[:count] | to_json }}
     {% elif potential_list is iterable and potential_list is not string and potential_list is not mapping and potential_list | length > 0 %}
       {% set lst = potential_list | list %}
-      {{ (lst + [0] * (count - (lst | length)))[:count] | to_json }}
+      {{ (lst + [0] * (emhass_forecast_min_length - (lst | length))) | to_json }}
     {% else %}
       {% set single_value = raw_value | float(0) | round(1) %}
-      {{ [single_value] * count }}
+      {{ [single_value] * emhass_forecast_min_length }}
     {% endif %}
+  emhass_config_mlforecaster_payload_overwrite: !input emhass_config_mlforecaster_payload_overwrite
   list_emhass_deferrable_loads: !input list_emhass_deferrable_loads
-  emhass_config_adjusted_pv_model_max_age: !input emhass_config_adjusted_pv_model_max_age
-  emhass_config_battery_soc_deficit_cost: 0
-  emhass_config_battery_soc_deficit_threshold: 0.4
-  emhass_config_battery_stress_cost: 0
-  emhass_config_battery_stress_segments: 10
-  emhass_config_heat_topology: null
-  emhass_config_ignore_pv_feedback_during_curtailment: false
-  emhass_config_influxdb_database: "homeassistant"
-  emhass_config_influxdb_host: "localhost"
-  emhass_config_influxdb_measurement: "W"
-  emhass_config_influxdb_port: 8086
-  emhass_config_influxdb_retention_policy: "autogen"
-  emhass_config_influxdb_use_ssl: false
-  emhass_config_influxdb_verify_ssl: false
-  emhass_config_is_electric_load: [true, true]
-  emhass_config_lp_solver_mip_rel_gap: 0
-  emhass_config_sensor_power_photovoltaics_forecast: "sensor.p_pv_forecast"
-  emhass_config_ssl_no_verify: false
-  emhass_config_use_influxdb: false
-  emhass_config_use_websocket: false
-  emhass_config_inverter_stress_cost: 0
-  emhass_config_inverter_stress_segments: 10
 
   # Read in all currently available values and save it read-only in this variable
   snapshot: >
     {% set now_dt = now() %}
     {% set emhass_ml_forecast_json_overwrite_tmp = emhass_config_mlforecaster_payload_overwrite | default('') | string %}
-    {% set step_minutes = emhass_config_optimization_time_step | default(30) | int %}
-    {% set steps_per_hour = 60 / step_minutes %}
     {% set snapshot_base = {
       'current_time': now_dt | as_datetime | as_local | string,
       'automation_logger_level': input_automation_logger_level | default('info') | string | lower,
       'notify_enabled': input_notify_enabled | default(false) | bool,
       'notify_group': input_notify_group | default(''),
       'automation_started_manually': input_automation_started_manually | default('log') | string | lower,
-      'emhass_optimization_time_step': step_minutes,
-      'emhass_step_value_hour': (1 / steps_per_hour) | float,
-      'emhass_steps_per_hour': (60 / step_minutes) | int,
-      'emhass_current_time_delta': (now_dt - timedelta(minutes=step_minutes)) | as_datetime | as_local | string,
-      'emhass_current_time_delta_publish': (now_dt - timedelta(minutes=(emhass_publish_minutes_timer_int | int + 1 | default(6) | int))) | as_datetime | as_local | string,
-      'emhass_historic_days_to_retrieve': emhass_config_historic_days_to_retrieve | default(9) | int,
-      'emhass_num_lags': ((1440 * (emhass_config_delta_forecast_daily | default(1) | int(1)) + 60) / step_minutes) | int,
       'emhass_ml_forecast_json_default': {
-        'historic_days_to_retrieve': emhass_config_historic_days_to_retrieve | default(9) | int,
-        'var_model': emhass_config_sensor_power_load_no_var_loads | string,
-        'sklearn_model': 'KNeighborsRegressor',
-        'num_lags': ((1440 * (emhass_config_delta_forecast_daily | default(1) | int(1)) + 60) / step_minutes) | int,
-        'split_date_delta': '48h',
+        'num_lags': 100,
         'perform_backtest': ((now_dt | as_datetime | as_local).isoweekday() == 1) | bool
       },
-      'emhass_ml_forecast_json_overwrite': emhass_ml_forecast_json_overwrite_tmp | from_json if emhass_ml_forecast_json_overwrite_tmp | length > 0 else {},
-      'is_monday': ((now_dt | as_datetime | as_local).isoweekday() == 1) | bool
+      'emhass_ml_forecast_json_overwrite': emhass_ml_forecast_json_overwrite_tmp | from_json if emhass_ml_forecast_json_overwrite_tmp | length > 0 else {}
     } %}
 
-    {# --- Namespace initialisieren --- #}
+    {# --- Initialize namespace --- #}
     {% set ns = namespace(
       trigger_json=[], emhass_po=[], emhass_ho=[], emhass_st=[], emhass_et=[], emhass_se=[],
-      emhass_si=[], emhass_mp=[], emhass_pe=[], emhass_us=[], emhass_ss=[], emhass_changed=[],
-      count=[], count_done=[], count_open=[], count_open_work=[],
-      power=[], power_current=[], power_done=[], power_done_min=[],
-      power_done_max=[], power_open=[], power_open_min=[], power_open_max=[]
+      emhass_si=[], emhass_mp=[], emhass_pe=[], emhass_us=[], emhass_ss=[]
     ) %}
 
     {% for item in list_emhass_deferrable_loads | default([]) %}
-      {# --- Daten Laden --- #}
       {% set trigger_json_input = states(item) | from_json(default={}) %}
-      {% set trigger_json_obj = states[item] %}
 
-      {# --- Rohdaten Listen befüllen --- #}
+      {# --- Fill raw data lists --- #}
       {% set ns.trigger_json = ns.trigger_json + [trigger_json_input | to_json] %}
       {% set ns.emhass_po = ns.emhass_po + [trigger_json_input.get('po', 0) | int] %}
       {% set ns.emhass_ho = ns.emhass_ho + [trigger_json_input.get('ho', 0) | float] %}
@@ -1273,79 +403,9 @@ variables:
       {% set ns.emhass_pe = ns.emhass_pe + [trigger_json_input.get('pe', 0) | int] %}
       {% set ns.emhass_us = ns.emhass_us + [trigger_json_input.get('us', 'done') | string] %}
       {% set ns.emhass_ss = ns.emhass_ss + [trigger_json_input.get('ss', 0) | int] %}
-
-      {# --- Change Detection --- #}
-      {% if trigger_json_obj is not none %}
-        {% set is_changed_recently = (trigger_json_obj.last_changed | as_datetime > snapshot_base.emhass_current_time_delta_publish | as_datetime) | default(true) | bool %}
-      {% else %}
-        {% set is_changed_recently = false %}
-      {% endif %}
-      {% set ns.emhass_changed = ns.emhass_changed + [is_changed_recently] %}
-
-      {# --- Power Sensor Logik --- #}
-      {% set emhass_sensor = 'sensor.p_deferrable' ~ loop.index0 %}
-      {% set emhass_sensor_attribute_name = (emhass_sensor | string).split('.')[-1] %}
-      {% set current_power_val = states(emhass_sensor) | default(0) | int(0) %}
-      {% set ns.power_current = ns.power_current + [current_power_val] %}
-
-      {# --- Schedule Analyse --- #}
-      {% set ns_deferrable = namespace(count=0, count_done=0, count_open=0, count_open_work=0,
-          power=0, power_done=0, power_done_min=0, power_done_max=0, power_open=0, power_open_min=0, power_open_max=0)
-      %}
-
-      {% set emhass_sensor_deferrables_schedule_list = (state_attr(emhass_sensor, 'deferrables_schedule') | default([])) %}
-      {% if emhass_sensor_deferrables_schedule_list is iterable %}
-        {% for item_deferrable in emhass_sensor_deferrables_schedule_list %}
-          {% set p = item_deferrable[emhass_sensor_attribute_name] | float(0) %}
-          {% set d = item_deferrable.date | as_datetime %}
-          {% set ns_deferrable.count = ns_deferrable.count + 1 %}
-          {% set ns_deferrable.power = ns_deferrable.power + p %}
-
-          {# Zukünftige Slots filtern #}
-          {% if d >= (now_dt - timedelta(minutes=step_minutes)) %}
-            {% set ns_deferrable.count_open = ns_deferrable.count_open + 1 %}
-            {% set ns_deferrable.power_open = ns_deferrable.power_open + p %}
-
-            {# NEU: Zähle nur Slots mit echter Arbeit (> 0 Watt) #}
-            {% if p > 0 %}
-              {% set ns_deferrable.count_open_work = ns_deferrable.count_open_work + 1 %}
-
-              {% if ns_deferrable.power_open_min <= 0 %}
-                {% set ns_deferrable.power_open_min = p %}
-              {% else %}
-                {% set ns_deferrable.power_open_min = [ns_deferrable.power_open_min, p] | min %}
-              {% endif %}
-              {% set ns_deferrable.power_open_max = [ns_deferrable.power_open_max, p] | max %}
-            {% endif %}
-          {% else %}
-            {# Vergangene Slots #}
-            {% if ns_deferrable.power_done_min <= 0 %}
-              {% set ns_deferrable.power_done_min = p %}
-            {% else %}
-              {% set ns_deferrable.power_done_min = [ns_deferrable.power_done_min, p] | min %}
-            {% endif %}
-            {% set ns_deferrable.power_done_max = [ns_deferrable.power_done_max, p] | max %}
-            {% set ns_deferrable.count_done = ns_deferrable.count_done + 1 %}
-            {% set ns_deferrable.power_done = ns_deferrable.power_done + p %}
-          {% endif %}
-        {% endfor %}
-      {% endif %}
-
-      {# --- Stats in Hauptlisten schieben --- #}
-      {% set ns.count = ns.count + [ns_deferrable.count] %}
-      {% set ns.count_done = ns.count_done + [ns_deferrable.count_done] %}
-      {% set ns.count_open = ns.count_open + [ns_deferrable.count_open] %}
-      {% set ns.count_open_work = ns.count_open_work + [ns_deferrable.count_open_work] %}
-      {% set ns.power = ns.power + [ns_deferrable.power] %}
-      {% set ns.power_done = ns.power_done + [ns_deferrable.power_done] %}
-      {% set ns.power_done_min = ns.power_done_min + [ns_deferrable.power_done_min] %}
-      {% set ns.power_done_max = ns.power_done_max + [ns_deferrable.power_done_max] %}
-      {% set ns.power_open = ns.power_open + [ns_deferrable.power_open] %}
-      {% set ns.power_open_min = ns.power_open_min + [ns_deferrable.power_open_min] %}
-      {% set ns.power_open_max = ns.power_open_max + [ns_deferrable.power_open_max] %}
     {% endfor %}
 
-    {# --- Output zusammenbauen --- #}
+    {# --- Build output --- #}
     {% set def = {
       'trigger_json': ns.trigger_json,
       'emhass_trigger_po': ns.emhass_po,
@@ -1357,20 +417,7 @@ variables:
       'emhass_trigger_mp': ns.emhass_mp,
       'emhass_trigger_pe': ns.emhass_pe,
       'emhass_trigger_us': ns.emhass_us,
-      'emhass_trigger_ss': ns.emhass_ss,
-      'emhass_trigger_changed': ns.emhass_changed,
-      'emhass_deferrable_count': ns.count,
-      'emhass_deferrable_count_done': ns.count_done,
-      'emhass_deferrable_count_open': ns.count_open,
-      'emhass_deferrable_count_open_work': ns.count_open_work,
-      'emhass_deferrable_power': ns.power,
-      'emhass_deferrable_power_current': ns.power_current,
-      'emhass_deferrable_power_done': ns.power_done,
-      'emhass_deferrable_power_done_min': ns.power_done_min,
-      'emhass_deferrable_power_done_max': ns.power_done_max,
-      'emhass_deferrable_power_open': ns.power_open,
-      'emhass_deferrable_power_open_min': ns.power_open_min,
-      'emhass_deferrable_power_open_max': ns.power_open_max
+      'emhass_trigger_ss': ns.emhass_ss
     } %}
     {{ (snapshot_base | combine(def)) | to_json }}
 
@@ -1391,14 +438,6 @@ triggers:
     seconds: 18
     id: publish
     enabled: !input enable_publish_timer
-
-  # --- Save Config
-  - trigger: time_pattern
-    hours: !input save_timer_hours
-    minutes: !input save_timer_minutes
-    seconds: 18
-    id: save
-    enabled: !input enable_save_timer
 
   # --- Run Forecast
   - trigger: time_pattern
@@ -1426,24 +465,11 @@ actions:
         {% set automation_trigger_id = trigger.id | default('none') | string | lower %}
         {% set current_time = (config.current_time | as_datetime) %}
         {% set res = namespace(
-          publish_enabled = false, optim_enabled = false, save_enabled = false, forecast_enabled = false,
+          publish_enabled = false, optim_enabled = false, forecast_enabled = false,
           new_ho = [], new_st = [], new_et = [], new_po = [], new_mp = [], new_pe = [], log_msg = [])
         %}
 
         {% set res.log_msg = res.log_msg + ['Automation started by trigger id ' ~ automation_trigger_id] %}
-
-        {# --- Action save enabled --- #}
-        {% if
-            (
-              automation_trigger_id == 'save'
-            ) or (
-              automation_trigger_id == 'none' and
-              config.automation_started_manually in ['all', 'save']
-            )
-        %}
-          {% set res.log_msg = res.log_msg + ['Action save enabled'] %}
-          {% set res.save_enabled = true %}
-        {% endif %}
 
         {# --- Action forecast enabled --- #}
         {% if
@@ -1493,10 +519,9 @@ actions:
         {# --- Action build result data from triggers --- #}
         {% set result_data = {
           'optim': {
-            'soc_init': emhass_config_soc_init_calc | float(emhass_config_battery_minimum_state_of_charge | default(0.1, true) | float(0.1)),
-            'soc_final': emhass_config_soc_final_calc | float(0.6),
+            'soc_init': emhass_config_soc_init_calc | float(emhass_soc_min),
+            'soc_final': emhass_soc_final,
             'load_cost_forecast': emhass_config_load_cost_forecast_calc,
-            'p_pv_forecast': emhass_config_p_pv_forecast_calc,
             'pv_power_forecast': emhass_config_p_pv_forecast_calc,
             'end_timesteps_of_each_deferrable_load': trigger_objs | map(attribute='et') | list,
             'minimum_power_of_deferrable_loads': trigger_objs | map(attribute='mp') | list,
@@ -1507,133 +532,16 @@ actions:
             'start_timesteps_of_each_deferrable_load': trigger_objs | map(attribute='st') | list,
             'treat_deferrable_load_as_semi_cont': trigger_objs | map(attribute='se') | list,
             'number_of_deferrable_loads': trigger_objs | length,
-            'force_update_data': emhass_config_force_update_data,
-            'get_data_from_home_assistant': emhass_config_get_data_from_home_assistant,
             'set_deferrable_max_startups': ([0] * (trigger_objs | length))
           },
           'publish': {
-            'force_update_data': emhass_config_force_update_data,
-            'get_data_from_home_assistant': emhass_config_get_data_from_home_assistant
-          },
-          'save': {
-            'battery_charge_efficiency': emhass_config_battery_charge_efficiency,
-            'battery_charge_power_max': emhass_config_battery_charge_power_max,
-            'battery_discharge_efficiency': emhass_config_battery_discharge_efficiency,
-            'battery_discharge_power_max': emhass_config_battery_discharge_power_max,
-            'battery_dynamic_max': emhass_config_battery_dynamic_max,
-            'battery_dynamic_min': emhass_config_battery_dynamic_min,
-            'battery_maximum_state_of_charge': emhass_config_battery_maximum_state_of_charge,
-            'battery_minimum_state_of_charge': emhass_config_battery_minimum_state_of_charge,
-            'battery_nominal_energy_capacity': emhass_config_battery_nominal_energy_capacity,
-            'battery_target_state_of_charge': emhass_config_soc_final_calc | float(0.6),
-            'adjusted_pv_regression_model': emhass_config_adjusted_pv_regression_model,
-            'adjusted_pv_solar_elevation_threshold': emhass_config_adjusted_pv_solar_elevation_threshold,
-            'compute_curtailment': emhass_config_compute_curtailment,
-            'continual_publish': emhass_config_continual_publish,
-            'costfun': emhass_config_costfun,
-            'delta_forecast_daily': emhass_config_delta_forecast_daily,
-            'historic_days_to_retrieve': emhass_config_historic_days_to_retrieve,
-            'inverter_ac_input_max': emhass_config_inverter_ac_input_max,
-            'inverter_ac_output_max': emhass_config_inverter_ac_output_max,
-            'inverter_efficiency_ac_dc': emhass_config_inverter_efficiency_ac_dc,
-            'inverter_efficiency_dc_ac': emhass_config_inverter_efficiency_dc_ac,
-            'inverter_is_hybrid': emhass_config_inverter_is_hybrid,
-            'logging_level': emhass_config_logging_level,
-            'lp_solver_timeout': emhass_config_lp_solver_timeout,
-            'maximum_power_from_grid': emhass_config_maximum_power_from_grid,
-            'maximum_power_to_grid': emhass_config_maximum_power_to_grid,
-            'method_ts_round': emhass_config_method_ts_round,
-            'modules_per_string': emhass_config_modules_per_string | from_json,
-            'num_threads': emhass_config_num_threads,
-            'open_meteo_cache_max_age': emhass_config_open_meteo_cache_max_age,
-            'optimization_time_step': emhass_config_optimization_time_step | int(30),
-            'production_price_forecast_method': emhass_config_production_price_forecast_method,
-            'pv_inverter_model': emhass_config_pv_inverter_model | from_json,
-            'pv_module_model': emhass_config_pv_module_model | from_json,
-            'set_battery_dynamic': emhass_config_set_battery_dynamic,
-            'set_nocharge_from_grid': emhass_config_set_nocharge_from_grid,
-            'set_nodischarge_to_grid': emhass_config_set_nodischarge_to_grid,
-            'set_total_pv_sell': emhass_config_set_total_pv_sell,
-            'set_use_adjusted_pv': emhass_config_set_use_adjusted_pv,
-            'set_use_battery': emhass_config_set_use_battery,
-            'set_use_battery_identification': emhass_config_set_use_battery_identification | bool(false),
-            'battery_identification_trust_tier': emhass_config_battery_identification_trust_tier | default('observe', true) | string,
-            'battery_identification_model_max_age': emhass_config_battery_identification_model_max_age,
-            'sensor_power_battery': (emhass_config_sensor_power_battery | default('sensor.power_battery', true) | string),
-            'sensor_battery_state_of_charge': (emhass_config_sensor_battery_state_of_charge | default('sensor.battery_state_of_charge', true) | string),
-            'set_use_pv': emhass_config_set_use_pv,
-            'set_zero_min': emhass_config_set_zero_min,
-            'solar_forecast_kwp': emhass_config_solar_forecast_kwp,
-            'photovoltaic_production_sell_price': emhass_config_photovoltaic_production_sell_price,
-            'sensor_power_load_no_var_loads': emhass_config_sensor_power_load_no_var_loads,
-            'var_model': emhass_config_sensor_power_load_no_var_loads | string,
-            'sensor_power_photovoltaics': emhass_config_sensor_power_photovoltaics,
-            'sensor_replace_zero': [ (emhass_config_sensor_power_photovoltaics | string), (emhass_config_sensor_power_load_no_var_loads | string) ],
-            'strings_per_inverter': emhass_config_strings_per_inverter | from_json,
-            'surface_azimuth': emhass_config_surface_azimuth | from_json,
-            'surface_tilt': emhass_config_surface_tilt | from_json,
-            'weather_forecast_method': emhass_config_weather_forecast_method,
-            'weight_battery_charge': emhass_config_weight_battery_charge,
-            'weight_battery_discharge': emhass_config_weight_battery_discharge,
-            'get_data_from_home_assistant': emhass_config_get_data_from_home_assistant,
-            'force_update_data': emhass_config_force_update_data,
-            'set_forecast_to_hass': emhass_config_set_forecast_to_hass,
-            'load_offpeak_hours_cost': emhass_config_load_offpeak_hours_cost,
-            'load_peak_hour_periods': emhass_config_load_peak_hour_periods | from_json,
-            'load_peak_hours_cost': emhass_config_load_peak_hours_cost,
-            'load_cost_forecast': emhass_config_load_cost_forecast_calc,
-            'load_cost_forecast_method': emhass_config_load_cost_forecast_method,
-            'load_forecast_method': emhass_config_load_forecast_method,
-            'load_negative': emhass_config_load_negative,
-            'p_pv_forecast': emhass_config_p_pv_forecast_calc,
-            'pv_power_forecast': emhass_config_p_pv_forecast_calc,
-            'sensor_linear_interp': [
-              emhass_config_sensor_power_photovoltaics | string,
-              emhass_config_sensor_power_load_no_var_loads | string
-            ],
-            'end_timesteps_of_each_deferrable_load': trigger_objs | map(attribute='et') | list,
-            'minimum_power_of_deferrable_loads': trigger_objs | map(attribute='mp') | list,
-            'nominal_power_of_deferrable_loads': trigger_objs | map(attribute='po') | list,
-            'number_of_deferrable_loads': trigger_objs | length,
-            'operating_hours_of_each_deferrable_load': ([0] * (trigger_objs | length)),
-            'set_deferrable_load_single_constant': trigger_objs | map(attribute='si') | list,
-            'set_deferrable_startup_penalty': trigger_objs | map(attribute='pe') | list,
-            'start_timesteps_of_each_deferrable_load': trigger_objs | map(attribute='st') | list,
-            'treat_deferrable_load_as_semi_cont': trigger_objs | map(attribute='se') | list,
-            'set_deferrable_max_startups': ([0] * (trigger_objs | length)),
-            'adjusted_pv_model_max_age': emhass_config_adjusted_pv_model_max_age,
-            'battery_soc_deficit_cost': emhass_config_battery_soc_deficit_cost,
-            'battery_soc_deficit_threshold': emhass_config_battery_soc_deficit_threshold,
-            'battery_stress_cost': emhass_config_battery_stress_cost,
-            'battery_stress_segments': emhass_config_battery_stress_segments,
-            'deferrable_load_max_cost': ([0] * (trigger_objs | length)),
-            'cost_forecast_per_deferrable_load': ([none] * (trigger_objs | length)),
-            'heat_topology': emhass_config_heat_topology,
-            'ignore_pv_feedback_during_curtailment': emhass_config_ignore_pv_feedback_during_curtailment,
-            'influxdb_database': emhass_config_influxdb_database,
-            'influxdb_host': emhass_config_influxdb_host,
-            'influxdb_measurement': emhass_config_influxdb_measurement,
-            'influxdb_port': emhass_config_influxdb_port,
-            'influxdb_retention_policy': emhass_config_influxdb_retention_policy,
-            'influxdb_use_ssl': emhass_config_influxdb_use_ssl,
-            'influxdb_verify_ssl': emhass_config_influxdb_verify_ssl,
-            'is_electric_load': ([true] * (trigger_objs | length)),
-            'lp_solver_mip_rel_gap': emhass_config_lp_solver_mip_rel_gap,
-            'sensor_power_photovoltaics_forecast': emhass_config_sensor_power_photovoltaics_forecast,
-            'ssl_no_verify': emhass_config_ssl_no_verify,
-            'use_influxdb': emhass_config_use_influxdb,
-            'use_websocket': emhass_config_use_websocket,
-            'inverter_stress_cost': emhass_config_inverter_stress_cost,
-            'inverter_stress_segments': emhass_config_inverter_stress_segments
+            'number_of_deferrable_loads': trigger_objs | length
           },
           'forecast': config.emhass_ml_forecast_json_default | combine(config.emhass_ml_forecast_json_overwrite),
-          'action_needed': (res.optim_enabled or res.publish_enabled or res.save_enabled or res.forecast_enabled)
+          'action_needed': (res.optim_enabled or res.publish_enabled or res.forecast_enabled)
         } %}
 
         {% set actions_to_run = [] %}
-        {% if res.save_enabled %}
-          {% set actions_to_run = actions_to_run + [{'api': emhass_api_save, 'payload': result_data.save, 'name': 'Save'}] %}
-        {% endif %}
         {% if res.forecast_enabled %}
           {% set actions_to_run = actions_to_run + [{'api': emhass_api_ml, 'payload': result_data.forecast, 'name': 'Forecast'}] %}
         {% endif %}
@@ -1651,7 +559,6 @@ actions:
             'started_manually': config.automation_started_manually,
             'publish_enabled': res.publish_enabled,
             'optim_enabled': res.optim_enabled,
-            'save_enabled': res.save_enabled,
             'forecast_enabled': res.forecast_enabled,
             'notify_enabled': config.notify_enabled,
             'notify_group': config.notify_group,

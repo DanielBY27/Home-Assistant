@@ -1,6 +1,6 @@
 # EMHASS Blueprint Control Suite
 
-A modular Home Assistant automation suite designed to configure, monitor, and optimize the **EMHASS** (Energy Management Optimization for Home Assistant) add-on.
+A modular Home Assistant automation suite designed to control, monitor, and optimize the **EMHASS** (Energy Management Optimization for Home Assistant) add-on.
 
 > [!IMPORTANT]
 > **Disclaimer**: This project is maintained for personal use and shared with the open-source community on an **"AS IS"** basis, without warranty of any kind. It is not affiliated with the official EMHASS project. Customizations for your specific hardware and tariffs may be necessary.
@@ -65,7 +65,7 @@ graph TD
 
 ## Key Features
 
-- **Centralized Parameter Management**: Full control of EMHASS configuration parameters and timers directly from Home Assistant.
+- **Clear Split of Responsibilities**: The EMHASS configuration is maintained in the EMHASS web UI; Home Assistant controls the timers and sends only runtime data (see [EMHASS Configuration](#5-emhass-configuration)).
 - **Dynamic Deferrable Loads**: Add or remove loads simply by maintaining standard `input_text` JSON helpers.
 - **Robust State Machine**: Lifecycle control supporting `done`, `wait`, `running`, `force`, and `surplus` (EV charging).
 - **Solar, Load Peak, Winter Recovery & Tariff Protection**: Intelligent battery management coordinating dynamic grid import windows, optional absolute force-charging time windows (`FORCE_WINDOW_CHARGE`), active Kostal `Winter Mode Step 1` recovery charging (`WINTER_RECOVERY_CHARGE`), battery holding along the EMHASS plan (`TARIFF_PEAK_PROTECT`: `min(ceil5(EMHASS SoC), current SoC)`), an optional unconditional discharge block (`FORCE_HOLD`), and household load peak protection (`LOAD_PEAK_PROTECT`). Grid charging, force window and battery hold are configurable per price tier (`LOW_COST`, `MODERATE`, `HIGH_COST`), battery hold also per month.
@@ -128,6 +128,22 @@ Import the blueprints into Home Assistant:
 
 - **Room Control (Optional)**:
   [![Import Blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A//raw.githubusercontent.com/DanielBY27/Home-Assistant/refs/heads/main/blueprints/automation/room_control.yaml)
+
+### 5. EMHASS Configuration
+
+> [!WARNING]
+> **Breaking change:** The EMHASS Basic Controller no longer writes the EMHASS configuration (`set-config`). All configuration inputs, the save-config timer and the manual start option `save` were removed. **Before you update the blueprint**, check in EMHASS that the configuration is complete (battery, inverter, PV, tariff, sensors, time step). Then remove the obsolete inputs from your automation.
+
+The configuration (battery, inverter, PV, tariff, sensors, time step) is maintained only in EMHASS. A reference copy of the live instance is in [examples/emhass.json](./examples/emhass.json).
+
+**Changing the configuration:**
+1. Edit it in the EMHASS web UI and save.
+2. Update [examples/emhass.json](./examples/emhass.json) by hand (there is no automatic export).
+3. If you edit `config.json` on Home Assistant directly instead (`/addon_configs/5b918bf2_emhass/config.json` over SSH), restart the EMHASS add-on.
+
+**Saving in the UI form view resets some keys.** `model_type`, `var_model`, `sklearn_model`, `num_lags`, `split_date_delta`, `perform_backtest`, `data_path` and `deferrable_load_groups` have no form field, and the form view sends only form fields, so these keys silently return to their defaults. The JSON view keeps them. This is why the ML fit parameters stay in the blueprint input `emhass_config_mlforecaster_payload_overwrite`: the blueprint sends `num_lags: 100` (the EMHASS default of 48 is too small) and `perform_backtest` (Mondays), and the input adds or overrides values such as `sklearn_model` and `split_date_delta`. For `var_model`, EMHASS falls back to the configured load sensor when it finds its stock value.
+
+**Target SoC:** The blueprint always sends `soc_final: 0.35`, because EMHASS otherwise uses `soc_init` as the final value and ignores `battery_target_state_of_charge`. Always change this constant (`emhass_soc_final` in [emhass_basic.yaml](./blueprints/automation/emhass_basic.yaml)) and `battery_target_state_of_charge` in EMHASS together.
 
 ---
 

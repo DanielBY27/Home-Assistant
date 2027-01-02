@@ -1,0 +1,282 @@
+{
+  "logging_level": "INFO",
+  "costfun": "cost",
+  "optimization_backend": "cvxpy",
+  "site": null,
+  "participant_api": null,
+  "optimization_time_step": 15,
+  "historic_days_to_retrieve": 60,
+  "method_ts_round": "nearest",
+  "continual_publish": false,
+  "scheduler_enabled": false,
+  "scheduler_dayahead_time": "05:30",
+  "scheduler_mpc_interval": 0,
+  "publish_horizon_attributes": true,
+  "data_path": "default",
+  "set_total_pv_sell": false,
+  "lp_solver_timeout": 45.0,
+  "lp_solver_mip_rel_gap": 0.0,
+  "num_threads": 0,
+  "cop_solver": "static",
+  "cop_solver_tolerance": 0.5,
+  "cop_hx_approach": 5.0,
+  "ssl_no_verify": false,
+  "set_nocharge_from_grid": false,
+  "set_nodischarge_to_grid": true,
+  "set_battery_first_priority": false,
+  "set_battery_dynamic": false,
+  "battery_dynamic_max": 0.9,
+  "battery_dynamic_min": -0.9,
+  "weight_battery_discharge": 0.02,
+  "weight_battery_charge": 0,
+  "sensor_power_photovoltaics": "sensor.scb_sum_power_of_all_pv_dc_inputs",
+  "sensor_power_photovoltaics_forecast": "sensor.p_pv_forecast",
+  "sensor_power_battery": "sensor.scb_battery_power",
+  "sensor_battery_state_of_charge": "sensor.scb_battery_soc",
+  "sensor_power_load_no_var_loads": "sensor.emhass_config_home_power_no_var_loads",
+  "sensor_replace_zero": [
+    "sensor.scb_sum_power_of_all_pv_dc_inputs",
+    "sensor.emhass_config_home_power_no_var_loads"
+  ],
+  "sensor_linear_interp": [
+    "sensor.scb_sum_power_of_all_pv_dc_inputs",
+    "sensor.emhass_config_home_power_no_var_loads"
+  ],
+  "use_websocket": false,
+  "use_influxdb": false,
+  "influxdb_host": "localhost",
+  "influxdb_port": 8086,
+  "influxdb_database": "homeassistant",
+  "influxdb_measurement": "W",
+  "influxdb_retention_policy": "autogen",
+  "influxdb_use_ssl": false,
+  "influxdb_verify_ssl": false,
+  "use_victoriametrics": false,
+  "victoriametrics_host": "localhost",
+  "victoriametrics_port": 8428,
+  "victoriametrics_database": "",
+  "victoriametrics_metric_regex": ".+_value",
+  "victoriametrics_entity_label": "",
+  "victoriametrics_use_ssl": false,
+  "victoriametrics_verify_ssl": false,
+  "load_negative": false,
+  "set_zero_min": true,
+  "number_of_deferrable_loads": 5,
+  "deferrable_load_names": [
+    "",
+    "",
+    "",
+    "",
+    ""
+  ],
+  "nominal_power_of_deferrable_loads": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "minimum_power_of_deferrable_loads": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "cost_forecast_per_deferrable_load": [
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "heat_topology": null,
+  "is_electric_load": [
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "operating_hours_of_each_deferrable_load": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "weather_forecast_method": "list",
+  "weather_forecast_pv_quantile_bias": 0.0,
+  "open_meteo_cache_max_age": 30,
+  "load_forecast_method": "mlforecaster",
+  "model_type": "load_forecast",
+  "var_model": "sensor.emhass_config_home_power_no_var_loads",
+  "sklearn_model": "KNeighborsRegressor",
+  "num_lags": 48,
+  "split_date_delta": "48h",
+  "perform_backtest": false,
+  "mlforecaster_cutoff_hours": 0,
+  "mlforecaster_weather_features": [],
+  "publish_deferrable_load_states": false,
+  "delta_forecast_daily": 1,
+  "load_cost_forecast_method": "hp_hc_periods",
+  "load_cost_forecast_sensor": "",
+  "load_cost_forecast_sensor_attributes": [
+    "raw_today",
+    "raw_tomorrow"
+  ],
+  "start_timesteps_of_each_deferrable_load": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "end_timesteps_of_each_deferrable_load": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "load_peak_hour_periods": {
+    "period_hp_1": [
+      {
+        "start": "03:00"
+      },
+      {
+        "end": "04:00"
+      }
+    ]
+  },
+  "treat_deferrable_load_as_semi_cont": [
+    false,
+    false,
+    false,
+    false,
+    false
+  ],
+  "set_deferrable_load_single_constant": [
+    true,
+    true,
+    true,
+    false,
+    false
+  ],
+  "set_deferrable_startup_penalty": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "deferrable_power_change_cost": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "deferrable_load_max_cost": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "set_deferrable_max_startups": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "def_minimum_on_time": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "def_minimum_off_time": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "deferrable_load_groups": [],
+  "tariff_schedule_time_zone": "",
+  "load_peak_hours_cost": 0.28,
+  "load_offpeak_hours_cost": 0.28,
+  "production_price_forecast_method": "constant",
+  "production_price_forecast_sensor": "",
+  "production_price_forecast_sensor_attributes": [
+    "raw_today",
+    "raw_tomorrow"
+  ],
+  "photovoltaic_production_sell_price": 0.082,
+  "maximum_power_from_grid": 15000,
+  "maximum_power_to_grid": 9000,
+  "set_use_pv": true,
+  "set_use_adjusted_pv": true,
+  "adjusted_pv_regression_model": "LassoRegression",
+  "adjusted_pv_solar_elevation_threshold": 10,
+  "adjusted_pv_model_max_age": 24,
+  "set_use_battery_identification": true,
+  "battery_identification_trust_tier": "suggest",
+  "battery_identification_model_max_age": 24,
+  "pv_module_model": [
+    "CSUN_Eurasia_Energy_Systems_Industry_and_Trade_CSUN295_60M"
+  ],
+  "pv_inverter_model": [
+    "Fronius_International_GmbH__Fronius_Primo_5_0_1_208_240__240V_"
+  ],
+  "surface_tilt": [
+    27
+  ],
+  "surface_azimuth": [
+    205
+  ],
+  "modules_per_string": [
+    9
+  ],
+  "strings_per_inverter": [
+    3
+  ],
+  "inverter_is_hybrid": true,
+  "inverter_ac_output_max": 10000,
+  "inverter_ac_input_max": 10000,
+  "inverter_efficiency_dc_ac": 0.965,
+  "inverter_efficiency_ac_dc": 0.965,
+  "inverter_power_curve_dc_ac": [],
+  "inverter_power_curve_ac_dc": [],
+  "inverter_stress_cost": 0,
+  "inverter_stress_segments": 10,
+  "compute_curtailment": true,
+  "number_of_inverters": 1,
+  "battery_inverter_index": null,
+  "pv_plant_inverter_index": null,
+  "set_use_battery": true,
+  "number_of_batteries": 1,
+  "battery_discharge_power_max": 6000,
+  "battery_charge_power_max": 10000,
+  "battery_self_discharge_power": 0,
+  "battery_active_power_loss": 0,
+  "battery_charge_power_derating": [],
+  "battery_discharge_efficiency": 0.944,
+  "battery_charge_efficiency": 0.944,
+  "battery_nominal_energy_capacity": 20400,
+  "battery_minimum_state_of_charge": 0.1,
+  "battery_maximum_state_of_charge": 0.9,
+  "battery_target_state_of_charge": 0.35,
+  "battery_stress_cost": 0,
+  "battery_stress_segments": 10,
+  "battery_soc_deficit_threshold": 0.4,
+  "battery_soc_deficit_cost": 0,
+  "battery_soc_surplus_threshold": 0.9,
+  "battery_soc_surplus_cost": 0.0,
+  "battery_soc_final_reward_factor": 0.0,
+  "capacity_cost_per_kw": 0.0,
+  "capacity_charge_interval_timesteps": 1
+}

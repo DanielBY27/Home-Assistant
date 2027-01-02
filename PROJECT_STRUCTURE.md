@@ -9,7 +9,6 @@ Home-Assistant/
 ├── .editorconfig          # Editor formatting rules
 ├── .gitignore             # Git ignored files and directories
 ├── README.md              # Public repository documentation
-├── emhass_config.json     # EMHASS add-on config values
 ├── prompt.txt             # Project history and development notes
 │
 ├── blueprints/            # Home Assistant Blueprints
@@ -27,6 +26,7 @@ Home-Assistant/
 │
 ├── examples/              # Blueprints examples and helper entities
 │   ├── README.md          # Documentation for Examples module
+│   ├── emhass.json        # Reference copy of the EMHASS add-on configuration
 │   ├── automation/        # Initial automation concepts (e.g. database purge)
 │   ├── blueprints/        # Yaml instantiations of the blueprints
 │   └── sensors/           # Template helpers and virtual sensors (incl. pv_forecast_next_24h_emhass, pv_forecast_remaining_today_emhass)
@@ -101,7 +101,7 @@ graph TD
 
 1. **EMHASS Basic Automation Controller (`emhass_basic.yaml`)**:
    - Acts as the central "brain." It is the **only** blueprint allowed to make API calls to the EMHASS add-on.
-   - It reads the configurations of all active loads from their respective `input_text` JSON helpers, constructs a unified payload, and executes optimization runs.
+   - It reads the configurations of all active loads from their respective `input_text` JSON helpers, constructs a unified payload, and executes optimization runs. It sends only runtime data; the EMHASS configuration is maintained in the EMHASS web UI and never written by the blueprint.
    - It schedules periodic publish/optimization intervals (e.g. 5 minutes) and ML forecast tuning/training (daily).
 
 2. **Deferrable Load Controller (`emhass_basic_trigger.yaml`)**:
