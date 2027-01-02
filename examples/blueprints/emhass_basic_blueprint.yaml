@@ -74,3 +74,6 @@ use_blueprint:
     enable_optim_failure_notification: true
     emhass_host: 127.0.0.1
     emhass_config_sensor_battery_state_of_charge: sensor.scb_battery_soc
+    emhass_config_battery_target_state_of_charge: "0.35"
+    emhass_config_battery_minimum_state_of_charge: 0.1
+    emhass_config_forecast_min_length: 300

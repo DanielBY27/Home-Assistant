@@ -132,7 +132,7 @@ Import the blueprints into Home Assistant:
 ### 5. EMHASS Configuration
 
 > [!WARNING]
-> **Breaking change:** The EMHASS Basic Controller no longer writes the EMHASS configuration (`set-config`). All configuration inputs, the save-config timer and the manual start option `save` were removed. **Before you update the blueprint**, check in EMHASS that the configuration is complete (battery, inverter, PV, tariff, sensors, time step). Then remove the obsolete inputs from your automation.
+> **Breaking change:** The EMHASS Basic Controller no longer writes the EMHASS configuration (`set-config`). All configuration inputs, the save-config timer and the manual start option `save` were removed. **Before you update the blueprint**, check in EMHASS that the configuration is complete (battery, inverter, PV, tariff, sensors, time step). Then remove the obsolete inputs from your automation. Exception: `emhass_config_battery_target_state_of_charge` and `emhass_config_battery_minimum_state_of_charge` work again under their old names, so keep them. They only affect the runtime values and are not written to the EMHASS configuration.
 
 The configuration (battery, inverter, PV, tariff, sensors, time step) is maintained only in EMHASS. A reference copy of the live instance is in [examples/emhass.json](./examples/emhass.json).
 
@@ -143,7 +143,13 @@ The configuration (battery, inverter, PV, tariff, sensors, time step) is maintai
 
 **Saving in the UI form view resets some keys.** `model_type`, `var_model`, `sklearn_model`, `num_lags`, `split_date_delta`, `perform_backtest`, `data_path` and `deferrable_load_groups` have no form field, and the form view sends only form fields, so these keys silently return to their defaults. The JSON view keeps them. This is why the ML fit parameters stay in the blueprint input `emhass_config_mlforecaster_payload_overwrite`: the blueprint sends `num_lags: 100` (the EMHASS default of 48 is too small) and `perform_backtest` (Mondays), and the input adds or overrides values such as `sklearn_model` and `split_date_delta`. For `var_model`, EMHASS falls back to the configured load sensor when it finds its stock value.
 
-**Target SoC:** The blueprint always sends `soc_final: 0.35`, because EMHASS otherwise uses `soc_init` as the final value and ignores `battery_target_state_of_charge`. Always change this constant (`emhass_soc_final` in [emhass_basic.yaml](./blueprints/automation/emhass_basic.yaml)) and `battery_target_state_of_charge` in EMHASS together.
+**SoC limits and forecast length:** Three optional inputs of [emhass_basic.yaml](./blueprints/automation/emhass_basic.yaml) control runtime values. The blueprint still never writes the EMHASS configuration, so change the two SoC values in both places together.
+
+| Input | Default | Meaning |
+|---|---|---|
+| `emhass_config_battery_target_state_of_charge` | `"0.35"` | Target SoC at the end of the horizon (0.0 - 1.0), a number or a Jinja2 template. Always sent as `soc_final`, because EMHASS otherwise uses `soc_init` as the final value and ignores `battery_target_state_of_charge`. Keep both at the same value. |
+| `emhass_config_battery_minimum_state_of_charge` | `0.1` | Lower limit and fallback of `soc_init` (0.0 - 1.0). Must equal `battery_minimum_state_of_charge` in EMHASS, because a lower `soc_init` makes the optimization infeasible. |
+| `emhass_config_forecast_min_length` | `300` | Shorter forecast lists are padded to this length. It must cover the EMHASS horizon: 300 covers 25 hours at 5-minute steps and 75 hours at 15-minute steps. Smaller steps or longer horizons need more. |
 
 ---
 

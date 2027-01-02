@@ -3,6 +3,21 @@ import json
 import math
 import jinja2
 import datetime
+import re
+from ast import literal_eval
+
+# Same pattern as in Home Assistant's native template result parsing
+_IS_NUMERIC = re.compile(r"^[+-]?(?!0\d)\d*(?:\.\d*)?$")
+
+def parse_numeric_result(rendered):
+    """Returns a rendered canonical number as int/float, like Home Assistant's Template._parse_result."""
+    stripped = rendered.strip()
+    if _IS_NUMERIC.match(stripped):
+        try:
+            return literal_eval(stripped)
+        except (ValueError, SyntaxError):
+            pass
+    return rendered
 
 class StateObj:
     def __init__(self, data):
@@ -380,7 +395,12 @@ def load_blueprint_and_render_variables(blueprint_path, mock_data):
     def render_val(name, val, current_vars):
         if isinstance(val, dict) and "!input" in val:
             input_name = val["!input"]
-            return rendered_inputs.get(input_name, "")
+            value = rendered_inputs.get(input_name, "")
+            raw = all_inputs.get(input_name)
+            # Only templated inputs are parsed, a literal string such as "0.35" stays a string
+            if isinstance(raw, str) and ("{{" in raw or "{%" in raw):
+                return parse_numeric_result(value)
+            return value
         elif isinstance(val, str) and ("{{" in val or "{%" in val):
             eval_context = {**context_vars, **rendered_inputs, **current_vars}
             template = env.from_string(val)
@@ -398,7 +418,7 @@ def load_blueprint_and_render_variables(blueprint_path, mock_data):
             
             if isinstance(rendered, (dict, list)):
                 return rendered
-            return rendered
+            return parse_numeric_result(rendered)
         else:
             return val
 

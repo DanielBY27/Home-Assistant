@@ -16,7 +16,7 @@ This directory contains concrete configuration examples, virtual sensors, and he
 The files in [examples/blueprints/](./blueprints) instantiate the core templates defined in [blueprints/automation/](../blueprints/automation):
 
 1. **EMHASS Basic**:
-   - [emhass_basic_blueprint.yaml](./blueprints/emhass_basic_blueprint.yaml) links directly to [emhass_basic.yaml](../blueprints/automation/emhass_basic.yaml).
+   - [emhass_basic_blueprint.yaml](./blueprints/emhass_basic_blueprint.yaml) links directly to [emhass_basic.yaml](../blueprints/automation/emhass_basic.yaml). It sets target SoC (`"0.35"`), minimum SoC (`0.1`) and minimum forecast list length (`300`) explicitly with the default values. The two SoC values must match [emhass.json](./emhass.json); the blueprint does not write the EMHASS configuration.
 2. **Deferrable Loads**:
    - [emhass_basic_trigger_dishwasher.yaml](./blueprints/emhass_basic_trigger_dishwasher.yaml), [washing_machine](./blueprints/emhass_basic_trigger_washing_machine.yaml), [tumble_dryer](./blueprints/emhass_basic_trigger_tumble_dryer.yaml), and [water_boiler](./blueprints/emhass_basic_trigger_water_boiler.yaml) instantiate [emhass_basic_trigger.yaml](../blueprints/automation/emhass_basic_trigger.yaml).
 3. **EV Wallbox**:

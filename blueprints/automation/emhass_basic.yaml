@@ -173,7 +173,7 @@ blueprint:
           description: >
             (Runtime) Overwrites the load cost forecast. Expects a template, a JSON array or a single number.
             The first entry belongs to the current time step, and the step width must match `optimization_time_step`
-            in the EMHASS configuration. Lists shorter than 300 entries are filled with the last value,
+            in the EMHASS configuration. Lists shorter than `forecast_min_length` are filled with the last value,
             EMHASS ignores surplus entries.
           default:
           selector:
@@ -184,7 +184,7 @@ blueprint:
           description: >
             (Runtime) Overwrites the PV production forecast in W. Expects a template, a JSON array or a single number.
             The first entry belongs to the current time step, and the step width must match `optimization_time_step`
-            in the EMHASS configuration. Lists shorter than 300 entries are filled with 0,
+            in the EMHASS configuration. Lists shorter than `forecast_min_length` are filled with 0,
             EMHASS ignores surplus entries.
           default:
           selector:
@@ -194,13 +194,47 @@ blueprint:
           name: sensor_battery_state_of_charge
           description: >
             Your sensor entity for battery state of charge (in %). Only used to compute the runtime value
-            `soc_init` (1:1 physical SoC, limited to 10-100 %).
+            `soc_init` (1:1 physical SoC, limited to the range from `battery_minimum_state_of_charge` to 1.0).
           default:
           selector:
             entity:
               multiple: false
               filter:
                 domain: sensor
+        emhass_config_battery_target_state_of_charge:
+          name: battery_target_state_of_charge (Number or Template)
+          description: >
+            (Runtime) Target SoC at the end of the optimization horizon (0.0 - 1.0). Expects a number or a template
+            and is sent as `soc_final`. Keep `battery_target_state_of_charge` in the EMHASS configuration
+            at the same value.
+          default: "0.35"
+          selector:
+            text:
+              multiline: true
+        emhass_config_battery_minimum_state_of_charge:
+          name: battery_minimum_state_of_charge
+          description: >
+            Lower limit and fallback of `soc_init` (0.0 - 1.0). Must equal `battery_minimum_state_of_charge`
+            in the EMHASS configuration, because a lower `soc_init` makes the optimization infeasible.
+          default: 0.1
+          selector:
+            number:
+              min: 0.0
+              max: 1.0
+              step: 0.01
+              mode: box
+        emhass_config_forecast_min_length:
+          name: forecast_min_length
+          description: >
+            Shorter forecast lists are padded to this length. It must cover the EMHASS horizon: 300 covers 25 hours
+            at 5-minute steps and 75 hours at 15-minute steps. Smaller steps or longer horizons need more.
+          default: 300
+          selector:
+            number:
+              min: 24
+              max: 2000
+              step: 1
+              mode: box
         emhass_config_mlforecaster_payload_overwrite:
           name: mlforecaster_payload_overwrite (JSON)
           description: |
@@ -318,13 +352,17 @@ variables:
   emhass_api_optim: !input emhass_api_optim
   emhass_api_ml: !input emhass_api_ml
 
-  # --- EMHASS Constants
+  # --- EMHASS Limits
+  # The fallbacks only replace empty or non-numeric input, a real 0 is a valid value
+  emhass_config_battery_target_state_of_charge: !input emhass_config_battery_target_state_of_charge
+  emhass_config_battery_minimum_state_of_charge: !input emhass_config_battery_minimum_state_of_charge
+  emhass_config_forecast_min_length: !input emhass_config_forecast_min_length
   # Target SoC at the end of the horizon. Must always be sent: without it EMHASS uses soc_init as the final value
-  emhass_soc_final: 0.35
+  emhass_soc_final: "{{ [[emhass_config_battery_target_state_of_charge | float(0.35), 0.0] | max, 1.0] | min | round(2) }}"
   # Battery hardware floor, a lower soc_init makes the optimization infeasible
-  emhass_soc_min: 0.1
-  # Covers 25 h at 5-minute steps, so the lists never depend on the time step or daylight saving changes
-  emhass_forecast_min_length: 300
+  emhass_soc_min: "{{ [[emhass_config_battery_minimum_state_of_charge | float(0.1), 0.0] | max, 1.0] | min | round(2) }}"
+  # Fixed length, so the lists never depend on the time step or daylight saving changes
+  emhass_forecast_min_length: "{{ [emhass_config_forecast_min_length | int(300), 1] | max }}"
 
   # --- EMHASS Variables
   emhass_config_sensor_battery_state_of_charge: !input emhass_config_sensor_battery_state_of_charge
