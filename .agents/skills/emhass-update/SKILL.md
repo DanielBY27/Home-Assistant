@@ -50,6 +50,8 @@ Inspect release notes via `ha_manage_updates(action="get", entity_ids=["update.e
 - **Private Data Folder (EMHASS ≥v0.20.0):** Generated files (`opt_res_latest.csv`, `plan_latest.json`, `last_run.json`, `action_logs.txt`, `battery_identification.json`, `.pkl` models) are written only to the private `/data` folder; `data_path` (`/share`) is input-only (CSV). Leftover copies in `/share` can be deleted. ML models are re-fitted automatically because the blueprint runs `forecast-model-fit` on every run; the battery identification starts from scratch (a stored estimate from `/share` is not read, and a first fit may be rejected by the sanity check, keeping the configured battery values).
 - **`continual_publish` (EMHASS ≥v0.20.0):** The publish loop starts only if `continual_publish: true` is saved in `config.json`; the blueprint passes it as a runtime parameter only (`emhass_config_continual_publish`), which no longer starts it.
 - **Frame & Host Guards (EMHASS ≥v0.20.0):** Embedding EMHASS from another origin/port (iframe/webpage card on `:8123` → `:5000`) is blocked unless `emhass_frame_ancestors` is set (e.g., `http://homeassistant.local:8123`). Access via non-local hostnames (Tailscale, Cloudflared, reverse proxy) may need `emhass_allowed_hosts`. Both add-on options are currently empty (unchanged behavior). Parameter limits (`PARAM_BOUNDS`) return `400` when exceeded.
+- **ML Daily Lags (EMHASS ≥v0.22.0):** With 30 days of training data or more, `forecast-model-fit` automatically adds the same time of day of the 7 previous days to the lags (no option to disable it). Compare `Prediction R2 score` before and after the update; the first v0.22.0 fit here dropped from -0.14 to -3.96.
+- **Load Names (EMHASS ≥v0.22.0):** New per-load array `deferrable_load_names` needs no blueprint padding, EMHASS pads it itself. The built-in scheduler (`scheduler_enabled`) is off by default and must stay off, the blueprint is the only scheduler.
 - **Manual Trigger Mode:** If `automation_started_manually` is `log`, a manual `automation.trigger` only writes a log entry and never calls EMHASS. Set it to `all` temporarily for the test runs (Steps 8 and 11) and restore the original value in Step 13. While a manual run is active, the periodic trigger is skipped (`failed_single`, mode `single`); this is harmless.
 - **Blueprint Sync:** When editing blueprints locally, update HA immediately:
   ```json
@@ -124,6 +126,7 @@ Suppress failure notifications before the update:
    { "domain": "automation", "service": "trigger", "entity_id": "automation.emhass_basic_automation" }
    ```
 2. Verify latest run in `ha_get_automation_traces(automation_id="automation.emhass_basic_automation", limit=1)`. Retrieve detailed trace by `run_id` to confirm all REST commands returned `200` (or `201`) and `script_execution == "finished"`.
+   `automation.trigger` can time out on the client side while the run continues: poll the trace until `state` is `stopped`. The first optimization after a restart can take more than 60 s.
 3. Check add-on logs:
    ```json
    // Tool: ha_get_logs
