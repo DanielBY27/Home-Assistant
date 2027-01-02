@@ -3,8 +3,55 @@ import json
 import math
 import jinja2
 import datetime
+import os
+import pickle
 import re
 from ast import literal_eval
+
+class SafeLoaderIgnoreUnknown(yaml.SafeLoader):
+    """Loads blueprints, !input references become {"!input": name}."""
+
+SafeLoaderIgnoreUnknown.add_constructor(
+    '!input', lambda loader, node: {"!input": loader.construct_scalar(node)}
+)
+
+# Pickled parse results per (absolute path, loader class). Loader classes must be defined
+# at module level, a class created inside a function would never hit the cache.
+_YAML_CACHE = {}
+
+def load_yaml(path, loader=yaml.SafeLoader):
+    """Parses a YAML file once per test run and returns an independent copy on every call."""
+    key = (os.path.abspath(path), loader)
+    if key not in _YAML_CACHE:
+        with open(path, 'r', encoding='utf-8') as f:
+            _YAML_CACHE[key] = pickle.dumps(yaml.load(f, Loader=loader))
+    return pickle.loads(_YAML_CACHE[key])
+
+@jinja2.pass_context
+def _finalize_at_runtime(context, value):
+    """
+    Returns every output value unchanged. optimized=False alone still evaluates constant
+    output expressions at compile time, a finalize function that needs the context does not.
+    """
+    return value
+
+class CachingEnvironment(jinja2.Environment):
+    """
+    Shares the compiled template code between all instances. Templates and rendered results
+    are not cached, because globals and filters are bound to the mock data of one test.
+    All instances must use the same extensions and syntax options, optimized=False and
+    finalize=_finalize_at_runtime, otherwise Jinja evaluates constant expressions at compile
+    time and caches their values.
+    """
+    _code_cache = {}
+
+    def compile(self, source, name=None, filename=None, raw=False, defer_init=False):
+        if raw or not isinstance(source, str):
+            return super().compile(source, name, filename, raw, defer_init)
+        key = (source, name, filename, defer_init)
+        if key not in self._code_cache:
+            self._code_cache[key] = super().compile(source, name, filename, raw, defer_init)
+        return self._code_cache[key]
 
 # Same pattern as in Home Assistant's native template result parsing
 _IS_NUMERIC = re.compile(r"^[+-]?(?!0\d)\d*(?:\.\d*)?$")
@@ -35,9 +82,11 @@ class HomeAssistantMockEnv:
         self.mock_data = mock_data
 
         # Configure Jinja2 environment with custom HA functions
-        self.env = jinja2.Environment(
+        self.env = CachingEnvironment(
             extensions=['jinja2.ext.loopcontrols', 'jinja2.ext.do'],
-            undefined=jinja2.Undefined # Default is strict enough, but let's make it explicit or use a more lenient one
+            undefined=jinja2.Undefined, # Default is strict enough, but let's make it explicit or use a more lenient one
+            optimized=False,
+            finalize=_finalize_at_runtime
         )
         self.env.globals['now'] = self.mock_now
         self.env.globals['states'] = self.mock_states_func()
@@ -332,19 +381,11 @@ class HomeAssistantMockEnv:
             return ""
 
 def load_example_inputs(example_path):
-    with open(example_path, 'r', encoding='utf-8') as f:
-        data = yaml.safe_load(f)
+    data = load_yaml(example_path)
     return data.get('use_blueprint', {}).get('input', {})
 
 def load_blueprint_and_render_variables(blueprint_path, mock_data):
-    class SafeLoaderIgnoreUnknown(yaml.SafeLoader):
-        pass
-    def construct_input(loader, node):
-        return {"!input": loader.construct_scalar(node)}
-    SafeLoaderIgnoreUnknown.add_constructor('!input', construct_input)
-
-    with open(blueprint_path, 'r', encoding='utf-8') as f:
-        blueprint_data = yaml.load(f, Loader=SafeLoaderIgnoreUnknown)
+    blueprint_data = load_yaml(blueprint_path, SafeLoaderIgnoreUnknown)
 
     # Extract defaults from blueprint inputs (recursively find all inputs)
     def extract_inputs(input_schema):
@@ -452,16 +493,7 @@ def simulate_modbus_writer_blueprint(blueprint_path, mock_data, max_iterations=2
     against mock_data, supporting optional per-iteration state overrides ('iteration_state_changes').
     Returns dict with write_count, final_status, and actions_blocked_by_condition.
     """
-    class SafeLoaderIgnoreUnknown(yaml.SafeLoader):
-        pass
-
-    def construct_input(loader, node):
-        return {"!input": loader.construct_scalar(node)}
-
-    SafeLoaderIgnoreUnknown.add_constructor('!input', construct_input)
-
-    with open(blueprint_path, 'r', encoding='utf-8') as f:
-        blueprint_data = yaml.load(f, Loader=SafeLoaderIgnoreUnknown)
+    blueprint_data = load_yaml(blueprint_path, SafeLoaderIgnoreUnknown)
 
     def extract_inputs(input_schema):
         inputs = {}

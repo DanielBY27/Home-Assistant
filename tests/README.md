@@ -25,6 +25,10 @@ The testing system separates **test logic** from **test data**.
     - `trigger`: The event that triggers the automation.
     - `expected`: The expected results (variables or context states) after rendering.
 
+## Caching
+
+Parsed YAML files and compiled Jinja2 templates are cached per test run (rendered results are not). In new tests, load large YAML files with `ha_mock.load_yaml(path, loader)`, which returns an independent copy on every call. Define custom loader classes at module level: the loader class is part of the cache key, so a class created inside a function never hits the cache.
+
 ## Adding a New Test Scenario
 
 To add a new test, creating a JSON file in the appropriate subdirectory of `tests/scenarios/`.

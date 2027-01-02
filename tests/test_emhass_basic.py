@@ -2,7 +2,7 @@ import os
 import pytest
 import json
 import yaml
-from ha_mock import load_example_inputs, load_blueprint_and_render_variables, HomeAssistantMockEnv
+from ha_mock import load_example_inputs, load_blueprint_and_render_variables, load_yaml, HomeAssistantMockEnv
 
 BLUEPRINT_PATH = 'blueprints/automation/emhass_basic.yaml'
 EXAMPLE_AUTOMATION_PATH = 'examples/blueprints/emhass_basic_blueprint.yaml'
@@ -106,14 +106,15 @@ def as_list(value):
     return json.loads(value) if isinstance(value, str) else value
 
 
+class BlueprintLoader(yaml.SafeLoader):
+    pass
+
+
+BlueprintLoader.add_constructor("!input", lambda loader, node: loader.construct_scalar(node))
+
+
 def load_blueprint_yaml():
-    class BlueprintLoader(yaml.SafeLoader):
-        pass
-
-    BlueprintLoader.add_constructor("!input", lambda loader, node: loader.construct_scalar(node))
-
-    with open(BLUEPRINT_PATH, "r", encoding="utf-8") as f:
-        return yaml.load(f, Loader=BlueprintLoader)
+    return load_yaml(BLUEPRINT_PATH, BlueprintLoader)
 
 
 def collect_inputs(input_dict):

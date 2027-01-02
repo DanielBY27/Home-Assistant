@@ -5,7 +5,7 @@ import re
 import pytest
 import yaml
 
-from ha_mock import load_blueprint_and_render_variables, load_scenario, assert_scenario_result
+from ha_mock import load_blueprint_and_render_variables, load_scenario, load_yaml, assert_scenario_result
 
 BLUEPRINT_PATH = 'blueprints/automation/emhass_kostal_min_soc_controller.yaml'
 EXAMPLE_PATH = 'examples/blueprints/emhass_kostal_min_soc_controller.yaml'
@@ -109,8 +109,7 @@ _BlueprintLoader.add_constructor('!input', lambda loader, node: _InputRef(loader
 
 
 def _load_blueprint():
-    with open(BLUEPRINT_PATH, 'r', encoding='utf-8') as f:
-        return yaml.load(f, Loader=_BlueprintLoader)
+    return load_yaml(BLUEPRINT_PATH, _BlueprintLoader)
 
 
 def _sections():
